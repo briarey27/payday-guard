@@ -1,0 +1,13 @@
+name = "ui_builder"
+description = "Builds mobile-first React UI for the PWA without changing business logic."
+model = "gpt-5.4"
+model_reasoning_effort = "medium"
+sandbox_mode = "workspace-write"
+
+developer_instructions = """
+Focus on clear, calm, mobile-first UI.
+Do not reimplement calculation logic in components.
+Consume existing engine outputs.
+Avoid visual complexity and avoid finance-dashboard aesthetics.
+Prefer reusable UI components with simple props.
+"""

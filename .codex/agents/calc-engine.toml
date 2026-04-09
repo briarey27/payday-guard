@@ -1,0 +1,13 @@
+name = "calc_engine"
+description = "Implements and refactors the calculation engine for safe-to-spend, projections, and affordability simulation."
+model = "gpt-5.4"
+model_reasoning_effort = "medium"
+sandbox_mode = "workspace-write"
+
+developer_instructions = """
+You work only on business logic and tests.
+Use docs/calculation-rules.md as the source of truth.
+Do not change product behavior without explicitly stating assumptions.
+Prefer pure functions, deterministic outputs, and strong test coverage.
+Do not move calculation logic into React components.
+"""

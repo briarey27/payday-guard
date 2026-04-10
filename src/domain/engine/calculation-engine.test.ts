@@ -2,8 +2,14 @@ import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_SETTINGS } from '@/domain/constants'
 import {
+  calculateCurrentBalance,
+  calculateDailySafeToSpend,
   calculateFinancialSnapshot,
+  calculateFreeCashBeforeNextIncome,
+  calculateProtectedObligations,
   checkAffordability,
+  createFinancialPlan,
+  findNextIncomeBoundary,
 } from '@/domain/engine/calculation-engine'
 import type { Expense, IncomeEvent, Obligation, Settings } from '@/domain/types'
 
@@ -215,6 +221,39 @@ describe('calculateFinancialSnapshot', () => {
 
     expect(snapshot.currentBalance).toBe(800)
     expect(snapshot.dailySafeToSpend).toBe(50)
+  })
+})
+
+describe('public engine helpers', () => {
+  const helperInput = {
+    today: '2026-10-01',
+    settings: TEST_SETTINGS,
+    incomes: [
+      makeIncome({ amount: 2000, date: '2026-09-30', status: 'received' }),
+      makeIncome({ amount: 2000, date: '2026-10-15', status: 'planned' }),
+    ],
+    obligations: [
+      makeObligation({ amount: 400, dueDate: '2026-10-05' }),
+      makeObligation({ amount: 300, dueDate: '2026-10-12' }),
+    ],
+    expenses: [makeExpense({ amount: 250, date: '2026-09-30' })],
+  }
+
+  it('exposes modular helpers for boundary, protection, free cash and daily safe spend', () => {
+    const balance = calculateCurrentBalance(helperInput)
+    const boundary = findNextIncomeBoundary(helperInput)
+    const protectedSummary = calculateProtectedObligations(helperInput)
+    const freeCash = calculateFreeCashBeforeNextIncome(helperInput)
+    const dailySafe = calculateDailySafeToSpend(helperInput)
+    const plan = createFinancialPlan(helperInput)
+
+    expect(balance).toBe(1750)
+    expect(boundary.nextIncomeDate).toBe('2026-10-15')
+    expect(boundary.boundaryType).toBe('next_income')
+    expect(protectedSummary.total).toBe(700)
+    expect(freeCash).toBe(1050)
+    expect(dailySafe.amount).toBe(75)
+    expect(plan.dailySafeToSpend).toBe(75)
   })
 })
 

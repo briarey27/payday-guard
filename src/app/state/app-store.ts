@@ -1,9 +1,6 @@
 import { create } from 'zustand'
 
-import {
-  calculateFinancialSnapshot,
-  type CalculationSnapshot,
-} from '@/domain/engine/calculation-engine'
+import { type CalculationSnapshot } from '@/domain/engine/calculation-engine'
 import type {
   Category,
   Expense,
@@ -11,9 +8,7 @@ import type {
   Obligation,
   Settings,
 } from '@/domain/types'
-import { ensureBootstrapData } from '@/storage/bootstrap'
-import { repositories } from '@/storage/repositories'
-import { todayKey } from '@/shared/lib/date'
+import { loadAppDataWithPlan } from '@/storage/app-data-service'
 
 type AppStatus = 'idle' | 'loading' | 'ready' | 'error'
 
@@ -31,29 +26,7 @@ interface AppState {
 }
 
 async function loadAppState() {
-  await ensureBootstrapData()
-
-  const [categories, expenses, incomes, obligations, settings] = await Promise.all([
-    repositories.categories.list(),
-    repositories.expenses.list(),
-    repositories.incomes.list(),
-    repositories.obligations.list(),
-    repositories.settings.get('default'),
-  ])
-
-  if (!settings) {
-    throw new Error('Default settings are missing from the local store.')
-  }
-
-  const snapshot = calculateFinancialSnapshot({
-    today: todayKey(),
-    expenses,
-    incomes,
-    obligations,
-    settings,
-  })
-
-  return { categories, expenses, incomes, obligations, settings, snapshot }
+  return loadAppDataWithPlan()
 }
 
 export const useAppStore = create<AppState>((set) => ({

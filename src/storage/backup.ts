@@ -1,3 +1,5 @@
+import { z } from 'zod'
+
 import type {
   Category,
   Expense,
@@ -6,6 +8,7 @@ import type {
   Settings,
 } from '@/domain/types'
 import { appDatabase } from '@/storage/app-database'
+import type { AppDataSnapshot } from '@/storage/contracts'
 import { repositories } from '@/storage/repositories'
 
 export interface BackupPayload {
@@ -17,6 +20,67 @@ export interface BackupPayload {
   obligations: Obligation[]
   settings: Settings[]
 }
+
+const categorySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  kind: z.enum(['essential', 'optional', 'harmful', 'other']),
+  isSystem: z.boolean(),
+})
+
+const expenseSchema = z.object({
+  id: z.string(),
+  amount: z.number(),
+  date: z.string(),
+  categoryId: z.string(),
+  note: z.string().optional(),
+  necessity: z.enum(['essential', 'optional', 'harmful']),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+const incomeSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  amount: z.number(),
+  date: z.string(),
+  status: z.enum(['planned', 'received']),
+  recurrence: z.enum(['none', 'monthly', 'semi-monthly', 'custom']),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+const obligationSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  amount: z.number(),
+  dueDate: z.string(),
+  type: z.enum(['loan', 'credit_card', 'friend_debt', 'rent', 'utilities', 'other']),
+  priority: z.enum(['critical', 'high', 'normal']),
+  recurrence: z.enum(['none', 'monthly', 'custom']),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+const settingsSchema = z.object({
+  id: z.literal('default'),
+  currency: z.string(),
+  roundingMode: z.enum(['floor', 'nearest']),
+  reserveBuffer: z.number(),
+  forecastHorizonDays: z.number(),
+  includeTodayInDivision: z.boolean(),
+  lowDailyThreshold: z.number(),
+})
+
+const backupPayloadSchema: z.ZodType<BackupPayload> = z.object({
+  version: z.literal(1),
+  exportedAt: z.string(),
+  categories: z.array(categorySchema),
+  expenses: z.array(expenseSchema),
+  incomes: z.array(incomeSchema),
+  obligations: z.array(obligationSchema),
+  settings: z.array(settingsSchema),
+})
 
 export async function exportBackup(): Promise<BackupPayload> {
   const [categories, expenses, incomes, obligations, settings] = await Promise.all([
@@ -35,6 +99,31 @@ export async function exportBackup(): Promise<BackupPayload> {
     incomes,
     obligations,
     settings,
+  }
+}
+
+export function serializeBackup(payload: BackupPayload) {
+  return JSON.stringify(payload, null, 2)
+}
+
+export function parseBackupJson(json: string): BackupPayload {
+  const parsed = JSON.parse(json) as unknown
+  return backupPayloadSchema.parse(parsed)
+}
+
+export async function exportBackupJson() {
+  return serializeBackup(await exportBackup())
+}
+
+export function snapshotToBackupPayload(snapshot: AppDataSnapshot): BackupPayload {
+  return {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    categories: snapshot.categories,
+    expenses: snapshot.expenses,
+    incomes: snapshot.incomes,
+    obligations: snapshot.obligations,
+    settings: [snapshot.settings],
   }
 }
 
@@ -66,4 +155,8 @@ export async function importBackup(payload: BackupPayload) {
       ])
     },
   )
+}
+
+export async function importBackupJson(json: string) {
+  await importBackup(parseBackupJson(json))
 }

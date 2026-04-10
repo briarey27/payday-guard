@@ -7,17 +7,8 @@ import type {
   Obligation,
   Settings,
 } from '@/domain/types'
+import type { Repository, RepositoryBundle } from '@/storage/contracts'
 import { appDatabase } from '@/storage/app-database'
-
-interface Repository<T, TKey extends string> {
-  clear: () => Promise<void>
-  count: () => Promise<number>
-  delete: (id: TKey) => Promise<void>
-  get: (id: TKey) => Promise<T | undefined>
-  list: () => Promise<T[]>
-  put: (value: T) => Promise<TKey>
-  bulkPut: (values: T[]) => Promise<void>
-}
 
 function createRepository<T, TKey extends string>(table: Table<T, TKey>): Repository<T, TKey> {
   return {
@@ -37,13 +28,7 @@ function createRepository<T, TKey extends string>(table: Table<T, TKey>): Reposi
   }
 }
 
-export const repositories: {
-  categories: Repository<Category, Category['id']>
-  expenses: Repository<Expense, Expense['id']>
-  incomes: Repository<IncomeEvent, IncomeEvent['id']>
-  obligations: Repository<Obligation, Obligation['id']>
-  settings: Repository<Settings, Settings['id']>
-} = {
+export const repositories: RepositoryBundle = {
   categories: createRepository<Category, Category['id']>(
     appDatabase.categories as unknown as Table<Category, Category['id']>,
   ),

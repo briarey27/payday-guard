@@ -1,4 +1,3 @@
-import { DEFAULT_SETTINGS } from '@/domain/constants'
 import { appDatabase } from '@/storage/app-database'
 import { repositories } from '@/storage/repositories'
 import { buildDemoScenario, getSystemCategories } from '@/storage/seed'
@@ -22,8 +21,10 @@ export async function ensureBootstrapData() {
       appDatabase.settings,
     ],
     async () => {
+      const demoScenario = buildDemoScenario()
+
       if (!settings) {
-        await repositories.settings.put(DEFAULT_SETTINGS)
+        await repositories.settings.put(demoScenario.settings)
       }
 
       if (categoryCount === 0) {
@@ -31,7 +32,6 @@ export async function ensureBootstrapData() {
       }
 
       if (incomeCount === 0 && obligationCount === 0 && expenseCount === 0) {
-        const demoScenario = buildDemoScenario()
         await repositories.incomes.bulkPut(demoScenario.incomes)
         await repositories.obligations.bulkPut(demoScenario.obligations)
         await repositories.expenses.bulkPut(demoScenario.expenses)

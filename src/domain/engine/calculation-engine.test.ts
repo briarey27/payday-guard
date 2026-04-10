@@ -1,0 +1,258 @@
+import { describe, expect, it } from 'vitest'
+
+import { DEFAULT_SETTINGS } from '@/domain/constants'
+import {
+  calculateFinancialSnapshot,
+  checkAffordability,
+} from '@/domain/engine/calculation-engine'
+import type { Expense, IncomeEvent, Obligation, Settings } from '@/domain/types'
+
+const TEST_SETTINGS: Settings = {
+  ...DEFAULT_SETTINGS,
+  reserveBuffer: 0,
+  lowDailyThreshold: 20,
+}
+
+function makeIncome(overrides: Partial<IncomeEvent>): IncomeEvent {
+  return {
+    id: overrides.id ?? crypto.randomUUID(),
+    title: overrides.title ?? 'Income',
+    amount: overrides.amount ?? 0,
+    date: overrides.date ?? '2026-01-01',
+    status: overrides.status ?? 'planned',
+    recurrence: overrides.recurrence ?? 'none',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  }
+}
+
+function makeObligation(overrides: Partial<Obligation>): Obligation {
+  return {
+    id: overrides.id ?? crypto.randomUUID(),
+    title: overrides.title ?? 'Obligation',
+    amount: overrides.amount ?? 0,
+    dueDate: overrides.dueDate ?? '2026-01-01',
+    type: overrides.type ?? 'other',
+    priority: overrides.priority ?? 'normal',
+    recurrence: overrides.recurrence ?? 'none',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  }
+}
+
+function makeExpense(overrides: Partial<Expense>): Expense {
+  return {
+    id: overrides.id ?? crypto.randomUUID(),
+    amount: overrides.amount ?? 0,
+    date: overrides.date ?? '2026-01-01',
+    categoryId: overrides.categoryId ?? 'other',
+    necessity: overrides.necessity ?? 'optional',
+    note: overrides.note,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  }
+}
+
+// Scenarios covered:
+// 1. Base salary/debt example from calculation-rules.md
+// 2. Multiple obligations between paychecks
+// 3. Overspending today lowers the daily allowance tomorrow
+// 4. Purchase is affordable
+// 5. Purchase is technically affordable but leaves too little per day
+// 6. Purchase causes negative projected balance
+// 7. No future income
+// 8. Zero free cash
+// 9. Negative free cash
+// 10. Rounding edge cases
+// 11. Multiple events on the same day
+
+describe('calculateFinancialSnapshot', () => {
+  it('matches the base salary and debt example with multiple obligations', () => {
+    const snapshot = calculateFinancialSnapshot({
+      today: '2026-02-01',
+      settings: TEST_SETTINGS,
+      incomes: [
+        makeIncome({ amount: 3000, date: '2026-02-01', status: 'received' }),
+        makeIncome({ amount: 3000, date: '2026-02-16', status: 'planned' }),
+      ],
+      obligations: [
+        makeObligation({ amount: 600, dueDate: '2026-02-05', type: 'rent' }),
+        makeObligation({ amount: 400, dueDate: '2026-02-12', type: 'credit_card' }),
+      ],
+      expenses: [makeExpense({ amount: 1000, date: '2026-02-01' })],
+    })
+
+    expect(snapshot.currentBalance).toBe(2000)
+    expect(snapshot.protectedBeforeNextIncome).toBe(1000)
+    expect(snapshot.freeCashBeforeNextIncome).toBe(1000)
+    expect(snapshot.dailySafeToSpend).toBe(66)
+    expect(snapshot.riskLevel).toBe('safe')
+  })
+
+  it('sums multiple obligations on the same day', () => {
+    const snapshot = calculateFinancialSnapshot({
+      today: '2026-03-10',
+      settings: TEST_SETTINGS,
+      incomes: [
+        makeIncome({ amount: 2200, date: '2026-03-08', status: 'received' }),
+        makeIncome({ amount: 2200, date: '2026-03-20', status: 'planned' }),
+      ],
+      obligations: [
+        makeObligation({ amount: 300, dueDate: '2026-03-12' }),
+        makeObligation({ amount: 250, dueDate: '2026-03-12' }),
+        makeObligation({ amount: 500, dueDate: '2026-03-18' }),
+      ],
+      expenses: [makeExpense({ amount: 400, date: '2026-03-09' })],
+    })
+
+    expect(snapshot.protectedBeforeNextIncome).toBe(1050)
+    expect(snapshot.protectedObligations).toHaveLength(3)
+  })
+
+  it('reduces tomorrow allowance after overspending today', () => {
+    const baseInput = {
+      settings: TEST_SETTINGS,
+      incomes: [
+        makeIncome({ amount: 2500, date: '2026-04-01', status: 'received' }),
+        makeIncome({ amount: 2500, date: '2026-04-15', status: 'planned' }),
+      ],
+      obligations: [makeObligation({ amount: 600, dueDate: '2026-04-10' })],
+    }
+
+    const tomorrowWithoutOverspending = calculateFinancialSnapshot({
+      ...baseInput,
+      today: '2026-04-06',
+      expenses: [],
+    })
+    const tomorrowAfterOverspending = calculateFinancialSnapshot({
+      ...baseInput,
+      today: '2026-04-06',
+      expenses: [makeExpense({ amount: 300, date: '2026-04-05' })],
+    })
+
+    expect(tomorrowAfterOverspending.dailySafeToSpend).toBeLessThan(
+      tomorrowWithoutOverspending.dailySafeToSpend,
+    )
+  })
+
+  it('marks warning when no future income exists', () => {
+    const snapshot = calculateFinancialSnapshot({
+      today: '2026-05-05',
+      settings: TEST_SETTINGS,
+      incomes: [makeIncome({ amount: 1000, date: '2026-05-01', status: 'received' })],
+      obligations: [makeObligation({ amount: 150, dueDate: '2026-05-10' })],
+      expenses: [makeExpense({ amount: 200, date: '2026-05-03' })],
+    })
+
+    expect(snapshot.nextIncomeDate).toBeNull()
+    expect(snapshot.riskLevel).toBe('warning')
+  })
+
+  it('clamps daily allowance to zero when free cash is zero', () => {
+    const snapshot = calculateFinancialSnapshot({
+      today: '2026-06-01',
+      settings: TEST_SETTINGS,
+      incomes: [
+        makeIncome({ amount: 1000, date: '2026-06-01', status: 'received' }),
+        makeIncome({ amount: 1000, date: '2026-06-11', status: 'planned' }),
+      ],
+      obligations: [makeObligation({ amount: 1000, dueDate: '2026-06-03' })],
+      expenses: [],
+    })
+
+    expect(snapshot.freeCashBeforeNextIncome).toBe(0)
+    expect(snapshot.dailySafeToSpend).toBe(0)
+    expect(snapshot.riskLevel).toBe('danger')
+  })
+
+  it('marks danger when free cash is negative', () => {
+    const snapshot = calculateFinancialSnapshot({
+      today: '2026-06-01',
+      settings: TEST_SETTINGS,
+      incomes: [
+        makeIncome({ amount: 800, date: '2026-06-01', status: 'received' }),
+        makeIncome({ amount: 1000, date: '2026-06-11', status: 'planned' }),
+      ],
+      obligations: [makeObligation({ amount: 900, dueDate: '2026-06-04' })],
+      expenses: [],
+    })
+
+    expect(snapshot.freeCashBeforeNextIncome).toBe(-100)
+    expect(snapshot.dailySafeToSpend).toBe(0)
+    expect(snapshot.riskLevel).toBe('danger')
+  })
+
+  it('supports nearest rounding mode edge cases', () => {
+    const snapshot = calculateFinancialSnapshot({
+      today: '2026-07-01',
+      settings: { ...TEST_SETTINGS, roundingMode: 'nearest' },
+      incomes: [
+        makeIncome({ amount: 100, date: '2026-07-01', status: 'received' }),
+        makeIncome({ amount: 100, date: '2026-07-04', status: 'planned' }),
+      ],
+      obligations: [],
+      expenses: [],
+    })
+
+    expect(snapshot.dailySafeToSpend).toBe(33)
+  })
+
+  it('handles multiple income and expense events on the same day', () => {
+    const snapshot = calculateFinancialSnapshot({
+      today: '2026-08-10',
+      settings: TEST_SETTINGS,
+      incomes: [
+        makeIncome({ amount: 800, date: '2026-08-09', status: 'received' }),
+        makeIncome({ amount: 200, date: '2026-08-09', status: 'received' }),
+        makeIncome({ amount: 1500, date: '2026-08-20', status: 'planned' }),
+      ],
+      obligations: [makeObligation({ amount: 300, dueDate: '2026-08-14' })],
+      expenses: [
+        makeExpense({ amount: 120, date: '2026-08-10' }),
+        makeExpense({ amount: 80, date: '2026-08-10' }),
+      ],
+    })
+
+    expect(snapshot.currentBalance).toBe(800)
+    expect(snapshot.dailySafeToSpend).toBe(50)
+  })
+})
+
+describe('checkAffordability', () => {
+  const baseInput = {
+    today: '2026-09-01',
+    settings: TEST_SETTINGS,
+    incomes: [
+      makeIncome({ amount: 1800, date: '2026-08-30', status: 'received' }),
+      makeIncome({ amount: 1800, date: '2026-09-15', status: 'planned' }),
+    ],
+    obligations: [
+      makeObligation({ amount: 500, dueDate: '2026-09-05' }),
+      makeObligation({ amount: 300, dueDate: '2026-09-10' }),
+    ],
+    expenses: [makeExpense({ amount: 200, date: '2026-08-31' })],
+  }
+
+  it('returns affordable when projected balance stays non-negative', () => {
+    const result = checkAffordability({ ...baseInput, amount: 100 })
+
+    expect(result.isAffordable).toBe(true)
+    expect(result.firstNegativeDate).toBeNull()
+    expect(result.newDailySafeToSpend).toBeGreaterThan(0)
+  })
+
+  it('can stay technically affordable while dropping into warning range', () => {
+    const result = checkAffordability({ ...baseInput, amount: 620 })
+
+    expect(result.isAffordable).toBe(true)
+    expect(result.warningLevel).toBe('warning')
+    expect(result.newDailySafeToSpend).toBeLessThanOrEqual(TEST_SETTINGS.lowDailyThreshold)
+  })
+
+  it('returns not affordable when purchase creates a negative balance', () => {
+    const result = checkAffordability({ ...baseInput, amount: 1300 })
+
+    expect(result.isAffordable).toBe(false)
+    expect(result.firstNegativeDate).not.toBeNull()
+  })
+})

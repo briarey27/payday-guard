@@ -1,0 +1,43 @@
+import { NavLink, Outlet } from 'react-router-dom'
+
+const navItems = [
+  { to: '/', label: 'Today', end: true },
+  { to: '/forecast', label: 'Forecast' },
+  { to: '/stats', label: 'Stats' },
+  { to: '/settings', label: 'Settings' },
+]
+
+export function AppShell() {
+  return (
+    <div className="app-shell">
+      <header className="app-header">
+        <div>
+          <p className="eyebrow">Paycheck guardrail</p>
+          <h1>Payday Guard</h1>
+        </div>
+        <p className="app-subtitle">
+          How much can you safely spend today without breaking future obligations?
+        </p>
+      </header>
+
+      <main className="app-main">
+        <Outlet />
+      </main>
+
+      <nav className="bottom-nav" aria-label="Primary">
+        {navItems.map((item) => (
+          <NavLink
+            key={item.to}
+            className={({ isActive }) =>
+              isActive ? 'bottom-nav__link bottom-nav__link--active' : 'bottom-nav__link'
+            }
+            end={item.end}
+            to={item.to}
+          >
+            {item.label}
+          </NavLink>
+        ))}
+      </nav>
+    </div>
+  )
+}

@@ -16,3 +16,9 @@ Starter repository files for configuring Codex around an offline-first PWA for p
 3. Open the repo in Codex.
 4. Start with `docs/prompts/bootstrap.md`.
 5. Move next to `docs/prompts/engine.md` and `docs/prompts/tests.md`.
+
+## Local AI setup
+- Do not run `ollama serve` in the same interactive Codex terminal session. It is a long-lived server process, so the session stays in `waiting` until that process exits.
+- Start Ollama as a background service instead: `pnpm ai:ollama:start`
+- On macOS, the helper prefers `brew services start ollama`. If that is unavailable, it falls back to a detached `nohup ollama serve` process with logs in `/tmp` or `$TMPDIR`.
+- After Ollama is running in the background, use `grepai` commands from the normal terminal session without blocking Codex.

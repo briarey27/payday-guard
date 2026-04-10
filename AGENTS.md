@@ -25,6 +25,9 @@ Before changing business logic, read:
 - Keep UI mobile-first and simple.
 - Use plain language in UX copy.
 - Avoid turning the product into a generic budgeting dashboard.
+- Before finishing each stage, check `git status` for untracked files.
+- If a created or changed file belongs in the repository, add it to git instead of leaving it untracked.
+- If a file should stay local-only, say that explicitly in the report.
 
 ## Semantic search workflow
 - Before reading a large number of files, use grepai first.

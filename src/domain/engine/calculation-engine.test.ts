@@ -61,16 +61,18 @@ function makeExpense(overrides: Partial<Expense>): Expense {
 
 // Scenarios covered:
 // 1. Base salary/debt example from calculation-rules.md
-// 2. Multiple obligations between paychecks
-// 3. Overspending today lowers the daily allowance tomorrow
-// 4. Purchase is affordable
-// 5. Purchase is technically affordable but leaves too little per day
-// 6. Purchase causes negative projected balance
-// 7. No future income
-// 8. Zero free cash
-// 9. Negative free cash
-// 10. Rounding edge cases
-// 11. Multiple events on the same day
+// 2. Multiple obligations between paychecks on different dates
+// 3. Multiple obligations on the same day are summed
+// 4. Overspending today lowers the daily allowance tomorrow
+// 5. Purchase is affordable
+// 6. Purchase is technically affordable but leaves too little per day
+// 7. Purchase causes negative projected balance
+// 8. Purchase exactly exhausts free cash
+// 9. No future income
+// 10. Zero free cash
+// 11. Negative free cash
+// 12. Rounding edge cases
+// 13. Multiple events on the same day
 
 describe('calculateFinancialSnapshot', () => {
   it('matches the base salary and debt example with multiple obligations', () => {
@@ -93,6 +95,30 @@ describe('calculateFinancialSnapshot', () => {
     expect(snapshot.freeCashBeforeNextIncome).toBe(1000)
     expect(snapshot.dailySafeToSpend).toBe(66)
     expect(snapshot.riskLevel).toBe('safe')
+  })
+
+  it('protects multiple obligations spread across the period before next paycheck', () => {
+    const snapshot = calculateFinancialSnapshot({
+      today: '2026-02-02',
+      settings: TEST_SETTINGS,
+      incomes: [
+        makeIncome({ amount: 3000, date: '2026-02-01', status: 'received' }),
+        makeIncome({ amount: 3000, date: '2026-02-15', status: 'planned' }),
+      ],
+      obligations: [
+        makeObligation({ amount: 1000, dueDate: '2026-02-05', type: 'rent' }),
+        makeObligation({ amount: 1000, dueDate: '2026-02-12', type: 'credit_card' }),
+        makeObligation({ amount: 1000, dueDate: '2026-02-21', type: 'loan' }),
+      ],
+      expenses: [],
+    })
+
+    expect(snapshot.protectedObligations.map((item) => item.dueDate)).toEqual([
+      '2026-02-05',
+      '2026-02-12',
+    ])
+    expect(snapshot.protectedBeforeNextIncome).toBe(2000)
+    expect(snapshot.dailySafeToSpend).toBe(76)
   })
 
   it('sums multiple obligations on the same day', () => {
@@ -293,5 +319,14 @@ describe('checkAffordability', () => {
 
     expect(result.isAffordable).toBe(false)
     expect(result.firstNegativeDate).not.toBeNull()
+  })
+
+  it('treats a purchase that exactly exhausts free cash as affordable but risky', () => {
+    const result = checkAffordability({ ...baseInput, amount: 800 })
+
+    expect(result.isAffordable).toBe(true)
+    expect(result.remainingFreeCash).toBe(0)
+    expect(result.newDailySafeToSpend).toBe(0)
+    expect(result.warningLevel).toBe('danger')
   })
 })

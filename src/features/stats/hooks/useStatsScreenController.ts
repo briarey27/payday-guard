@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 
 import { useAppStore } from '@/app/state/app-store'
+import { appStoreSelectors } from '@/app/state/app-store.selectors'
 import type {
   StatsCategoriesViewModel,
   StatsOverviewViewModel,
@@ -12,9 +13,9 @@ import { buildSpendingStats } from '@/features/stats/stats-model'
 import { todayKey } from '@/shared/lib/date'
 
 export function useStatsScreenController(): StatsScreenController {
-  const categories = useAppStore((state) => state.categories)
-  const expenses = useAppStore((state) => state.expenses)
-  const settings = useAppStore((state) => state.settings)
+  const categories = useAppStore(appStoreSelectors.categories)
+  const expenses = useAppStore(appStoreSelectors.expenses)
+  const settings = useAppStore(appStoreSelectors.settings)
 
   const stats = useMemo(() => buildSpendingStats(categories, expenses, todayKey()), [categories, expenses])
 

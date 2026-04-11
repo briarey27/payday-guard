@@ -1,6 +1,7 @@
 import { type FormEvent, useMemo, useState } from 'react'
 
 import { useAppStore } from '@/app/state/app-store'
+import { appStoreSelectors } from '@/app/state/app-store.selectors'
 import {
   type ManagedSettingsHookParams,
   hasPositiveAmount,
@@ -10,10 +11,10 @@ import {
 } from '@/features/settings/hooks/shared'
 
 export function useSettingsIncomes({ runManagedAction, setNotice }: ManagedSettingsHookParams) {
-  const incomes = useAppStore((state) => state.incomes)
-  const addIncome = useAppStore((state) => state.addIncome)
-  const updateIncome = useAppStore((state) => state.updateIncome)
-  const deleteIncome = useAppStore((state) => state.deleteIncome)
+  const incomes = useAppStore(appStoreSelectors.incomes)
+  const addIncome = useAppStore(appStoreSelectors.addIncome)
+  const updateIncome = useAppStore(appStoreSelectors.updateIncome)
+  const deleteIncome = useAppStore(appStoreSelectors.deleteIncome)
 
   const [editingIncomeId, setEditingIncomeId] = useState<string | null>(null)
 

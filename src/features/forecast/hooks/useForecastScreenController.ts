@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 
 import { useAppStore } from '@/app/state/app-store'
+import { appStoreSelectors } from '@/app/state/app-store.selectors'
 import type {
   ForecastOverviewViewModel,
   ForecastScreenController,
@@ -11,8 +12,8 @@ import { buildForecastTimeline, summarizeForecast } from '@/features/forecast/fo
 export function useForecastScreenController(): ForecastScreenController {
   const [showFullWindow, setShowFullWindow] = useState(false)
 
-  const snapshot = useAppStore((state) => state.snapshot)
-  const settings = useAppStore((state) => state.settings)
+  const snapshot = useAppStore(appStoreSelectors.snapshot)
+  const settings = useAppStore(appStoreSelectors.settings)
 
   const timeline = useMemo(() => {
     if (snapshot === null) {

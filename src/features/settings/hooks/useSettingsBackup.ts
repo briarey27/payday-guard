@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react'
 
 import { useAppStore } from '@/app/state/app-store'
+import { appStoreSelectors } from '@/app/state/app-store.selectors'
 import { type NoticeSetter, type RunManagedAction } from '@/features/settings/hooks/shared'
 
 interface UseSettingsBackupParams {
@@ -9,8 +10,8 @@ interface UseSettingsBackupParams {
 }
 
 export function useSettingsBackup({ runManagedAction, setNotice }: UseSettingsBackupParams) {
-  const exportBackupJson = useAppStore((state) => state.exportBackupJson)
-  const importBackupJson = useAppStore((state) => state.importBackupJson)
+  const exportBackupJson = useAppStore(appStoreSelectors.exportBackupJson)
+  const importBackupJson = useAppStore(appStoreSelectors.importBackupJson)
 
   const [importJson, setImportJson] = useState('')
   const [exportedJson, setExportedJson] = useState('')

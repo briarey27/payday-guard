@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 
 import { useAppStore } from '@/app/state/app-store'
+import { appStoreSelectors } from '@/app/state/app-store.selectors'
 import { useSettingsBackup } from '@/features/settings/hooks/useSettingsBackup'
 import { useSettingsCategories } from '@/features/settings/hooks/useSettingsCategories'
 import { useSettingsExpenses } from '@/features/settings/hooks/useSettingsExpenses'
@@ -11,7 +12,7 @@ import type { SettingsScreenController } from '@/features/settings/settings-scre
 import { todayKey } from '@/shared/lib/date'
 
 export function useSettingsScreenController(): SettingsScreenController {
-  const actionErrorMessage = useAppStore((state) => state.actionErrorMessage)
+  const actionErrorMessage = useAppStore(appStoreSelectors.actionErrorMessage)
 
   const [notice, setNotice] = useState<string | null>(null)
   const [pendingAction, setPendingAction] = useState<string | null>(null)

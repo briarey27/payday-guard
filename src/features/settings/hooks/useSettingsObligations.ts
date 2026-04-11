@@ -1,6 +1,7 @@
 import { type FormEvent, useMemo, useState } from 'react'
 
 import { useAppStore } from '@/app/state/app-store'
+import { appStoreSelectors } from '@/app/state/app-store.selectors'
 import {
   type ManagedSettingsHookParams,
   hasPositiveAmount,
@@ -10,10 +11,10 @@ import {
 } from '@/features/settings/hooks/shared'
 
 export function useSettingsObligations({ runManagedAction, setNotice }: ManagedSettingsHookParams) {
-  const obligations = useAppStore((state) => state.obligations)
-  const addObligation = useAppStore((state) => state.addObligation)
-  const updateObligation = useAppStore((state) => state.updateObligation)
-  const deleteObligation = useAppStore((state) => state.deleteObligation)
+  const obligations = useAppStore(appStoreSelectors.obligations)
+  const addObligation = useAppStore(appStoreSelectors.addObligation)
+  const updateObligation = useAppStore(appStoreSelectors.updateObligation)
+  const deleteObligation = useAppStore(appStoreSelectors.deleteObligation)
 
   const [editingObligationId, setEditingObligationId] = useState<string | null>(null)
 

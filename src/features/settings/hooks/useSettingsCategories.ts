@@ -1,6 +1,7 @@
 import { type FormEvent, useMemo, useState } from 'react'
 
 import { useAppStore } from '@/app/state/app-store'
+import { appStoreSelectors } from '@/app/state/app-store.selectors'
 import {
   type ManagedSettingsHookParams,
   readCategoryDraft,
@@ -8,10 +9,10 @@ import {
 } from '@/features/settings/hooks/shared'
 
 export function useSettingsCategories({ runManagedAction, setNotice }: ManagedSettingsHookParams) {
-  const categories = useAppStore((state) => state.categories)
-  const addCategory = useAppStore((state) => state.addCategory)
-  const updateCategory = useAppStore((state) => state.updateCategory)
-  const deleteCategory = useAppStore((state) => state.deleteCategory)
+  const categories = useAppStore(appStoreSelectors.categories)
+  const addCategory = useAppStore(appStoreSelectors.addCategory)
+  const updateCategory = useAppStore(appStoreSelectors.updateCategory)
+  const deleteCategory = useAppStore(appStoreSelectors.deleteCategory)
 
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null)
 

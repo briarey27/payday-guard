@@ -1,6 +1,7 @@
 import { type FormEvent, useMemo, useState } from 'react'
 
 import { useAppStore } from '@/app/state/app-store'
+import { appStoreSelectors } from '@/app/state/app-store.selectors'
 import type { Category } from '@/domain/types'
 import type {
   TodayActivePanel,
@@ -15,19 +16,19 @@ function getDefaultCategoryId(categories: Category[]) {
 }
 
 export function useTodayScreenController(): TodayScreenController {
-  const categories = useAppStore((state) => state.categories)
-  const refresh = useAppStore((state) => state.refresh)
-  const snapshot = useAppStore((state) => state.snapshot)
-  const status = useAppStore((state) => state.status)
-  const settings = useAppStore((state) => state.settings)
-  const errorMessage = useAppStore((state) => state.errorMessage)
-  const actionErrorMessage = useAppStore((state) => state.actionErrorMessage)
-  const affordabilityResult = useAppStore((state) => state.affordabilityResult)
-  const isSavingExpense = useAppStore((state) => state.isSavingExpense)
-  const isCheckingAffordability = useAppStore((state) => state.isCheckingAffordability)
-  const addExpense = useAppStore((state) => state.addExpense)
-  const checkExpenseAffordability = useAppStore((state) => state.checkExpenseAffordability)
-  const clearAffordabilityResult = useAppStore((state) => state.clearAffordabilityResult)
+  const categories = useAppStore(appStoreSelectors.categories)
+  const refresh = useAppStore(appStoreSelectors.refresh)
+  const snapshot = useAppStore(appStoreSelectors.snapshot)
+  const status = useAppStore(appStoreSelectors.status)
+  const settings = useAppStore(appStoreSelectors.settings)
+  const errorMessage = useAppStore(appStoreSelectors.errorMessage)
+  const actionErrorMessage = useAppStore(appStoreSelectors.actionErrorMessage)
+  const affordabilityResult = useAppStore(appStoreSelectors.affordabilityResult)
+  const isSavingExpense = useAppStore(appStoreSelectors.isSavingExpense)
+  const isCheckingAffordability = useAppStore(appStoreSelectors.isCheckingAffordability)
+  const addExpense = useAppStore(appStoreSelectors.addExpense)
+  const checkExpenseAffordability = useAppStore(appStoreSelectors.checkExpenseAffordability)
+  const clearAffordabilityResult = useAppStore(appStoreSelectors.clearAffordabilityResult)
 
   const [activePanel, setActivePanel] = useState<TodayActivePanel>(null)
   const [expenseAmount, setExpenseAmount] = useState('')

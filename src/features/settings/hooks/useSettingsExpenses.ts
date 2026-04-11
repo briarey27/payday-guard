@@ -1,6 +1,7 @@
 import { type FormEvent, useMemo, useState } from 'react'
 
 import { useAppStore } from '@/app/state/app-store'
+import { appStoreSelectors } from '@/app/state/app-store.selectors'
 import {
   type ManagedSettingsHookParams,
   hasPositiveAmount,
@@ -10,9 +11,9 @@ import {
 } from '@/features/settings/hooks/shared'
 
 export function useSettingsExpenses({ runManagedAction, setNotice }: ManagedSettingsHookParams) {
-  const expenses = useAppStore((state) => state.expenses)
-  const updateExpense = useAppStore((state) => state.updateExpense)
-  const deleteExpense = useAppStore((state) => state.deleteExpense)
+  const expenses = useAppStore(appStoreSelectors.expenses)
+  const updateExpense = useAppStore(appStoreSelectors.updateExpense)
+  const deleteExpense = useAppStore(appStoreSelectors.deleteExpense)
 
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null)
 

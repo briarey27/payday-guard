@@ -1,24 +1,56 @@
-# Payday Guard Starter
+# Payday Guard
 
-Starter repository files for configuring Codex around an offline-first PWA for paycheck-based budgeting.
+Offline-first PWA for paycheck-based budgeting.
 
-## Included
-- `AGENTS.md` with project rules
-- `.codex/config.toml` with conservative agent settings
-- three custom agents in `.codex/agents/`
-- one starter skill in `.agents/skills/`
-- core product docs in `docs/`
-- prompt templates in `docs/prompts/`
+The product is centered on one question: how much can the user safely spend today without breaking future obligations.
 
-## Suggested next steps
-1. Copy these files into a fresh repository.
-2. Scaffold the app with Vite + React + TypeScript.
-3. Open the repo in Codex.
-4. Start with `docs/prompts/bootstrap.md`.
-5. Move next to `docs/prompts/engine.md` and `docs/prompts/tests.md`.
+## MVP features
+- Today screen with safe-to-spend and risk state
+- Purchase check with `Can I afford it?`
+- Manual incomes, obligations, expenses, and expense categories
+- Forecast timeline
+- Basic category stats
+- Local Dexie storage with seeded demo scenario
+- JSON export/import backup
+- PWA manifest and service worker build output
+
+## Stack
+- React
+- TypeScript
+- Zustand
+- Dexie
+- Vite
+- Playwright
+- Vitest
+
+## Commands
+- `pnpm install`
+- `pnpm dev`
+- `pnpm build`
+- `pnpm lint`
+- `pnpm typecheck`
+- `pnpm test`
+- `pnpm e2e`
+
+## E2E note
+Playwright smoke specs live in `tests/e2e`.
+
+Before the first `pnpm e2e` run, install the browser binary:
+
+```bash
+pnpm exec playwright install chromium
+```
+
+## Product docs
+- [vision](docs/vision.md)
+- [mvp scope](docs/mvp-scope.md)
+- [domain model](docs/domain-model.md)
+- [calculation rules](docs/calculation-rules.md)
+- [ux principles](docs/ux-principles.md)
+- [technical decisions](docs/technical-decisions.md)
+- [manual QA checklist](docs/manual-qa.md)
 
 ## Local AI setup
-- Do not run `ollama serve` in the same interactive Codex terminal session. It is a long-lived server process, so the session stays in `waiting` until that process exits.
-- Start Ollama as a background service instead: `pnpm ai:ollama:start`
-- On macOS, the helper prefers `brew services start ollama`. If that is unavailable, it falls back to a detached `nohup ollama serve` process with logs in `/tmp` or `$TMPDIR`.
-- After Ollama is running in the background, use `grepai` commands from the normal terminal session without blocking Codex.
+- Do not run `ollama serve` in the same interactive Codex terminal session.
+- Start Ollama in the background with `pnpm ai:ollama:start`.
+- After Ollama is up, use `grepai` from the normal terminal session.

@@ -1,14 +1,15 @@
 import { type FormEvent, useMemo } from 'react'
 
 import { useAppStore } from '@/app/state/app-store'
+import { appStoreSelectors } from '@/app/state/app-store.selectors'
 import {
   type ManagedSettingsHookParams,
   readRulesDraft,
 } from '@/features/settings/hooks/shared'
 
 export function useSettingsRules({ runManagedAction, setNotice }: ManagedSettingsHookParams) {
-  const settings = useAppStore((state) => state.settings)
-  const updateSettings = useAppStore((state) => state.updateSettings)
+  const settings = useAppStore(appStoreSelectors.settings)
+  const updateSettings = useAppStore(appStoreSelectors.updateSettings)
 
   const settingsFormKey = useMemo(
     () =>

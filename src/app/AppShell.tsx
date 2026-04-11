@@ -3,6 +3,7 @@ import { Suspense, useEffect } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 
 import { useAppStore } from '@/app/state/app-store'
+import { appStoreSelectors } from '@/app/state/app-store.selectors'
 
 const navItems = [
   { to: '/', label: 'Today', end: true },
@@ -12,8 +13,8 @@ const navItems = [
 ]
 
 export function AppShell() {
-  const initialize = useAppStore((state) => state.initialize)
-  const status = useAppStore((state) => state.status)
+  const initialize = useAppStore(appStoreSelectors.initialize)
+  const status = useAppStore(appStoreSelectors.status)
 
   useEffect(() => {
     if (status === 'idle') {

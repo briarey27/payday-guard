@@ -1,40 +1,32 @@
-import { useAppStore } from '@/app/state/app-store'
-import { formatCurrency } from '@/shared/lib/format'
+import { StatsCategoriesCard } from '@/features/stats/components/StatsCategoriesCard'
+import { StatsOverviewCard } from '@/features/stats/components/StatsOverviewCard'
+import { StatsRecentExpensesCard } from '@/features/stats/components/StatsRecentExpensesCard'
+import { StatsSplitCard } from '@/features/stats/components/StatsSplitCard'
+import { useStatsScreenController } from '@/features/stats/hooks/useStatsScreenController'
 import { Screen } from '@/shared/ui/Screen'
+import { StatusCard } from '@/shared/ui/StatusCard'
 
 export function StatsScreen() {
-  const categories = useAppStore((state) => state.categories)
-  const expenses = useAppStore((state) => state.expenses)
-  const settings = useAppStore((state) => state.settings)
+  const controller = useStatsScreenController()
 
-  const totals = categories
-    .map((category) => {
-      const total = expenses
-        .filter((expense) => expense.categoryId === category.id)
-        .reduce((sum, expense) => sum + expense.amount, 0)
-
-      return { id: category.id, name: category.name, total }
-    })
-    .filter((entry) => entry.total > 0)
-    .sort((left, right) => right.total - left.total)
+  if (!controller.isReady || controller.overview === null || controller.split === null || controller.recentExpenses === null || controller.categories === null) {
+    return (
+      <Screen subtitle="Reporting" title="Category stats" aside={null}>
+        <StatusCard message="Stats become available after local data is loaded." />
+      </Screen>
+    )
+  }
 
   return (
     <Screen subtitle="Reporting" title="Category stats" aside={null}>
-      <article className="card">
-        <h3>Spending by category</h3>
-        {settings === null || totals.length === 0 ? (
-          <p>No spending history is available yet.</p>
-        ) : (
-          <ul className="list">
-            {totals.map((entry) => (
-              <li className="list__item" key={entry.id}>
-                <span>{entry.name}</span>
-                <span>{formatCurrency(entry.total, settings.currency)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </article>
+      <StatsOverviewCard viewModel={controller.overview} />
+
+      <div className="card-grid">
+        <StatsSplitCard viewModel={controller.split} />
+        <StatsRecentExpensesCard viewModel={controller.recentExpenses} />
+      </div>
+
+      <StatsCategoriesCard viewModel={controller.categories} />
     </Screen>
   )
 }

@@ -1,39 +1,28 @@
-import { useEffect } from 'react'
-
-import { useAppStore } from '@/app/state/app-store'
-import { formatCurrency } from '@/shared/lib/format'
+import { TodayAffordabilityCard } from '@/features/today/components/TodayAffordabilityCard'
+import { TodayHeroCard } from '@/features/today/components/TodayHeroCard'
+import { TodayObligationsCard } from '@/features/today/components/TodayObligationsCard'
+import { TodayQuickActionsCard } from '@/features/today/components/TodayQuickActionsCard'
+import { TodayRiskBanner } from '@/features/today/components/TodayRiskBanner'
+import { TodaySummaryCards } from '@/features/today/components/TodaySummaryCards'
+import { useTodayScreenController } from '@/features/today/hooks/useTodayScreenController'
+import { StatusCard } from '@/shared/ui/StatusCard'
 import { Screen } from '@/shared/ui/Screen'
 
-function StatusMessage({ message }: { message: string }) {
-  return <div className="card">{message}</div>
-}
-
 export function TodayScreen() {
-  const initialize = useAppStore((state) => state.initialize)
-  const refresh = useAppStore((state) => state.refresh)
-  const snapshot = useAppStore((state) => state.snapshot)
-  const status = useAppStore((state) => state.status)
-  const settings = useAppStore((state) => state.settings)
-  const errorMessage = useAppStore((state) => state.errorMessage)
+  const controller = useTodayScreenController()
 
-  useEffect(() => {
-    if (status === 'idle') {
-      void initialize()
-    }
-  }, [initialize, status])
-
-  if (status === 'loading' || settings === null || snapshot === null) {
+  if (controller.status === 'error') {
     return (
       <Screen subtitle="Today" title="Safe spending" aside={null}>
-        <StatusMessage message="Loading local budget data..." />
+        <StatusCard message={controller.errorMessage ?? 'Unable to load the app state.'} />
       </Screen>
     )
   }
 
-  if (status === 'error') {
+  if (controller.status === 'loading' || controller.settings === null || controller.snapshot === null) {
     return (
       <Screen subtitle="Today" title="Safe spending" aside={null}>
-        <StatusMessage message={errorMessage ?? 'Unable to load the app state.'} />
+        <StatusCard message="Loading local budget data..." />
       </Screen>
     )
   }
@@ -43,66 +32,22 @@ export function TodayScreen() {
       subtitle="Today"
       title="Safe spending"
       aside={
-        <button className="ghost-button" onClick={() => void refresh()} type="button">
+        <button className="ghost-button" onClick={() => void controller.refresh()} type="button">
           Refresh
         </button>
       }
     >
-      <article className="hero-card">
-        <p className="hero-card__label">Safe to spend today</p>
-        <p className="hero-card__value">{formatCurrency(snapshot.dailySafeToSpend, settings.currency)}</p>
-        <p className={`risk-pill risk-pill--${snapshot.riskLevel}`}>{snapshot.riskLevel}</p>
-      </article>
-
-      <div className="card-grid">
-        <article className="card">
-          <h3>Current balance</h3>
-          <p>{formatCurrency(snapshot.currentBalance, settings.currency)}</p>
-        </article>
-        <article className="card">
-          <h3>Protected money</h3>
-          <p>{formatCurrency(snapshot.protectedBeforeNextIncome, settings.currency)}</p>
-        </article>
-        <article className="card">
-          <h3>Free cash</h3>
-          <p>{formatCurrency(snapshot.freeCashBeforeNextIncome, settings.currency)}</p>
-        </article>
-        <article className="card">
-          <h3>Next income</h3>
-          <p>{snapshot.nextIncomeDate ?? 'No future income'}</p>
-        </article>
-      </div>
-
-      <article className="card">
-        <h3>Upcoming mandatory payments</h3>
-        {snapshot.protectedObligations.length === 0 ? (
-          <p>No protected obligations before the next income boundary.</p>
-        ) : (
-          <ul className="list">
-            {snapshot.protectedObligations.map((obligation) => (
-              <li className="list__item" key={obligation.id}>
-                <span>{obligation.title}</span>
-                <span>
-                  {obligation.dueDate} · {formatCurrency(obligation.amount, settings.currency)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </article>
-
-      {snapshot.warningReasons.length > 0 ? (
-        <article className="card card--warning">
-          <h3>Why this needs attention</h3>
-          <ul className="list">
-            {snapshot.warningReasons.map((reason) => (
-              <li className="list__item" key={reason}>
-                {reason}
-              </li>
-            ))}
-          </ul>
-        </article>
+      <TodayHeroCard currency={controller.settings.currency} snapshot={controller.snapshot} />
+      <TodayRiskBanner settings={controller.settings} snapshot={controller.snapshot} />
+      <TodaySummaryCards currency={controller.settings.currency} snapshot={controller.snapshot} />
+      <TodayQuickActionsCard viewModel={controller.quickActions} />
+      {controller.affordabilityResult ? (
+        <TodayAffordabilityCard
+          affordabilityResult={controller.affordabilityResult}
+          currency={controller.settings.currency}
+        />
       ) : null}
+      <TodayObligationsCard currency={controller.settings.currency} snapshot={controller.snapshot} />
     </Screen>
   )
 }

@@ -1,4 +1,8 @@
+import { Suspense, useEffect } from 'react'
+
 import { NavLink, Outlet } from 'react-router-dom'
+
+import { useAppStore } from '@/app/state/app-store'
 
 const navItems = [
   { to: '/', label: 'Today', end: true },
@@ -8,6 +12,15 @@ const navItems = [
 ]
 
 export function AppShell() {
+  const initialize = useAppStore((state) => state.initialize)
+  const status = useAppStore((state) => state.status)
+
+  useEffect(() => {
+    if (status === 'idle') {
+      void initialize()
+    }
+  }, [initialize, status])
+
   return (
     <div className="app-shell">
       <header className="app-header">
@@ -21,7 +34,9 @@ export function AppShell() {
       </header>
 
       <main className="app-main">
-        <Outlet />
+        <Suspense fallback={<div className="card">Loading screen...</div>}>
+          <Outlet />
+        </Suspense>
       </main>
 
       <nav className="bottom-nav" aria-label="Primary">

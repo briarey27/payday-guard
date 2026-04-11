@@ -89,6 +89,8 @@ a {
 
 .hero-card,
 .card {
+  display: grid;
+  gap: 0.75rem;
   background: rgba(255, 252, 246, 0.82);
   border: 1px solid rgba(19, 52, 59, 0.1);
   border-radius: 1.25rem;
@@ -102,7 +104,9 @@ a {
 }
 
 .hero-card__label,
-.hero-card__value {
+.hero-card__value,
+.hero-card__meta,
+.card p {
   margin: 0;
 }
 
@@ -114,6 +118,14 @@ a {
   margin-top: 0.35rem;
   font-size: clamp(2.4rem, 8vw, 4rem);
   line-height: 0.95;
+}
+
+.hero-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-top: 0.9rem;
+  opacity: 0.84;
 }
 
 .risk-pill {
@@ -144,6 +156,279 @@ a {
   gap: 1rem;
 }
 
+.section-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.settings-layout {
+  display: grid;
+  gap: 1rem;
+}
+
+.stats-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  color: #7a694f;
+  font-size: 0.9rem;
+}
+
+.action-row,
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.action-button {
+  border: 0;
+  border-radius: 999px;
+  background: #13343b;
+  color: #f6f2e8;
+  cursor: pointer;
+  min-height: 2.75rem;
+  padding: 0.7rem 1rem;
+}
+
+.action-button:disabled,
+.ghost-button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.action-button--secondary {
+  background: #d6c0a0;
+  color: #13343b;
+}
+
+.risk-banner {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.risk-banner--safe {
+  border-color: rgba(140, 208, 124, 0.4);
+}
+
+.risk-banner--warning,
+.affordability-card--warning {
+  border-color: rgba(227, 155, 71, 0.45);
+}
+
+.risk-banner--danger,
+.affordability-card--danger {
+  border-color: rgba(206, 91, 77, 0.45);
+}
+
+.inline-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+  margin-top: 1rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.field--checkbox {
+  align-items: center;
+  grid-template-columns: auto 1fr;
+}
+
+.field span {
+  color: #7a694f;
+  font-size: 0.9rem;
+}
+
+.field input,
+.field select,
+.code-textarea {
+  width: 100%;
+  border: 1px solid rgba(19, 52, 59, 0.14);
+  border-radius: 0.85rem;
+  background: rgba(255, 252, 246, 0.92);
+  color: #13343b;
+  padding: 0.75rem 0.9rem;
+}
+
+.field input,
+.field select {
+  min-height: 2.9rem;
+}
+
+.field--full,
+.form-message,
+.form-actions {
+  grid-column: 1 / -1;
+}
+
+.form-message {
+  color: #5f513f;
+  margin: 0;
+}
+
+.form-message--error {
+  color: #9c3e31;
+}
+
+.code-textarea {
+  min-height: 12rem;
+  font-family: "SFMono-Regular", "Menlo", "Monaco", monospace;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.entry-list {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.entry-card,
+.entry-editor {
+  display: grid;
+  gap: 0.75rem;
+  border: 1px solid rgba(19, 52, 59, 0.1);
+  border-radius: 1rem;
+  padding: 0.85rem;
+}
+
+.entry-card__header,
+.row-actions {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.row-actions {
+  justify-content: flex-start;
+}
+
+.text-button {
+  border: 0;
+  background: transparent;
+  color: #13343b;
+  cursor: pointer;
+  padding: 0;
+}
+
+.text-button--danger {
+  color: #9c3e31;
+}
+
+.affordability-card {
+  display: grid;
+  gap: 1rem;
+}
+
+.timeline-list {
+  display: grid;
+  gap: 0.85rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.timeline-item {
+  display: grid;
+  gap: 0.75rem;
+  border: 1px solid rgba(19, 52, 59, 0.1);
+  border-radius: 1rem;
+  padding: 0.85rem;
+}
+
+.timeline-item--warning {
+  border-color: rgba(227, 155, 71, 0.4);
+}
+
+.timeline-item--danger {
+  border-color: rgba(206, 91, 77, 0.42);
+}
+
+.timeline-item__header,
+.stat-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.timeline-item__balance {
+  text-align: right;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.event-chip {
+  display: inline-flex;
+  width: fit-content;
+  border-radius: 999px;
+  background: rgba(19, 52, 59, 0.08);
+  padding: 0.35rem 0.65rem;
+  font-size: 0.85rem;
+}
+
+.event-chip--income {
+  background: rgba(140, 208, 124, 0.2);
+}
+
+.event-chip--obligation {
+  background: rgba(227, 155, 71, 0.22);
+}
+
+.event-chip--expense {
+  background: rgba(206, 91, 77, 0.16);
+}
+
+.muted-copy {
+  color: #7a694f;
+  margin: 0;
+}
+
+.stat-bar {
+  width: 100%;
+  height: 0.55rem;
+  border-radius: 999px;
+  background: rgba(19, 52, 59, 0.08);
+  overflow: hidden;
+}
+
+.stat-bar__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.stat-bar__fill--essential {
+  background: #699d5d;
+}
+
+.stat-bar__fill--optional {
+  background: #d39d57;
+}
+
+.stat-bar__fill--harmful {
+  background: #c55f54;
+}
+
+.stat-bar__fill--other {
+  background: #7b8f93;
+}
+
+.card--nested {
+  box-shadow: none;
+  padding: 0.85rem;
+}
+
 .card--warning {
   border-color: rgba(227, 155, 71, 0.45);
 }
@@ -161,6 +446,11 @@ a {
   align-items: baseline;
   justify-content: space-between;
   gap: 1rem;
+}
+
+.list__item--stacked {
+  align-items: flex-start;
+  justify-content: flex-start;
 }
 
 .definition-list {
@@ -222,6 +512,10 @@ a {
     padding-top: 2rem;
   }
 
+  .settings-layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .bottom-nav {
     position: static;
     margin-top: 1rem;
@@ -237,10 +531,24 @@ a {
     grid-template-columns: 1fr;
   }
 
+  .inline-form,
   .list__item,
   .definition-list div,
-  .screen__header {
+  .screen__header,
+  .section-heading,
+  .timeline-item__header,
+  .stat-row,
+  .entry-card__header,
+  .row-actions {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .timeline-item__balance {
+    text-align: left;
+  }
+
+  .field--checkbox {
+    grid-template-columns: 1fr;
   }
 }

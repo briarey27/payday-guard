@@ -1,4 +1,6 @@
 import type { CalculationSnapshot } from '@/domain/engine/calculation-engine'
+import { useI18n } from '@/shared/i18n/useI18n'
+import { formatDateForDisplay } from '@/shared/lib/date'
 import { formatCurrency } from '@/shared/lib/format'
 
 interface TodayObligationsCardProps {
@@ -7,18 +9,20 @@ interface TodayObligationsCardProps {
 }
 
 export function TodayObligationsCard({ currency, snapshot }: TodayObligationsCardProps) {
+  const { t } = useI18n()
+
   return (
     <article className="card">
-      <h3>Upcoming mandatory payments</h3>
+      <h3>{t('today.obligations.title')}</h3>
       {snapshot.protectedObligations.length === 0 ? (
-        <p>No protected obligations before the next income boundary.</p>
+        <p>{t('today.obligations.empty')}</p>
       ) : (
         <ul className="list">
           {snapshot.protectedObligations.map((obligation) => (
             <li className="list__item" key={obligation.id}>
               <span>{obligation.title}</span>
               <span>
-                {obligation.dueDate} · {formatCurrency(obligation.amount, currency)}
+                {formatDateForDisplay(obligation.dueDate)} · {formatCurrency(obligation.amount, currency)}
               </span>
             </li>
           ))}

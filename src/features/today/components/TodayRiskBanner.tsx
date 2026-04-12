@@ -1,30 +1,7 @@
 import type { CalculationSnapshot } from '@/domain/engine/calculation-engine'
 import type { Settings } from '@/domain/types'
+import { useI18n } from '@/shared/i18n/useI18n'
 import { formatCurrency } from '@/shared/lib/format'
-
-function getRiskTitle(snapshot: CalculationSnapshot) {
-  if (snapshot.riskLevel === 'safe') {
-    return 'You still have room to spend carefully.'
-  }
-
-  if (snapshot.riskLevel === 'warning') {
-    return 'This period is tight.'
-  }
-
-  return 'You are already past the safe line.'
-}
-
-function getRiskSummary(snapshot: CalculationSnapshot, settings: Settings) {
-  if (snapshot.riskLevel === 'safe') {
-    return `You have ${formatCurrency(snapshot.freeCashBeforeNextIncome, settings.currency)} left before the next income boundary.`
-  }
-
-  if (snapshot.riskLevel === 'warning') {
-    return snapshot.warningReasons[0] ?? 'Your daily room is getting very small.'
-  }
-
-  return snapshot.warningReasons[0] ?? 'Planned spending already breaks the protected money window.'
-}
 
 interface TodayRiskBannerProps {
   settings: Settings
@@ -32,16 +9,46 @@ interface TodayRiskBannerProps {
 }
 
 export function TodayRiskBanner({ settings, snapshot }: TodayRiskBannerProps) {
+  const { localizeMessage, t } = useI18n()
+
+  function getRiskTitle() {
+    if (snapshot.riskLevel === 'safe') {
+      return t('today.risk.title.safe')
+    }
+
+    if (snapshot.riskLevel === 'warning') {
+      return t('today.risk.title.warning')
+    }
+
+    return t('today.risk.title.danger')
+  }
+
+  function getRiskSummary() {
+    if (snapshot.riskLevel === 'safe') {
+      return t('today.risk.summary.safe', {
+        amount: formatCurrency(snapshot.freeCashBeforeNextIncome, settings.currency),
+      })
+    }
+
+    if (snapshot.warningReasons[0]) {
+      return localizeMessage(snapshot.warningReasons[0])
+    }
+
+    return snapshot.riskLevel === 'warning'
+      ? t('today.risk.summary.warning')
+      : t('today.risk.summary.danger')
+  }
+
   return (
     <article className={`card risk-banner risk-banner--${snapshot.riskLevel}`}>
-      <p className="eyebrow">Risk check</p>
-      <h3>{getRiskTitle(snapshot)}</h3>
-      <p>{getRiskSummary(snapshot, settings)}</p>
+      <p className="eyebrow">{t('today.risk.eyebrow')}</p>
+      <h3>{getRiskTitle()}</h3>
+      <p>{getRiskSummary()}</p>
       {snapshot.warningReasons.length > 1 ? (
         <ul className="list">
           {snapshot.warningReasons.slice(1).map((reason) => (
             <li className="list__item list__item--stacked" key={reason}>
-              {reason}
+              {localizeMessage(reason)}
             </li>
           ))}
         </ul>

@@ -9,8 +9,10 @@ import {
   runDeleteWithEditReset,
   sortLatestByDate,
 } from '@/features/settings/hooks/shared'
+import { useI18n } from '@/shared/i18n/useI18n'
 
 export function useSettingsExpenses({ runManagedAction, setNotice }: ManagedSettingsHookParams) {
+  const { t } = useI18n()
   const expenses = useAppStore(appStoreSelectors.expenses)
   const updateExpense = useAppStore(appStoreSelectors.updateExpense)
   const deleteExpense = useAppStore(appStoreSelectors.deleteExpense)
@@ -25,7 +27,7 @@ export function useSettingsExpenses({ runManagedAction, setNotice }: ManagedSett
     const draft = readExpenseDraft(formData)
 
     if (!draft.date || !draft.categoryId || !hasPositiveAmount(draft.amount)) {
-      setNotice('Expense edit needs an amount above 0, a date, and a category.')
+      setNotice(t('message.expenseEditRequired'))
       return
     }
 
@@ -38,7 +40,7 @@ export function useSettingsExpenses({ runManagedAction, setNotice }: ManagedSett
         })
         setEditingExpenseId(null)
       },
-      'Expense updated.',
+      t('message.expenseUpdated'),
     )
   }
 
@@ -50,7 +52,7 @@ export function useSettingsExpenses({ runManagedAction, setNotice }: ManagedSett
       id,
       runManagedAction,
       setEditingId: setEditingExpenseId,
-      successMessage: 'Expense deleted.',
+      successMessage: t('message.expenseDeleted'),
     })
   }
 

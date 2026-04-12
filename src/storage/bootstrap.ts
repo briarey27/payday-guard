@@ -1,6 +1,7 @@
 import { appDatabase } from '@/storage/app-database'
 import { repositories } from '@/storage/repositories'
 import { buildDemoScenario, getSystemCategories } from '@/storage/seed'
+import { detectPreferredLocale } from '@/shared/i18n/locales'
 
 export async function ensureBootstrapData() {
   const [settings, categoryCount, incomeCount, obligationCount, expenseCount] = await Promise.all([
@@ -21,7 +22,7 @@ export async function ensureBootstrapData() {
       appDatabase.settings,
     ],
     async () => {
-      const demoScenario = buildDemoScenario()
+      const demoScenario = buildDemoScenario(detectPreferredLocale())
 
       if (!settings) {
         await repositories.settings.put(demoScenario.settings)

@@ -10,6 +10,7 @@ The product is centered on one question: how much can the user safely spend toda
 - Manual incomes, obligations, expenses, and expense categories
 - Forecast timeline
 - Basic category stats
+- UI localization for English, Russian, and Spanish
 - Local Dexie storage with seeded demo scenario
 - JSON export/import backup
 - PWA manifest and service worker build output
@@ -40,6 +41,11 @@ Before the first `pnpm e2e` run, install the browser binary:
 ```bash
 pnpm exec playwright install chromium
 ```
+
+## Localization
+- The app supports `en`, `ru`, and `es`.
+- On first bootstrap the locale is inferred from `navigator.language`.
+- The active language can be changed later in `Settings -> Update local planning rules`.
 
 ## Product docs
 - [vision](docs/vision.md)

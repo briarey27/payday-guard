@@ -8,9 +8,11 @@ import type {
   ForecastTimelineViewModel,
 } from '@/features/forecast/forecast-screen.types'
 import { buildForecastTimeline, summarizeForecast } from '@/features/forecast/forecast-model'
+import { useI18n } from '@/shared/i18n/useI18n'
 
 export function useForecastScreenController(): ForecastScreenController {
   const [showFullWindow, setShowFullWindow] = useState(false)
+  const { t } = useI18n()
 
   const snapshot = useAppStore(appStoreSelectors.snapshot)
   const settings = useAppStore(appStoreSelectors.settings)
@@ -57,6 +59,6 @@ export function useForecastScreenController(): ForecastScreenController {
     overview,
     timeline: forecastTimeline,
     toggleWindowSize,
-    windowToggleLabel: showFullWindow ? 'Show 14 days' : 'Show 35 days',
+    windowToggleLabel: showFullWindow ? t('forecast.toggle.short') : t('forecast.toggle.full'),
   }
 }

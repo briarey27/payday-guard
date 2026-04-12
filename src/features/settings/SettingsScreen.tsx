@@ -10,22 +10,24 @@ import { ObligationManagerCard } from '@/features/settings/components/Obligation
 import { RuleSettingsCard } from '@/features/settings/components/RuleSettingsCard'
 import { SettingsOverviewCard } from '@/features/settings/components/SettingsOverviewCard'
 import { useSettingsScreenController } from '@/features/settings/hooks/useSettingsScreenController'
+import { useI18n } from '@/shared/i18n/useI18n'
 
 export function SettingsScreen() {
   const controller = useSettingsScreenController()
+  const { t } = useI18n()
 
   if (controller.settings === null) {
     return (
-      <Screen subtitle="Local rules" title="Settings" aside={null}>
+      <Screen subtitle={t('screen.settings.subtitle')} title={t('screen.settings.title')} aside={null}>
         <article className="card">
-          <p>Settings are loading from local storage...</p>
+          <p>{t('status.settingsLoading')}</p>
         </article>
       </Screen>
     )
   }
 
   return (
-    <Screen subtitle="Local rules" title="Settings" aside={null}>
+    <Screen subtitle={t('screen.settings.subtitle')} title={t('screen.settings.title')} aside={null}>
       <SettingsOverviewCard
         actionErrorMessage={controller.actionErrorMessage}
         expensesCount={controller.expenses.length}

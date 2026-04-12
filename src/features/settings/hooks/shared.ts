@@ -50,6 +50,7 @@ export interface RulesDraft {
   currency: string
   forecastHorizonDays: number
   includeTodayInDivision: boolean
+  locale: Settings['locale']
   lowDailyThreshold: number
   reserveBuffer: number
   roundingMode: Settings['roundingMode']
@@ -105,6 +106,7 @@ export function readRulesDraft(formData: FormData): RulesDraft {
     currency: readText(formData, 'currency'),
     forecastHorizonDays: readNumber(formData, 'forecastHorizonDays'),
     includeTodayInDivision: formData.get('includeTodayInDivision') === 'on',
+    locale: readText(formData, 'locale') as Settings['locale'],
     lowDailyThreshold: readNumber(formData, 'lowDailyThreshold'),
     reserveBuffer: readNumber(formData, 'reserveBuffer'),
     roundingMode: readText(formData, 'roundingMode') as Settings['roundingMode'],

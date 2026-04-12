@@ -11,6 +11,7 @@ Use this checklist before calling the MVP done.
 - Open `/`.
 - Confirm the app loads the seeded demo scenario instead of an empty shell.
 - Confirm `Today`, `Forecast`, `Stats`, and `Settings` tabs all open successfully.
+- Confirm the initial language matches the browser locale when using `en`, `ru`, or `es`.
 
 ## Today flow
 - Confirm the `Safe to spend today` value is visible.
@@ -18,6 +19,9 @@ Use this checklist before calling the MVP done.
 - Open `Add expense`, save an expense, and confirm the new expense is reflected in the UI.
 
 ## Settings CRUD
+- In `Update local planning rules`, switch the language to Russian and confirm navigation, headings, and action labels change to Russian after save.
+- Switch the language to Spanish and confirm the same UI areas change to Spanish after save.
+- Reload the page and confirm the selected language persists.
 - Create a custom category and confirm it appears in `System and custom categories`.
 - Create an income and confirm it appears in `Latest income entries`.
 - Create an obligation and confirm it appears in `Upcoming mandatory payments`.

@@ -1,6 +1,7 @@
 import type { FormEvent } from 'react'
 
 import type { Category } from '@/domain/types'
+import { useI18n } from '@/shared/i18n/useI18n'
 
 interface TodayExpenseFormProps {
   categories: Category[]
@@ -27,10 +28,12 @@ export function TodayExpenseForm({
   resolvedCategoryId,
   value,
 }: TodayExpenseFormProps) {
+  const { t, translateCategoryName } = useI18n()
+
   return (
     <form className="inline-form" onSubmit={(event) => void onSubmit(event)}>
       <label className="field">
-        <span>Amount</span>
+        <span>{t('form.amount')}</span>
         <input
           inputMode="decimal"
           min="0.01"
@@ -42,23 +45,23 @@ export function TodayExpenseForm({
         />
       </label>
       <label className="field">
-        <span>Category</span>
+        <span>{t('form.category')}</span>
         <select onChange={(event) => onCategoryChange(event.target.value)} value={resolvedCategoryId}>
           {categories.map((category) => (
             <option key={category.id} value={category.id}>
-              {category.name}
+              {translateCategoryName(category)}
             </option>
           ))}
         </select>
       </label>
       <label className="field field--full">
-        <span>Note</span>
-        <input onChange={(event) => onNoteChange(event.target.value)} placeholder="Optional note" type="text" value={note} />
+        <span>{t('form.note')}</span>
+        <input onChange={(event) => onNoteChange(event.target.value)} placeholder={t('form.noteOptional')} type="text" value={note} />
       </label>
       {errorMessage ? <p className="form-message form-message--error">{errorMessage}</p> : null}
       <div className="form-actions">
         <button className="action-button" disabled={isSavingExpense} type="submit">
-          {isSavingExpense ? 'Saving...' : 'Save expense'}
+          {isSavingExpense ? t('common.saving') : t('form.saveExpense')}
         </button>
       </div>
     </form>

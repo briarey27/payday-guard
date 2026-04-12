@@ -1,5 +1,7 @@
-import { incomeRecurrenceOptions, incomeStatusOptions } from '@/features/settings/options'
+import { getIncomeRecurrenceOptions, getIncomeStatusOptions } from '@/features/settings/options'
 import type { IncomeManagerCardProps } from '@/features/settings/settings-screen.types'
+import { useI18n } from '@/shared/i18n/useI18n'
+import { formatDateForDisplay } from '@/shared/lib/date'
 import { formatCurrency } from '@/shared/lib/format'
 
 export function IncomeManagerCard({
@@ -12,31 +14,35 @@ export function IncomeManagerCard({
   pendingAction,
   currency,
 }: IncomeManagerCardProps) {
+  const { t } = useI18n()
+  const incomeStatusOptions = getIncomeStatusOptions(t)
+  const incomeRecurrenceOptions = getIncomeRecurrenceOptions(t)
+
   return (
     <article className="card">
-      <p className="eyebrow">Manage incomes</p>
-      <h3>Latest income entries</h3>
+      <p className="eyebrow">{t('settings.income.manageEyebrow')}</p>
+      <h3>{t('settings.income.manageTitle')}</h3>
       {incomes.length === 0 ? (
-        <p>No income entries yet.</p>
+        <p>{t('settings.income.empty')}</p>
       ) : (
         <div className="entry-list">
           {incomes.map((income) =>
             editingIncomeId === income.id ? (
               <form className="entry-editor" key={income.id} onSubmit={(event) => void onUpdateSubmit(event, income.id)}>
                 <label className="field field--full">
-                  <span>Title</span>
+                  <span>{t('fields.title')}</span>
                   <input defaultValue={income.title} name="title" type="text" />
                 </label>
                 <label className="field">
-                  <span>Amount</span>
+                  <span>{t('form.amount')}</span>
                   <input defaultValue={income.amount} min="0.01" name="amount" step="0.01" type="number" />
                 </label>
                 <label className="field">
-                  <span>Date</span>
+                  <span>{t('fields.date')}</span>
                   <input defaultValue={income.date} name="date" type="date" />
                 </label>
                 <label className="field">
-                  <span>Status</span>
+                  <span>{t('fields.status')}</span>
                   <select defaultValue={income.status} name="status">
                     {incomeStatusOptions.map((option) => (
                       <option key={option.value} value={option.value}>
@@ -46,7 +52,7 @@ export function IncomeManagerCard({
                   </select>
                 </label>
                 <label className="field">
-                  <span>Recurrence</span>
+                  <span>{t('fields.recurrence')}</span>
                   <select defaultValue={income.recurrence} name="recurrence">
                     {incomeRecurrenceOptions.map((option) => (
                       <option key={option.value} value={option.value}>
@@ -57,10 +63,10 @@ export function IncomeManagerCard({
                 </label>
                 <div className="form-actions">
                   <button className="action-button" disabled={pendingAction === `income-update:${income.id}`} type="submit">
-                    {pendingAction === `income-update:${income.id}` ? 'Saving...' : 'Save'}
+                    {pendingAction === `income-update:${income.id}` ? t('common.saving') : t('common.save')}
                   </button>
                   <button className="ghost-button" onClick={onCancelEdit} type="button">
-                    Cancel
+                    {t('common.cancel')}
                   </button>
                 </div>
               </form>
@@ -70,14 +76,14 @@ export function IncomeManagerCard({
                   <div>
                     <strong>{income.title}</strong>
                     <p className="muted-copy">
-                      {income.date} · {income.status} · {income.recurrence}
+                      {formatDateForDisplay(income.date)} · {t(`enum.incomeStatus.${income.status}`)} · {t(`enum.recurrence.${income.recurrence}`)}
                     </p>
                   </div>
                   <strong>{formatCurrency(income.amount, currency)}</strong>
                 </div>
                 <div className="row-actions">
                   <button className="text-button" onClick={() => onStartEdit(income.id)} type="button">
-                    Edit
+                    {t('common.edit')}
                   </button>
                   <button
                     className="text-button text-button--danger"
@@ -85,7 +91,7 @@ export function IncomeManagerCard({
                     onClick={() => void onDelete(income.id)}
                     type="button"
                   >
-                    Delete
+                    {t('common.delete')}
                   </button>
                 </div>
               </article>

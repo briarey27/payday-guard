@@ -1,25 +1,28 @@
 import { TodayAffordabilityForm } from '@/features/today/components/TodayAffordabilityForm'
 import { TodayExpenseForm } from '@/features/today/components/TodayExpenseForm'
 import type { TodayQuickActionsViewModel } from '@/features/today/today-screen.types'
+import { useI18n } from '@/shared/i18n/useI18n'
 
 interface TodayQuickActionsCardProps {
   viewModel: TodayQuickActionsViewModel
 }
 
 export function TodayQuickActionsCard({ viewModel }: TodayQuickActionsCardProps) {
+  const { t } = useI18n()
+
   return (
     <article className="card">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">Quick actions</p>
-          <h3>Log spending or test a purchase</h3>
+          <p className="eyebrow">{t('today.quickActions.eyebrow')}</p>
+          <h3>{t('today.quickActions.title')}</h3>
         </div>
         <div className="action-row">
           <button className="action-button" onClick={viewModel.onOpenExpensePanel} type="button">
-            Add expense
+            {t('today.quickActions.addExpense')}
           </button>
           <button className="action-button action-button--secondary" onClick={viewModel.onOpenAffordabilityPanel} type="button">
-            Can I afford it?
+            {t('today.quickActions.affordability')}
           </button>
         </div>
       </div>

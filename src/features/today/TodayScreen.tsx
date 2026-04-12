@@ -5,35 +5,37 @@ import { TodayQuickActionsCard } from '@/features/today/components/TodayQuickAct
 import { TodayRiskBanner } from '@/features/today/components/TodayRiskBanner'
 import { TodaySummaryCards } from '@/features/today/components/TodaySummaryCards'
 import { useTodayScreenController } from '@/features/today/hooks/useTodayScreenController'
+import { useI18n } from '@/shared/i18n/useI18n'
 import { StatusCard } from '@/shared/ui/StatusCard'
 import { Screen } from '@/shared/ui/Screen'
 
 export function TodayScreen() {
   const controller = useTodayScreenController()
+  const { t } = useI18n()
 
   if (controller.status === 'error') {
     return (
-      <Screen subtitle="Today" title="Safe spending" aside={null}>
-        <StatusCard message={controller.errorMessage ?? 'Unable to load the app state.'} />
+      <Screen subtitle={t('screen.today.subtitle')} title={t('screen.today.title')} aside={null}>
+        <StatusCard message={controller.errorMessage ?? t('status.loadError')} />
       </Screen>
     )
   }
 
   if (controller.status === 'loading' || controller.settings === null || controller.snapshot === null) {
     return (
-      <Screen subtitle="Today" title="Safe spending" aside={null}>
-        <StatusCard message="Loading local budget data..." />
+      <Screen subtitle={t('screen.today.subtitle')} title={t('screen.today.title')} aside={null}>
+        <StatusCard message={t('status.loadingBudget')} />
       </Screen>
     )
   }
 
   return (
     <Screen
-      subtitle="Today"
-      title="Safe spending"
+      subtitle={t('screen.today.subtitle')}
+      title={t('screen.today.title')}
       aside={
         <button className="ghost-button" onClick={() => void controller.refresh()} type="button">
-          Refresh
+          {t('common.refresh')}
         </button>
       }
     >

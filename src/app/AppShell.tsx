@@ -4,17 +4,19 @@ import { NavLink, Outlet } from 'react-router-dom'
 
 import { useAppStore } from '@/app/state/app-store'
 import { appStoreSelectors } from '@/app/state/app-store.selectors'
-
-const navItems = [
-  { to: '/', label: 'Today', end: true },
-  { to: '/forecast', label: 'Forecast' },
-  { to: '/stats', label: 'Stats' },
-  { to: '/settings', label: 'Settings' },
-]
+import { useI18n } from '@/shared/i18n/useI18n'
 
 export function AppShell() {
   const initialize = useAppStore(appStoreSelectors.initialize)
   const status = useAppStore(appStoreSelectors.status)
+  const { t } = useI18n()
+
+  const navItems = [
+    { to: '/', label: t('nav.today'), end: true },
+    { to: '/forecast', label: t('nav.forecast') },
+    { to: '/stats', label: t('nav.stats') },
+    { to: '/settings', label: t('nav.settings') },
+  ]
 
   useEffect(() => {
     if (status === 'idle') {
@@ -26,21 +28,19 @@ export function AppShell() {
     <div className="app-shell">
       <header className="app-header">
         <div>
-          <p className="eyebrow">Paycheck guardrail</p>
+          <p className="eyebrow">{t('app.eyebrow')}</p>
           <h1>Payday Guard</h1>
         </div>
-        <p className="app-subtitle">
-          How much can you safely spend today without breaking future obligations?
-        </p>
+        <p className="app-subtitle">{t('app.subtitle')}</p>
       </header>
 
       <main className="app-main">
-        <Suspense fallback={<div className="card">Loading screen...</div>}>
+        <Suspense fallback={<div className="card">{t('app.loadingScreen')}</div>}>
           <Outlet />
         </Suspense>
       </main>
 
-      <nav className="bottom-nav" aria-label="Primary">
+      <nav className="bottom-nav" aria-label={t('nav.primary')}>
         {navItems.map((item) => (
           <NavLink
             key={item.to}

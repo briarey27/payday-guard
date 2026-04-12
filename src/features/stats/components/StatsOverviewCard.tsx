@@ -1,4 +1,5 @@
 import type { StatsOverviewViewModel } from '@/features/stats/stats-screen.types'
+import { useI18n } from '@/shared/i18n/useI18n'
 import { formatCurrency } from '@/shared/lib/format'
 
 interface StatsOverviewCardProps {
@@ -6,29 +7,31 @@ interface StatsOverviewCardProps {
 }
 
 export function StatsOverviewCard({ viewModel }: StatsOverviewCardProps) {
+  const { t } = useI18n()
+
   return (
     <article className="card">
-      <p className="eyebrow">Spending snapshot</p>
-      <h3>What your logged spending looks like</h3>
+      <p className="eyebrow">{t('stats.overview.eyebrow')}</p>
+      <h3>{t('stats.overview.title')}</h3>
       {!viewModel.hasSpendingHistory ? (
-        <p>No spending history is available yet.</p>
+        <p>{t('stats.overview.empty')}</p>
       ) : (
         <div className="card-grid">
           <div className="card card--nested">
-            <h3>Total spent</h3>
+            <h3>{t('stats.overview.totalSpent')}</h3>
             <p>{formatCurrency(viewModel.totalSpent, viewModel.currency)}</p>
           </div>
           <div className="card card--nested">
-            <h3>Last 7 days</h3>
+            <h3>{t('stats.overview.last7Days')}</h3>
             <p>{formatCurrency(viewModel.spentLast7Days, viewModel.currency)}</p>
           </div>
           <div className="card card--nested">
-            <h3>Average expense</h3>
+            <h3>{t('stats.overview.averageExpense')}</h3>
             <p>{formatCurrency(viewModel.averageExpense, viewModel.currency)}</p>
           </div>
           <div className="card card--nested">
-            <h3>Top category</h3>
-            <p>{viewModel.topCategoryName ?? 'None yet'}</p>
+            <h3>{t('stats.overview.topCategory')}</h3>
+            <p>{viewModel.topCategoryName ?? t('common.noneYet')}</p>
           </div>
         </div>
       )}

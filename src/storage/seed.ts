@@ -1,5 +1,6 @@
 import { DEFAULT_SETTINGS, SYSTEM_CATEGORIES } from '@/domain/constants'
 import type {
+  AppLocale,
   Expense,
   IncomeEvent,
   Obligation,
@@ -18,7 +19,7 @@ function makeTimestamp(date: string) {
   return `${date}T08:00:00.000Z`
 }
 
-export function buildDemoScenario(anchorDate = todayKey()): DemoScenario {
+export function buildDemoScenario(locale: AppLocale = DEFAULT_SETTINGS.locale, anchorDate = todayKey()): DemoScenario {
   const receivedIncomeDate = addDays(anchorDate, -2)
   const nextIncomeDate = addDays(anchorDate, 12)
   const laterIncomeDate = addDays(anchorDate, 26)
@@ -140,7 +141,10 @@ export function buildDemoScenario(anchorDate = todayKey()): DemoScenario {
     expenses,
     incomes,
     obligations,
-    settings: DEFAULT_SETTINGS,
+    settings: {
+      ...DEFAULT_SETTINGS,
+      locale,
+    },
   }
 }
 

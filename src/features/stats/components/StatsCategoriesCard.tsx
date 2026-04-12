@@ -1,4 +1,5 @@
 import type { StatsCategoriesViewModel } from '@/features/stats/stats-screen.types'
+import { useI18n } from '@/shared/i18n/useI18n'
 import { formatCurrency, formatPercent } from '@/shared/lib/format'
 
 interface StatsCategoriesCardProps {
@@ -6,19 +7,23 @@ interface StatsCategoriesCardProps {
 }
 
 export function StatsCategoriesCard({ viewModel }: StatsCategoriesCardProps) {
+  const { t } = useI18n()
+
   return (
     <article className="card">
-      <p className="eyebrow">Categories</p>
-      <h3>Where the money went</h3>
+      <p className="eyebrow">{t('stats.categories.eyebrow')}</p>
+      <h3>{t('stats.categories.title')}</h3>
       {viewModel.entries.length === 0 ? (
-        <p>No category totals yet.</p>
+        <p>{t('stats.categories.empty')}</p>
       ) : (
         <ul className="list">
           {viewModel.entries.map((entry) => (
             <li className="list__item list__item--stacked" key={entry.id}>
               <div className="stat-row">
                 <span>
-                  {entry.name} · {entry.count} expense{entry.count === 1 ? '' : 's'}
+                  {entry.name} · {entry.count === 1
+                    ? t('stats.categories.expenseCount', { count: entry.count })
+                    : t('stats.categories.expenseCount_other', { count: entry.count })}
                 </span>
                 <span>
                   {formatCurrency(entry.total, viewModel.currency)} · {formatPercent(entry.share * 100)}

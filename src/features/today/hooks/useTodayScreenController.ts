@@ -10,12 +10,14 @@ import type {
   TodayQuickActionsViewModel,
   TodayScreenController,
 } from '@/features/today/today-screen.types'
+import { useI18n } from '@/shared/i18n/useI18n'
 
 function getDefaultCategoryId(categories: Category[]) {
   return categories.find((category) => category.kind === 'essential')?.id ?? categories[0]?.id ?? 'other'
 }
 
 export function useTodayScreenController(): TodayScreenController {
+  const { localizeMessage, t } = useI18n()
   const categories = useAppStore(appStoreSelectors.categories)
   const refresh = useAppStore(appStoreSelectors.refresh)
   const snapshot = useAppStore(appStoreSelectors.snapshot)
@@ -50,12 +52,12 @@ export function useTodayScreenController(): TodayScreenController {
     const amount = Number(expenseAmount)
 
     if (!Number.isFinite(amount) || amount <= 0) {
-      setExpenseFormError('Enter an amount above 0.')
+      setExpenseFormError(t('message.expenseAmountRequired'))
       return
     }
 
     if (!resolvedExpenseCategoryId) {
-      setExpenseFormError('Choose a category for this expense.')
+      setExpenseFormError(t('message.expenseCategoryRequired'))
       return
     }
 
@@ -82,7 +84,7 @@ export function useTodayScreenController(): TodayScreenController {
     const amount = Number(affordabilityAmount)
 
     if (!Number.isFinite(amount) || amount <= 0) {
-      setAffordabilityFormError('Enter an amount above 0.')
+      setAffordabilityFormError(t('message.affordabilityAmountRequired'))
       return
     }
 
@@ -137,7 +139,7 @@ export function useTodayScreenController(): TodayScreenController {
   }
 
   const quickActions: TodayQuickActionsViewModel = {
-    actionErrorMessage,
+    actionErrorMessage: actionErrorMessage ? localizeMessage(actionErrorMessage) : null,
     activePanel,
     affordabilityForm,
     expenseForm,
@@ -147,7 +149,7 @@ export function useTodayScreenController(): TodayScreenController {
 
   return {
     affordabilityResult,
-    errorMessage,
+    errorMessage: errorMessage ? localizeMessage(errorMessage) : null,
     quickActions,
     refresh,
     settings,

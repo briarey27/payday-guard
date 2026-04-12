@@ -1,4 +1,5 @@
 import type { AffordabilityCheckResult } from '@/domain/engine/calculation-engine'
+import { useI18n } from '@/shared/i18n/useI18n'
 import { formatCurrency } from '@/shared/lib/format'
 
 interface TodayAffordabilityCardProps {
@@ -7,18 +8,24 @@ interface TodayAffordabilityCardProps {
 }
 
 export function TodayAffordabilityCard({ affordabilityResult, currency }: TodayAffordabilityCardProps) {
+  const { localizeMessage, t } = useI18n()
+
   return (
     <article className={`card affordability-card affordability-card--${affordabilityResult.warningLevel}`}>
-      <p className="eyebrow">Purchase check</p>
-      <h3>{affordabilityResult.isAffordable ? 'Yes, but stay inside the new limit.' : 'No, this breaks the plan.'}</h3>
-      <p>{affordabilityResult.explanation}</p>
+      <p className="eyebrow">{t('today.affordability.eyebrow')}</p>
+      <h3>
+        {affordabilityResult.isAffordable
+          ? t('today.affordability.title.affordable')
+          : t('today.affordability.title.unaffordable')}
+      </h3>
+      <p>{localizeMessage(affordabilityResult.explanation)}</p>
       <div className="card-grid">
         <div className="card card--nested">
-          <h3>New daily limit</h3>
+          <h3>{t('today.affordability.newLimit')}</h3>
           <p>{formatCurrency(affordabilityResult.newDailySafeToSpend, currency)}</p>
         </div>
         <div className="card card--nested">
-          <h3>Free cash left</h3>
+          <h3>{t('today.affordability.freeCashLeft')}</h3>
           <p>{formatCurrency(affordabilityResult.remainingFreeCash, currency)}</p>
         </div>
       </div>

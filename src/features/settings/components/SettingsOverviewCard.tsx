@@ -1,4 +1,5 @@
 import type { SettingsOverviewCardProps } from '@/features/settings/settings-screen.types'
+import { useI18n } from '@/shared/i18n/useI18n'
 import { formatCurrency } from '@/shared/lib/format'
 
 export function SettingsOverviewCard({
@@ -9,34 +10,40 @@ export function SettingsOverviewCard({
   obligationsCount,
   settings,
 }: SettingsOverviewCardProps) {
+  const { t } = useI18n()
+
   return (
     <article className="card">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">Local model</p>
-          <h3>What this device is using right now</h3>
+          <p className="eyebrow">{t('settings.overview.eyebrow')}</p>
+          <h3>{t('settings.overview.title')}</h3>
         </div>
         <div className="stats-inline">
-          <span>{incomesCount} incomes</span>
-          <span>{obligationsCount} obligations</span>
-          <span>{expensesCount} expenses</span>
+          <span>{t('settings.overview.incomes', { count: incomesCount })}</span>
+          <span>{t('settings.overview.obligations', { count: obligationsCount })}</span>
+          <span>{t('settings.overview.expenses', { count: expensesCount })}</span>
         </div>
       </div>
       <dl className="definition-list">
         <div>
-          <dt>Currency</dt>
+          <dt>{t('settings.overview.currency')}</dt>
           <dd>{settings.currency}</dd>
         </div>
         <div>
-          <dt>Reserve buffer</dt>
+          <dt>{t('settings.overview.language')}</dt>
+          <dd>{t(`language.${settings.locale}`)}</dd>
+        </div>
+        <div>
+          <dt>{t('settings.overview.reserveBuffer')}</dt>
           <dd>{formatCurrency(settings.reserveBuffer, settings.currency)}</dd>
         </div>
         <div>
-          <dt>Forecast horizon</dt>
-          <dd>{settings.forecastHorizonDays} days</dd>
+          <dt>{t('settings.overview.forecastHorizon')}</dt>
+          <dd>{t('settings.overview.days', { count: settings.forecastHorizonDays })}</dd>
         </div>
         <div>
-          <dt>Low daily threshold</dt>
+          <dt>{t('settings.overview.lowDailyThreshold')}</dt>
           <dd>{formatCurrency(settings.lowDailyThreshold, settings.currency)}</dd>
         </div>
       </dl>

@@ -9,9 +9,11 @@ import { useSettingsIncomes } from '@/features/settings/hooks/useSettingsIncomes
 import { useSettingsObligations } from '@/features/settings/hooks/useSettingsObligations'
 import { useSettingsRules } from '@/features/settings/hooks/useSettingsRules'
 import type { SettingsScreenController } from '@/features/settings/settings-screen.types'
+import { useI18n } from '@/shared/i18n/useI18n'
 import { todayKey } from '@/shared/lib/date'
 
 export function useSettingsScreenController(): SettingsScreenController {
+  const { localizeMessage, translateCategoryName } = useI18n()
   const actionErrorMessage = useAppStore(appStoreSelectors.actionErrorMessage)
 
   const [notice, setNotice] = useState<string | null>(null)
@@ -27,8 +29,11 @@ export function useSettingsScreenController(): SettingsScreenController {
   const backupController = useSettingsBackup({ runManagedAction, setNotice })
 
   const categoryLookup = useMemo(
-    () => new Map(categoryController.categories.map((category) => [category.id, category.name])),
-    [categoryController.categories],
+    () =>
+      new Map(
+        categoryController.categories.map((category) => [category.id, translateCategoryName(category)]),
+      ),
+    [categoryController.categories, translateCategoryName],
   )
 
   async function runManagedAction(actionKey: string, work: () => Promise<void>, successMessage: string) {
@@ -44,7 +49,7 @@ export function useSettingsScreenController(): SettingsScreenController {
   }
 
   return {
-    actionErrorMessage,
+    actionErrorMessage: actionErrorMessage ? localizeMessage(actionErrorMessage) : null,
     categories: categoryController.categories,
     categoryLookup,
     defaultDate,

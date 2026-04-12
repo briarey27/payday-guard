@@ -7,8 +7,10 @@ import {
   readCategoryDraft,
   runDeleteWithEditReset,
 } from '@/features/settings/hooks/shared'
+import { useI18n } from '@/shared/i18n/useI18n'
 
 export function useSettingsCategories({ runManagedAction, setNotice }: ManagedSettingsHookParams) {
+  const { t } = useI18n()
   const categories = useAppStore(appStoreSelectors.categories)
   const addCategory = useAppStore(appStoreSelectors.addCategory)
   const updateCategory = useAppStore(appStoreSelectors.updateCategory)
@@ -34,7 +36,7 @@ export function useSettingsCategories({ runManagedAction, setNotice }: ManagedSe
     const draft = readCategoryDraft(formData)
 
     if (!draft.name) {
-      setNotice('Category name is required.')
+      setNotice(t('message.categoryNameRequired'))
       return
     }
 
@@ -44,7 +46,7 @@ export function useSettingsCategories({ runManagedAction, setNotice }: ManagedSe
         await addCategory(draft)
         event.currentTarget.reset()
       },
-      'Category saved.',
+      t('message.categorySaved'),
     )
   }
 
@@ -54,7 +56,7 @@ export function useSettingsCategories({ runManagedAction, setNotice }: ManagedSe
     const draft = readCategoryDraft(formData)
 
     if (!draft.name) {
-      setNotice('Category name is required.')
+      setNotice(t('message.categoryNameRequired'))
       return
     }
 
@@ -67,7 +69,7 @@ export function useSettingsCategories({ runManagedAction, setNotice }: ManagedSe
         })
         setEditingCategoryId(null)
       },
-      'Category updated.',
+      t('message.categoryUpdated'),
     )
   }
 
@@ -79,7 +81,7 @@ export function useSettingsCategories({ runManagedAction, setNotice }: ManagedSe
       id,
       runManagedAction,
       setEditingId: setEditingCategoryId,
-      successMessage: 'Category deleted.',
+      successMessage: t('message.categoryDeleted'),
     })
   }
 

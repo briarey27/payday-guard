@@ -1,4 +1,5 @@
 import type { ISODateString } from '@/domain/types'
+import { getDocumentLocale } from '@/shared/i18n/locales'
 
 function pad(value: number) {
   return String(value).padStart(2, '0')
@@ -15,6 +16,13 @@ export function parseDateKey(date: ISODateString) {
 
 export function formatDateKey(date: Date) {
   return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`
+}
+
+export function formatDateForDisplay(date: ISODateString, locale = getDocumentLocale()) {
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    timeZone: 'UTC',
+  }).format(parseDateKey(date))
 }
 
 export function todayKey() {

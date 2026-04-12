@@ -6,8 +6,10 @@ import {
   type ManagedSettingsHookParams,
   readRulesDraft,
 } from '@/features/settings/hooks/shared'
+import { useI18n } from '@/shared/i18n/useI18n'
 
 export function useSettingsRules({ runManagedAction, setNotice }: ManagedSettingsHookParams) {
+  const { t } = useI18n()
   const settings = useAppStore(appStoreSelectors.settings)
   const updateSettings = useAppStore(appStoreSelectors.updateSettings)
 
@@ -16,6 +18,7 @@ export function useSettingsRules({ runManagedAction, setNotice }: ManagedSetting
       settings
         ? [
             settings.currency,
+            settings.locale,
             settings.roundingMode,
             settings.reserveBuffer,
             settings.forecastHorizonDays,
@@ -32,7 +35,7 @@ export function useSettingsRules({ runManagedAction, setNotice }: ManagedSetting
     const draft = readRulesDraft(formData)
 
     if (!draft.currency) {
-      setNotice('Currency code is required.')
+      setNotice(t('message.currencyRequired'))
       return
     }
 
@@ -44,14 +47,14 @@ export function useSettingsRules({ runManagedAction, setNotice }: ManagedSetting
       !Number.isFinite(draft.lowDailyThreshold) ||
       draft.lowDailyThreshold < 0
     ) {
-      setNotice('Check the numeric settings fields before saving.')
+      setNotice(t('message.settingsNumericInvalid'))
       return
     }
 
     await runManagedAction(
       'settings',
       () => updateSettings(draft),
-      'Local rules updated.',
+      t('message.settingsSaved'),
     )
   }
 

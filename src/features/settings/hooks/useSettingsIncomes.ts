@@ -9,8 +9,10 @@ import {
   runDeleteWithEditReset,
   sortLatestByDate,
 } from '@/features/settings/hooks/shared'
+import { useI18n } from '@/shared/i18n/useI18n'
 
 export function useSettingsIncomes({ runManagedAction, setNotice }: ManagedSettingsHookParams) {
+  const { t } = useI18n()
   const incomes = useAppStore(appStoreSelectors.incomes)
   const addIncome = useAppStore(appStoreSelectors.addIncome)
   const updateIncome = useAppStore(appStoreSelectors.updateIncome)
@@ -26,7 +28,7 @@ export function useSettingsIncomes({ runManagedAction, setNotice }: ManagedSetti
     const draft = readIncomeDraft(formData)
 
     if (!draft.title || !draft.date || !hasPositiveAmount(draft.amount)) {
-      setNotice('Income needs a title, date, and amount above 0.')
+      setNotice(t('message.incomeRequired'))
       return
     }
 
@@ -36,7 +38,7 @@ export function useSettingsIncomes({ runManagedAction, setNotice }: ManagedSetti
         await addIncome(draft)
         event.currentTarget.reset()
       },
-      'Income saved to local storage.',
+      t('message.incomeSaved'),
     )
   }
 
@@ -46,7 +48,7 @@ export function useSettingsIncomes({ runManagedAction, setNotice }: ManagedSetti
     const draft = readIncomeDraft(formData)
 
     if (!draft.title || !draft.date || !hasPositiveAmount(draft.amount)) {
-      setNotice('Income edit needs a title, date, and amount above 0.')
+      setNotice(t('message.incomeEditRequired'))
       return
     }
 
@@ -59,7 +61,7 @@ export function useSettingsIncomes({ runManagedAction, setNotice }: ManagedSetti
         })
         setEditingIncomeId(null)
       },
-      'Income updated.',
+      t('message.incomeUpdated'),
     )
   }
 
@@ -71,7 +73,7 @@ export function useSettingsIncomes({ runManagedAction, setNotice }: ManagedSetti
       id,
       runManagedAction,
       setEditingId: setEditingIncomeId,
-      successMessage: 'Income deleted.',
+      successMessage: t('message.incomeDeleted'),
     })
   }
 

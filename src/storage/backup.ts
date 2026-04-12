@@ -64,6 +64,7 @@ const obligationSchema = z.object({
 
 const settingsSchema = z.object({
   id: z.literal('default'),
+  locale: z.enum(['en', 'ru', 'es']).default('en'),
   currency: z.string(),
   roundingMode: z.enum(['floor', 'nearest']),
   reserveBuffer: z.number(),

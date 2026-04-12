@@ -16,12 +16,16 @@ import type {
   Settings,
 } from '@/domain/types'
 import {
+  DEFAULT_SETTINGS,
+} from '@/domain/constants'
+import {
   exportBackupJson as exportLocalBackupJson,
   importBackupJson as importLocalBackupJson,
 } from '@/storage/backup'
 import type { AppDataSnapshot } from '@/storage/contracts'
 import { ensureBootstrapData } from '@/storage/bootstrap'
 import { repositories } from '@/storage/repositories'
+import { detectPreferredLocale } from '@/shared/i18n/locales'
 import { toDateKey, todayKey } from '@/shared/lib/date'
 
 export interface AppDataWithPlan extends AppDataSnapshot {
@@ -74,6 +78,7 @@ export interface UpdateObligationInput extends CreateObligationInput {
 }
 
 export interface UpdateSettingsInput {
+  locale: Settings['locale']
   currency: string
   roundingMode: RoundingMode
   reserveBuffer: number
@@ -177,12 +182,21 @@ function buildUpdatedObligationRecord(current: Obligation, input: UpdateObligati
 function buildSettingsRecord(current: Settings, input: UpdateSettingsInput): Settings {
   return {
     ...current,
+    locale: input.locale,
     currency: input.currency.trim().toUpperCase(),
     roundingMode: input.roundingMode,
     reserveBuffer: input.reserveBuffer,
     forecastHorizonDays: input.forecastHorizonDays,
     includeTodayInDivision: input.includeTodayInDivision,
     lowDailyThreshold: input.lowDailyThreshold,
+  }
+}
+
+function normalizeSettingsRecord(settings: Settings): Settings {
+  return {
+    ...DEFAULT_SETTINGS,
+    ...settings,
+    locale: settings.locale ?? detectPreferredLocale(),
   }
 }
 
@@ -273,7 +287,13 @@ export async function loadAppData(): Promise<AppDataSnapshot> {
     throw new Error('Default settings are missing from the local store.')
   }
 
-  return { categories, expenses, incomes, obligations, settings }
+  return {
+    categories,
+    expenses,
+    incomes,
+    obligations,
+    settings: normalizeSettingsRecord(settings),
+  }
 }
 
 export async function loadAppDataWithPlan(referenceDate = todayKey()): Promise<AppDataWithPlan> {

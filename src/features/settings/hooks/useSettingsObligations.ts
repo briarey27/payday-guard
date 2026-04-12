@@ -9,8 +9,10 @@ import {
   runDeleteWithEditReset,
   sortUpcomingByDueDate,
 } from '@/features/settings/hooks/shared'
+import { useI18n } from '@/shared/i18n/useI18n'
 
 export function useSettingsObligations({ runManagedAction, setNotice }: ManagedSettingsHookParams) {
+  const { t } = useI18n()
   const obligations = useAppStore(appStoreSelectors.obligations)
   const addObligation = useAppStore(appStoreSelectors.addObligation)
   const updateObligation = useAppStore(appStoreSelectors.updateObligation)
@@ -26,7 +28,7 @@ export function useSettingsObligations({ runManagedAction, setNotice }: ManagedS
     const draft = readObligationDraft(formData)
 
     if (!draft.title || !draft.dueDate || !hasPositiveAmount(draft.amount)) {
-      setNotice('Obligation needs a title, due date, and amount above 0.')
+      setNotice(t('message.obligationRequired'))
       return
     }
 
@@ -36,7 +38,7 @@ export function useSettingsObligations({ runManagedAction, setNotice }: ManagedS
         await addObligation(draft)
         event.currentTarget.reset()
       },
-      'Obligation saved to local storage.',
+      t('message.obligationSaved'),
     )
   }
 
@@ -46,7 +48,7 @@ export function useSettingsObligations({ runManagedAction, setNotice }: ManagedS
     const draft = readObligationDraft(formData)
 
     if (!draft.title || !draft.dueDate || !hasPositiveAmount(draft.amount)) {
-      setNotice('Obligation edit needs a title, due date, and amount above 0.')
+      setNotice(t('message.obligationEditRequired'))
       return
     }
 
@@ -59,7 +61,7 @@ export function useSettingsObligations({ runManagedAction, setNotice }: ManagedS
         })
         setEditingObligationId(null)
       },
-      'Obligation updated.',
+      t('message.obligationUpdated'),
     )
   }
 
@@ -71,7 +73,7 @@ export function useSettingsObligations({ runManagedAction, setNotice }: ManagedS
       id,
       runManagedAction,
       setEditingId: setEditingObligationId,
-      successMessage: 'Obligation deleted.',
+      successMessage: t('message.obligationDeleted'),
     })
   }
 

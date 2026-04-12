@@ -3,6 +3,7 @@ import { type FormEvent, useState } from 'react'
 import { useAppStore } from '@/app/state/app-store'
 import { appStoreSelectors } from '@/app/state/app-store.selectors'
 import { type NoticeSetter, type RunManagedAction } from '@/features/settings/hooks/shared'
+import { useI18n } from '@/shared/i18n/useI18n'
 
 interface UseSettingsBackupParams {
   runManagedAction: RunManagedAction
@@ -10,6 +11,7 @@ interface UseSettingsBackupParams {
 }
 
 export function useSettingsBackup({ runManagedAction, setNotice }: UseSettingsBackupParams) {
+  const { t } = useI18n()
   const exportBackupJson = useAppStore(appStoreSelectors.exportBackupJson)
   const importBackupJson = useAppStore(appStoreSelectors.importBackupJson)
 
@@ -23,7 +25,7 @@ export function useSettingsBackup({ runManagedAction, setNotice }: UseSettingsBa
         const json = await exportBackupJson()
         setExportedJson(json)
       },
-      'Backup JSON is ready. Copy it somewhere safe.',
+      t('message.backupExportReady'),
     )
   }
 
@@ -31,7 +33,7 @@ export function useSettingsBackup({ runManagedAction, setNotice }: UseSettingsBa
     event.preventDefault()
 
     if (!importJson.trim()) {
-      setNotice('Paste backup JSON before importing.')
+      setNotice(t('message.backupPasteRequired'))
       return
     }
 
@@ -42,7 +44,7 @@ export function useSettingsBackup({ runManagedAction, setNotice }: UseSettingsBa
         setImportJson('')
         setExportedJson('')
       },
-      'Backup imported into local storage.',
+      t('message.backupImported'),
     )
   }
 

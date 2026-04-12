@@ -1,6 +1,7 @@
 import type { FormEvent } from 'react'
 
 import type { Category } from '@/domain/types'
+import { useI18n } from '@/shared/i18n/useI18n'
 
 interface TodayAffordabilityFormProps {
   categories: Category[]
@@ -27,10 +28,12 @@ export function TodayAffordabilityForm({
   resolvedCategoryId,
   value,
 }: TodayAffordabilityFormProps) {
+  const { t, translateCategoryName } = useI18n()
+
   return (
     <form className="inline-form" onSubmit={(event) => void onSubmit(event)}>
       <label className="field">
-        <span>Amount</span>
+        <span>{t('form.amount')}</span>
         <input
           inputMode="decimal"
           min="0.01"
@@ -42,20 +45,20 @@ export function TodayAffordabilityForm({
         />
       </label>
       <label className="field">
-        <span>Category</span>
+        <span>{t('form.category')}</span>
         <select onChange={(event) => onCategoryChange(event.target.value)} value={resolvedCategoryId}>
           {categories.map((category) => (
             <option key={category.id} value={category.id}>
-              {category.name}
+              {translateCategoryName(category)}
             </option>
           ))}
         </select>
       </label>
       <label className="field field--full">
-        <span>Note</span>
+        <span>{t('form.note')}</span>
         <input
           onChange={(event) => onNoteChange(event.target.value)}
-          placeholder="What are you thinking of buying?"
+          placeholder={t('form.notePurchase')}
           type="text"
           value={note}
         />
@@ -63,7 +66,7 @@ export function TodayAffordabilityForm({
       {errorMessage ? <p className="form-message form-message--error">{errorMessage}</p> : null}
       <div className="form-actions">
         <button className="action-button" disabled={isCheckingAffordability} type="submit">
-          {isCheckingAffordability ? 'Checking...' : 'Run check'}
+          {isCheckingAffordability ? t('common.checking') : t('form.runCheck')}
         </button>
       </div>
     </form>

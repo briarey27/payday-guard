@@ -8,6 +8,7 @@ export type ExpenseNecessity = 'essential' | 'optional' | 'harmful'
 export type CategoryKind = 'essential' | 'optional' | 'harmful' | 'other'
 export type RoundingMode = 'floor' | 'nearest'
 export type RiskLevel = 'safe' | 'warning' | 'danger'
+export type AppLocale = 'en' | 'ru' | 'es'
 
 export interface IncomeEvent {
   id: string
@@ -52,6 +53,7 @@ export interface Category {
 
 export interface Settings {
   id: 'default'
+  locale: AppLocale
   currency: string
   roundingMode: RoundingMode
   reserveBuffer: number

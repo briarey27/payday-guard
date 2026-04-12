@@ -164,3 +164,29 @@ test('keeps local data available after an offline reload', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
   await expect(page.getByText('Offline pets')).toBeVisible()
 })
+
+test('switches the UI language and keeps it after reload', async ({ page }) => {
+  await openApp(page)
+  await openTab(page, 'Settings')
+
+  const rulesCard = page.locator('article').filter({ has: page.locator('select[name="locale"]') }).first()
+
+  await rulesCard.locator('select[name="locale"]').selectOption('ru')
+  await rulesCard.getByRole('button', { name: 'Save rules' }).click()
+
+  await expect(page.getByRole('link', { name: 'Сегодня' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Настройки' })).toBeVisible()
+  await expect(rulesCard.getByRole('button', { name: 'Сохранить правила' })).toBeVisible()
+
+  await rulesCard.locator('select[name="locale"]').selectOption('es')
+  await rulesCard.getByRole('button', { name: 'Сохранить правила' }).click()
+
+  await expect(page.getByRole('link', { name: 'Hoy' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Configuración' })).toBeVisible()
+  await expect(rulesCard.getByRole('button', { name: 'Guardar reglas' })).toBeVisible()
+
+  await page.reload()
+
+  await expect(page.getByRole('link', { name: 'Hoy' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Configuración' })).toBeVisible()
+})

@@ -1,4 +1,6 @@
 import type { ForecastOverviewViewModel } from '@/features/forecast/forecast-screen.types'
+import { useI18n } from '@/shared/i18n/useI18n'
+import { formatDateForDisplay } from '@/shared/lib/date'
 import { formatCurrency } from '@/shared/lib/format'
 
 interface ForecastOverviewCardProps {
@@ -6,27 +8,29 @@ interface ForecastOverviewCardProps {
 }
 
 export function ForecastOverviewCard({ viewModel }: ForecastOverviewCardProps) {
+  const { t } = useI18n()
+
   return (
     <article className="card">
-      <p className="eyebrow">Forecast window</p>
-      <h3>What the next stretch looks like</h3>
+      <p className="eyebrow">{t('forecast.overview.eyebrow')}</p>
+      <h3>{t('forecast.overview.title')}</h3>
       <div className="card-grid">
         <div className="card card--nested">
-          <h3>Boundary</h3>
-          <p>{viewModel.boundaryDate}</p>
+          <h3>{t('forecast.overview.boundary')}</h3>
+          <p>{formatDateForDisplay(viewModel.boundaryDate)}</p>
         </div>
         <div className="card card--nested">
-          <h3>Lowest balance</h3>
+          <h3>{t('forecast.overview.lowestBalance')}</h3>
           <p>{formatCurrency(viewModel.summary.lowestBalance, viewModel.currency)}</p>
-          <p className="muted-copy">{viewModel.summary.lowestBalanceDate}</p>
+          <p className="muted-copy">{formatDateForDisplay(viewModel.summary.lowestBalanceDate)}</p>
         </div>
         <div className="card card--nested">
-          <h3>Projected income</h3>
+          <h3>{t('forecast.overview.projectedIncome')}</h3>
           <p>{formatCurrency(viewModel.summary.totalProjectedIncome, viewModel.currency)}</p>
         </div>
         <div className="card card--nested">
-          <h3>First negative day</h3>
-          <p>{viewModel.summary.firstNegativeDate ?? 'None in forecast'}</p>
+          <h3>{t('forecast.overview.firstNegative')}</h3>
+          <p>{viewModel.summary.firstNegativeDate ? formatDateForDisplay(viewModel.summary.firstNegativeDate) : t('forecast.overview.noneInForecast')}</p>
         </div>
       </div>
     </article>

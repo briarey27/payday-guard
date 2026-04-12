@@ -55,7 +55,8 @@ export interface UpdateExpenseInput extends CreateExpenseInput {
 export interface CreateIncomeInput {
   title: string
   amount: number
-  date: ISODateString
+  date?: ISODateString
+  dayOfMonth?: number
   status: IncomeStatus
   recurrence: Recurrence
 }
@@ -67,10 +68,13 @@ export interface UpdateIncomeInput extends CreateIncomeInput {
 export interface CreateObligationInput {
   title: string
   amount: number
-  dueDate: ISODateString
+  dueDate?: ISODateString
+  dayOfMonth?: number
   type: ObligationType
   priority: ObligationPriority
   recurrence: Exclude<Recurrence, 'semi-monthly'>
+  interestRate?: number
+  remainingBalance?: number
 }
 
 export interface UpdateObligationInput extends CreateObligationInput {
@@ -79,16 +83,14 @@ export interface UpdateObligationInput extends CreateObligationInput {
 
 export interface UpdateSettingsInput {
   locale: Settings['locale']
+  theme: Settings['theme']
   currency: string
+  currentBalanceCorrection?: number
   roundingMode: RoundingMode
   reserveBuffer: number
   forecastHorizonDays: number
   includeTodayInDivision: boolean
   lowDailyThreshold: number
-}
-
-function makeTimestamp(date: ISODateString) {
-  return `${toDateKey(date)}T00:00:00.000Z`
 }
 
 function makeUpdatedTimestamp() {
@@ -110,6 +112,7 @@ function resolveExpenseNecessity(categoryKind?: 'essential' | 'optional' | 'harm
 function buildExpenseRecord(input: CreateExpenseInput, data: AppDataSnapshot, referenceDate: ISODateString): Expense {
   const expenseDate = toDateKey(input.date ?? referenceDate)
   const category = data.categories.find((item) => item.id === input.categoryId)
+  const timestamp = makeUpdatedTimestamp()
 
   return {
     id: crypto.randomUUID(),
@@ -118,23 +121,25 @@ function buildExpenseRecord(input: CreateExpenseInput, data: AppDataSnapshot, re
     date: expenseDate,
     note: input.note?.trim() || undefined,
     necessity: resolveExpenseNecessity(category?.kind),
-    createdAt: makeTimestamp(expenseDate),
-    updatedAt: makeTimestamp(expenseDate),
+    createdAt: timestamp,
+    updatedAt: timestamp,
   }
 }
 
 function buildIncomeRecord(input: CreateIncomeInput): IncomeEvent {
-  const incomeDate = toDateKey(input.date)
+  const incomeDate = input.date ? toDateKey(input.date) : undefined
+  const timestamp = makeUpdatedTimestamp()
 
   return {
     id: crypto.randomUUID(),
     title: input.title.trim(),
     amount: input.amount,
     date: incomeDate,
+    dayOfMonth: input.dayOfMonth,
     status: input.status,
     recurrence: input.recurrence,
-    createdAt: makeTimestamp(incomeDate),
-    updatedAt: makeTimestamp(incomeDate),
+    createdAt: timestamp,
+    updatedAt: timestamp,
   }
 }
 
@@ -143,7 +148,8 @@ function buildUpdatedIncomeRecord(current: IncomeEvent, input: UpdateIncomeInput
     ...current,
     title: input.title.trim(),
     amount: input.amount,
-    date: toDateKey(input.date),
+    date: input.date ? toDateKey(input.date) : undefined,
+    dayOfMonth: input.dayOfMonth,
     status: input.status,
     recurrence: input.recurrence,
     updatedAt: makeUpdatedTimestamp(),
@@ -151,18 +157,22 @@ function buildUpdatedIncomeRecord(current: IncomeEvent, input: UpdateIncomeInput
 }
 
 function buildObligationRecord(input: CreateObligationInput): Obligation {
-  const dueDate = toDateKey(input.dueDate)
+  const dueDate = input.dueDate ? toDateKey(input.dueDate) : undefined
+  const timestamp = makeUpdatedTimestamp()
 
   return {
     id: crypto.randomUUID(),
     title: input.title.trim(),
     amount: input.amount,
+    dayOfMonth: input.dayOfMonth,
     dueDate,
     type: input.type,
     priority: input.priority,
     recurrence: input.recurrence,
-    createdAt: makeTimestamp(dueDate),
-    updatedAt: makeTimestamp(dueDate),
+    interestRate: input.interestRate,
+    remainingBalance: input.remainingBalance,
+    createdAt: timestamp,
+    updatedAt: timestamp,
   }
 }
 
@@ -171,18 +181,22 @@ function buildUpdatedObligationRecord(current: Obligation, input: UpdateObligati
     ...current,
     title: input.title.trim(),
     amount: input.amount,
-    dueDate: toDateKey(input.dueDate),
+    dayOfMonth: input.dayOfMonth,
+    dueDate: input.dueDate ? toDateKey(input.dueDate) : undefined,
     type: input.type,
     priority: input.priority,
     recurrence: input.recurrence,
+    interestRate: input.interestRate,
+    remainingBalance: input.remainingBalance,
     updatedAt: makeUpdatedTimestamp(),
   }
 }
 
 function buildSettingsRecord(current: Settings, input: UpdateSettingsInput): Settings {
-  return {
+  const nextSettings: Settings = {
     ...current,
     locale: input.locale,
+    theme: input.theme,
     currency: input.currency.trim().toUpperCase(),
     roundingMode: input.roundingMode,
     reserveBuffer: input.reserveBuffer,
@@ -190,6 +204,13 @@ function buildSettingsRecord(current: Settings, input: UpdateSettingsInput): Set
     includeTodayInDivision: input.includeTodayInDivision,
     lowDailyThreshold: input.lowDailyThreshold,
   }
+
+  if (typeof input.currentBalanceCorrection === 'number' && Number.isFinite(input.currentBalanceCorrection)) {
+    nextSettings.balanceAnchorAmount = input.currentBalanceCorrection
+    nextSettings.balanceAnchorUpdatedAt = new Date().toISOString()
+  }
+
+  return nextSettings
 }
 
 function normalizeSettingsRecord(settings: Settings): Settings {

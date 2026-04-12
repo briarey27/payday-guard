@@ -25,10 +25,11 @@ function makeIncome(overrides: Partial<IncomeEvent>): IncomeEvent {
     title: overrides.title ?? 'Income',
     amount: overrides.amount ?? 0,
     date: overrides.date ?? '2026-01-01',
+    dayOfMonth: overrides.dayOfMonth,
     status: overrides.status ?? 'planned',
     recurrence: overrides.recurrence ?? 'none',
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z',
+    createdAt: overrides.createdAt ?? '2026-01-01T00:00:00.000Z',
+    updatedAt: overrides.updatedAt ?? overrides.createdAt ?? '2026-01-01T00:00:00.000Z',
   }
 }
 
@@ -38,11 +39,14 @@ function makeObligation(overrides: Partial<Obligation>): Obligation {
     title: overrides.title ?? 'Obligation',
     amount: overrides.amount ?? 0,
     dueDate: overrides.dueDate ?? '2026-01-01',
+    dayOfMonth: overrides.dayOfMonth,
     type: overrides.type ?? 'other',
     priority: overrides.priority ?? 'normal',
     recurrence: overrides.recurrence ?? 'none',
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z',
+    interestRate: overrides.interestRate,
+    remainingBalance: overrides.remainingBalance,
+    createdAt: overrides.createdAt ?? '2026-01-01T00:00:00.000Z',
+    updatedAt: overrides.updatedAt ?? overrides.createdAt ?? '2026-01-01T00:00:00.000Z',
   }
 }
 
@@ -54,8 +58,8 @@ function makeExpense(overrides: Partial<Expense>): Expense {
     categoryId: overrides.categoryId ?? 'other',
     necessity: overrides.necessity ?? 'optional',
     note: overrides.note,
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z',
+    createdAt: overrides.createdAt ?? '2026-01-01T00:00:00.000Z',
+    updatedAt: overrides.updatedAt ?? overrides.createdAt ?? '2026-01-01T00:00:00.000Z',
   }
 }
 
@@ -93,7 +97,7 @@ describe('calculateFinancialSnapshot', () => {
     expect(snapshot.currentBalance).toBe(2000)
     expect(snapshot.protectedBeforeNextIncome).toBe(1000)
     expect(snapshot.freeCashBeforeNextIncome).toBe(1000)
-    expect(snapshot.dailySafeToSpend).toBe(66)
+    expect(snapshot.dailySafeToSpend).toBe(66.66)
     expect(snapshot.riskLevel).toBe('safe')
   })
 
@@ -118,7 +122,7 @@ describe('calculateFinancialSnapshot', () => {
       '2026-02-12',
     ])
     expect(snapshot.protectedBeforeNextIncome).toBe(2000)
-    expect(snapshot.dailySafeToSpend).toBe(76)
+    expect(snapshot.dailySafeToSpend).toBe(76.92)
   })
 
   it('sums multiple obligations on the same day', () => {
@@ -165,6 +169,59 @@ describe('calculateFinancialSnapshot', () => {
     expect(tomorrowAfterOverspending.dailySafeToSpend).toBeLessThan(
       tomorrowWithoutOverspending.dailySafeToSpend,
     )
+  })
+
+  it('uses a manual current-balance anchor as the source of truth on the same day', () => {
+    const snapshot = calculateFinancialSnapshot({
+      today: '2026-04-10',
+      settings: {
+        ...TEST_SETTINGS,
+        balanceAnchorAmount: 100,
+        balanceAnchorUpdatedAt: '2026-04-10T12:00:00.000Z',
+      },
+      incomes: [
+        makeIncome({
+          amount: 50,
+          date: '2026-04-10',
+          status: 'received',
+          createdAt: '2026-04-10T17:00:00.000Z',
+        }),
+      ],
+      obligations: [],
+      expenses: [
+        makeExpense({
+          amount: 30,
+          date: '2026-04-10',
+          createdAt: '2026-04-10T08:00:00.000Z',
+        }),
+        makeExpense({
+          amount: 20,
+          date: '2026-04-10',
+          createdAt: '2026-04-10T18:00:00.000Z',
+        }),
+      ],
+    })
+
+    expect(snapshot.currentBalance).toBe(130)
+  })
+
+  it('subtracts newly past-due obligations after the manual balance anchor date', () => {
+    const currentBalance = calculateCurrentBalance({
+      today: '2026-04-12',
+      settings: {
+        ...TEST_SETTINGS,
+        balanceAnchorAmount: 200,
+        balanceAnchorUpdatedAt: '2026-04-10T09:00:00.000Z',
+      },
+      incomes: [],
+      obligations: [
+        makeObligation({ amount: 40, dueDate: '2026-04-11' }),
+        makeObligation({ amount: 99, dueDate: '2026-04-09' }),
+      ],
+      expenses: [],
+    })
+
+    expect(currentBalance).toBe(160)
   })
 
   it('marks warning when no future income exists', () => {
@@ -226,7 +283,60 @@ describe('calculateFinancialSnapshot', () => {
       expenses: [],
     })
 
-    expect(snapshot.dailySafeToSpend).toBe(33)
+    expect(snapshot.dailySafeToSpend).toBe(33.33)
+  })
+
+  it('supports monthly income templates and clamps day 31 to the last day of short months', () => {
+    const snapshot = calculateFinancialSnapshot({
+      today: '2026-02-20',
+      settings: TEST_SETTINGS,
+      incomes: [
+        makeIncome({
+          amount: 300,
+          dayOfMonth: 5,
+          status: 'planned',
+          recurrence: 'monthly',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        }),
+        makeIncome({ amount: 100, date: '2026-02-10', status: 'received' }),
+      ],
+      obligations: [
+        makeObligation({
+          amount: 31,
+          dayOfMonth: 31,
+          recurrence: 'monthly',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        }),
+      ],
+      expenses: [],
+    })
+
+    expect(snapshot.nextIncomeDate).toBe('2026-03-05')
+    expect(snapshot.protectedObligations[0]?.dueDate).toBe('2026-02-28')
+    expect(snapshot.dailySafeToSpend).toBe(2.92)
+  })
+
+  it('does not backfill a monthly income template before its creation date', () => {
+    const snapshot = calculateFinancialSnapshot({
+      today: '2026-02-20',
+      settings: TEST_SETTINGS,
+      incomes: [
+        makeIncome({
+          amount: 250,
+          dayOfMonth: 5,
+          status: 'planned',
+          recurrence: 'monthly',
+          createdAt: '2026-02-20T00:00:00.000Z',
+          updatedAt: '2026-02-20T00:00:00.000Z',
+        }),
+      ],
+      obligations: [],
+      expenses: [],
+    })
+
+    expect(snapshot.nextIncomeDate).toBe('2026-03-05')
   })
 
   it('handles multiple income and expense events on the same day', () => {
@@ -328,5 +438,23 @@ describe('checkAffordability', () => {
     expect(result.remainingFreeCash).toBe(0)
     expect(result.newDailySafeToSpend).toBe(0)
     expect(result.warningLevel).toBe('danger')
+  })
+
+  it('reduces free cash after a same-day current balance correction', () => {
+    const result = checkAffordability({
+      ...baseInput,
+      settings: {
+        ...TEST_SETTINGS,
+        balanceAnchorAmount: 100,
+        balanceAnchorUpdatedAt: '2026-09-01T12:00:00.000Z',
+      },
+      incomes: [],
+      obligations: [],
+      expenses: [],
+      amount: 25,
+    })
+
+    expect(result.remainingFreeCash).toBe(75)
+    expect(result.newDailySafeToSpend).toBeLessThan(100)
   })
 })

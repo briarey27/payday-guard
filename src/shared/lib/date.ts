@@ -35,6 +35,38 @@ export function addDays(date: ISODateString, days: number) {
   return formatDateKey(next)
 }
 
+export function addMonths(date: ISODateString, months: number) {
+  const parsed = parseDateKey(date)
+  const year = parsed.getUTCFullYear()
+  const month = parsed.getUTCMonth()
+  const day = parsed.getUTCDate()
+  const targetMonth = month + months
+  const targetYear = year + Math.floor(targetMonth / 12)
+  const normalizedMonth = ((targetMonth % 12) + 12) % 12
+  const safeDay = Math.min(day, getDaysInMonth(targetYear, normalizedMonth + 1))
+
+  return formatDateKey(new Date(Date.UTC(targetYear, normalizedMonth, safeDay)))
+}
+
+export function startOfMonth(date: ISODateString) {
+  const parsed = parseDateKey(date)
+  return formatDateKey(new Date(Date.UTC(parsed.getUTCFullYear(), parsed.getUTCMonth(), 1)))
+}
+
+export function getDaysInMonth(year: number, month: number) {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate()
+}
+
+export function clampDayOfMonth(year: number, month: number, dayOfMonth: number) {
+  return Math.max(1, Math.min(dayOfMonth, getDaysInMonth(year, month)))
+}
+
+export function resolveMonthlyDate(year: number, month: number, dayOfMonth: number) {
+  return formatDateKey(
+    new Date(Date.UTC(year, month - 1, clampDayOfMonth(year, month, dayOfMonth))),
+  )
+}
+
 export function diffInCalendarDays(later: ISODateString, earlier: ISODateString) {
   const millisecondsPerDay = 24 * 60 * 60 * 1000
   return Math.round((parseDateKey(later).getTime() - parseDateKey(earlier).getTime()) / millisecondsPerDay)

@@ -20,7 +20,7 @@ describe('storage backup JSON utilities', () => {
     const json = serializeBackup(payload)
     const parsed = parseBackupJson(json)
 
-    expect(parsed.version).toBe(1)
+    expect(parsed.version).toBe(2)
     expect(parsed.settings[0]?.id).toBe('default')
     expect(parsed.categories).toHaveLength(SYSTEM_CATEGORIES.length)
   })

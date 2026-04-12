@@ -25,6 +25,14 @@ export class PaydayGuardDatabase extends Dexie {
       categories: 'id, kind, isSystem',
       settings: 'id',
     })
+
+    this.version(2).stores({
+      incomes: 'id, date, status, dayOfMonth',
+      obligations: 'id, dueDate, priority, dayOfMonth, type',
+      expenses: 'id, date, categoryId',
+      categories: 'id, kind, isSystem',
+      settings: 'id',
+    })
   }
 }
 

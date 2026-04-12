@@ -9,12 +9,15 @@ Use this checklist before calling the MVP done.
 
 ## Bootstrap
 - Open `/`.
-- Confirm the app loads the seeded demo scenario instead of an empty shell.
+- Confirm the app starts without seeded financial records.
+- Confirm the first-run state only contains default settings and system categories.
 - Confirm `Today`, `Forecast`, `Stats`, and `Settings` tabs all open successfully.
 - Confirm the initial language matches the browser locale when using `en`, `ru`, or `es`.
 
 ## Today flow
 - Confirm the `Safe to spend today` value is visible.
+- Set `How much I have now` in app settings and confirm the `Today` value updates immediately after save.
+- Add a new expense after that correction and confirm the current amount and daily allowance move from the corrected baseline.
 - Open `Can I afford it?`, run a small purchase check, and confirm the purchase result card appears.
 - Open `Add expense`, save an expense, and confirm the new expense is reflected in the UI.
 

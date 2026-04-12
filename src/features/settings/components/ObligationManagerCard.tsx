@@ -23,6 +23,18 @@ export function ObligationManagerCard({
   const obligationPriorityOptions = getObligationPriorityOptions(t)
   const obligationRecurrenceOptions = getObligationRecurrenceOptions(t)
 
+  function getObligationDateCopy(dueDate: string | undefined, dayOfMonth: number | undefined) {
+    if (dueDate) {
+      return formatDateForDisplay(dueDate)
+    }
+
+    if (typeof dayOfMonth === 'number') {
+      return `${dayOfMonth} ${t('fields.dayOfMonth').toLowerCase()}`
+    }
+
+    return t('common.noneYet')
+  }
+
   return (
     <article className="card">
       <p className="eyebrow">{t('settings.obligation.manageEyebrow')}</p>
@@ -48,7 +60,7 @@ export function ObligationManagerCard({
                 </label>
                 <label className="field">
                   <span>{t('fields.dueDate')}</span>
-                  <input defaultValue={obligation.dueDate} name="dueDate" type="date" />
+                  <input defaultValue={obligation.dueDate ?? ''} name="dueDate" type="date" />
                 </label>
                 <label className="field">
                   <span>{t('fields.type')}</span>
@@ -99,7 +111,7 @@ export function ObligationManagerCard({
                   <div>
                     <strong>{obligation.title}</strong>
                     <p className="muted-copy">
-                      {formatDateForDisplay(obligation.dueDate)} · {t(`enum.obligationType.${obligation.type}`)} · {t(`enum.obligationPriority.${obligation.priority}`)}
+                      {getObligationDateCopy(obligation.dueDate, obligation.dayOfMonth)} · {t(`enum.obligationType.${obligation.type}`)} · {t(`enum.obligationPriority.${obligation.priority}`)}
                     </p>
                   </div>
                   <strong>{formatCurrency(obligation.amount, currency)}</strong>

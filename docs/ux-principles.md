@@ -11,3 +11,9 @@
 6. Avoid finance jargon where possible.
 7. Mobile-first design.
 8. Offline must feel normal, not degraded.
+9. The Today screen should expose only the fastest paths:
+   - current safe-to-spend amount,
+   - one-time income,
+   - one-time expense,
+   - affordability check,
+   - quick access to planned items and closest upcoming items.

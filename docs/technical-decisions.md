@@ -13,6 +13,7 @@
 - IndexedDB via Dexie
 - Local-first persistence
 - JSON export/import for backup
+- First run bootstraps only default settings and system categories, not demo financial records
 
 ## App Model
 - SPA

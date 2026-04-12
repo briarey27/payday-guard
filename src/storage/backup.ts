@@ -12,7 +12,7 @@ import type { AppDataSnapshot } from '@/storage/contracts'
 import { repositories } from '@/storage/repositories'
 
 export interface BackupPayload {
-  version: 1
+  version: 2
   exportedAt: string
   categories: Category[]
   expenses: Expense[]
@@ -43,7 +43,8 @@ const incomeSchema = z.object({
   id: z.string(),
   title: z.string(),
   amount: z.number(),
-  date: z.string(),
+  date: z.string().optional(),
+  dayOfMonth: z.number().int().min(1).max(31).optional(),
   status: z.enum(['planned', 'received']),
   recurrence: z.enum(['none', 'monthly', 'semi-monthly', 'custom']),
   createdAt: z.string(),
@@ -54,10 +55,13 @@ const obligationSchema = z.object({
   id: z.string(),
   title: z.string(),
   amount: z.number(),
-  dueDate: z.string(),
+  dueDate: z.string().optional(),
+  dayOfMonth: z.number().int().min(1).max(31).optional(),
   type: z.enum(['loan', 'credit_card', 'friend_debt', 'rent', 'utilities', 'other']),
   priority: z.enum(['critical', 'high', 'normal']),
   recurrence: z.enum(['none', 'monthly', 'custom']),
+  interestRate: z.number().optional(),
+  remainingBalance: z.number().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 })
@@ -65,7 +69,10 @@ const obligationSchema = z.object({
 const settingsSchema = z.object({
   id: z.literal('default'),
   locale: z.enum(['en', 'ru', 'es']).default('en'),
+  theme: z.enum(['light', 'dark']).default('light'),
   currency: z.string(),
+  balanceAnchorAmount: z.number().optional(),
+  balanceAnchorUpdatedAt: z.string().optional(),
   roundingMode: z.enum(['floor', 'nearest']),
   reserveBuffer: z.number(),
   forecastHorizonDays: z.number(),
@@ -74,7 +81,7 @@ const settingsSchema = z.object({
 })
 
 const backupPayloadSchema: z.ZodType<BackupPayload> = z.object({
-  version: z.literal(1),
+  version: z.literal(2),
   exportedAt: z.string(),
   categories: z.array(categorySchema),
   expenses: z.array(expenseSchema),
@@ -93,7 +100,7 @@ export async function exportBackup(): Promise<BackupPayload> {
   ])
 
   return {
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     categories,
     expenses,
@@ -118,7 +125,7 @@ export async function exportBackupJson() {
 
 export function snapshotToBackupPayload(snapshot: AppDataSnapshot): BackupPayload {
   return {
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     categories: snapshot.categories,
     expenses: snapshot.expenses,

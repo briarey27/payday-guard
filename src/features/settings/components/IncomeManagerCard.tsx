@@ -18,6 +18,18 @@ export function IncomeManagerCard({
   const incomeStatusOptions = getIncomeStatusOptions(t)
   const incomeRecurrenceOptions = getIncomeRecurrenceOptions(t)
 
+  function getIncomeDateCopy(date: string | undefined, dayOfMonth: number | undefined) {
+    if (date) {
+      return formatDateForDisplay(date)
+    }
+
+    if (typeof dayOfMonth === 'number') {
+      return `${dayOfMonth} ${t('fields.dayOfMonth').toLowerCase()}`
+    }
+
+    return t('common.noneYet')
+  }
+
   return (
     <article className="card">
       <p className="eyebrow">{t('settings.income.manageEyebrow')}</p>
@@ -39,7 +51,7 @@ export function IncomeManagerCard({
                 </label>
                 <label className="field">
                   <span>{t('fields.date')}</span>
-                  <input defaultValue={income.date} name="date" type="date" />
+                  <input defaultValue={income.date ?? ''} name="date" type="date" />
                 </label>
                 <label className="field">
                   <span>{t('fields.status')}</span>
@@ -76,7 +88,7 @@ export function IncomeManagerCard({
                   <div>
                     <strong>{income.title}</strong>
                     <p className="muted-copy">
-                      {formatDateForDisplay(income.date)} · {t(`enum.incomeStatus.${income.status}`)} · {t(`enum.recurrence.${income.recurrence}`)}
+                      {getIncomeDateCopy(income.date, income.dayOfMonth)} · {t(`enum.incomeStatus.${income.status}`)} · {t(`enum.recurrence.${income.recurrence}`)}
                     </p>
                   </div>
                   <strong>{formatCurrency(income.amount, currency)}</strong>

@@ -7,20 +7,33 @@ The engine must calculate how much the user can safely spend today without faili
 
 ### Current Balance
 Money currently available to the user right now.
-For MVP, current balance is derived as:
+By default, current balance is derived as:
 
-sum(received incomes up to today)
+sum(one-time received incomes up to today)
 - sum(all expenses up to today)
-- sum(all obligations already due up to today, if the product models them as paid when due)
+- sum(all obligation occurrences already due up to today, if the product models them as paid when due)
 
-For simpler MVP v1:
-current balance may be entered implicitly by marking past incomes and expenses.
+The product also supports a manual current-balance anchor:
+- user enters "how much I have now"
+- the app saves that amount as the source of truth for the current moment
+- future recalculation starts from that anchor and then applies new incomes, expenses, and newly past-due obligations after the anchor
+
+This anchor is used both:
+- on first setup, when old history is missing
+- later, as a manual correction when real cash no longer matches recorded data
 
 ### Planned Future Income
-Income events with date >= today and status = planned or received if future-dated.
+Planned future income can come from:
+- one-time planned income with a concrete date
+- monthly income templates with `dayOfMonth`
+
+Monthly income templates generate occurrences inside the calculation window.
+If a chosen day does not exist in a short month, the occurrence moves to that month's last day.
 
 ### Protected Obligations
 All obligations that occur between today and the next replenishment boundary and must be considered reserved.
+
+Monthly obligation templates generate dated occurrences in the same way as monthly income templates.
 
 ### Replenishment Boundary
 By default: the next income date after today.
@@ -41,6 +54,10 @@ Given:
 
 ### Step 1
 Find the next income date D1 after D0.
+
+In the simplified model this may come from:
+- the next occurrence of a monthly income template
+- the next dated one-time income
 
 ### Step 2
 Calculate obligations due from D0 inclusive until D1 exclusive.
@@ -64,13 +81,17 @@ Else use adjusted rule later if needed.
 ### Step 5
 Daily safe-to-spend:
 
-dailySafeToSpend = floor_or_round(freeCashBeforeNextIncome / divisor, roundingMode)
+dailySafeToSpend = round_to_2_decimals(freeCashBeforeNextIncome / divisor, roundingMode)
 
 ## Overspending Behavior
 When user logs an expense today:
 - current balance decreases,
 - free cash decreases,
 - remaining daily safe-to-spend for subsequent days is recalculated.
+
+If the user underspends today, the remaining free cash is automatically redistributed across the remaining days until the next income boundary.
+
+If the user receives one-time money today, that income increases free cash and is redistributed across the remaining days until the next income boundary.
 
 ## Affordability Check
 
@@ -125,6 +146,13 @@ The engine should detect near-future failures that the next single paycheck view
 Expense categories do not affect affordability directly.
 They are only used for reporting and insights.
 
+For the simplified mobile flow, categories should stay small and fast:
+- food
+- transport
+- fun
+- important
+- other
+
 ## Demo Scenario
 Income:
 - 1st: 3000
@@ -159,7 +187,7 @@ If after receiving first salary and reserving obligations before next salary the
 
 6. User skipped logging some past spending.
    - system can only work from known data.
-   - later we may add manual balance correction.
+   - user can correct the current balance manually with the current-balance anchor.
 
 ## Future Optional Enhancements
 - smoothing across multiple pay cycles

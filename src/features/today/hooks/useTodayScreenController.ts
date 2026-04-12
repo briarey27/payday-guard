@@ -2,23 +2,66 @@ import { type FormEvent, useMemo, useState } from 'react'
 
 import { useAppStore } from '@/app/state/app-store'
 import { appStoreSelectors } from '@/app/state/app-store.selectors'
-import type { Category } from '@/domain/types'
+import { buildTodayOverviewData } from '@/features/today/lib/today-overview'
 import type {
   TodayActivePanel,
   TodayAffordabilityFormViewModel,
   TodayExpenseFormViewModel,
+  TodayIncomeFormViewModel,
+  TodayQuickCategoryOption,
   TodayQuickActionsViewModel,
   TodayScreenController,
 } from '@/features/today/today-screen.types'
 import { useI18n } from '@/shared/i18n/useI18n'
+import { todayKey } from '@/shared/lib/date'
 
-function getDefaultCategoryId(categories: Category[]) {
-  return categories.find((category) => category.kind === 'essential')?.id ?? categories[0]?.id ?? 'other'
+const QUICK_CATEGORY_IDS = {
+  food: ['food', 'groceries', 'takeout'],
+  transport: ['transport'],
+  fun: ['fun'],
+  important: ['important', 'household'],
+  other: ['other', 'impulse'],
+} as const
+
+function resolveQuickCategories(
+  categories: ReturnType<typeof appStoreSelectors.categories>,
+  t: ReturnType<typeof useI18n>['t'],
+) {
+  const options: TodayQuickCategoryOption[] = []
+
+  for (const [icon, candidates] of Object.entries(QUICK_CATEGORY_IDS) as Array<
+    [TodayQuickCategoryOption['icon'], readonly string[]]
+  >) {
+    const category = categories.find((item) => candidates.includes(item.id))
+
+    if (!category) {
+      continue
+    }
+
+    options.push({
+      icon,
+      id: category.id,
+      label: t(`today.category.${icon}`),
+    })
+  }
+
+  return options
+}
+
+function getFallbackCategoryId(categories: ReturnType<typeof appStoreSelectors.categories>) {
+  return (
+    categories.find((category) => category.id === 'other')?.id ??
+    categories.find((category) => category.kind === 'other')?.id ??
+    categories[0]?.id ??
+    ''
+  )
 }
 
 export function useTodayScreenController(): TodayScreenController {
   const { localizeMessage, t } = useI18n()
   const categories = useAppStore(appStoreSelectors.categories)
+  const incomes = useAppStore(appStoreSelectors.incomes)
+  const obligations = useAppStore(appStoreSelectors.obligations)
   const refresh = useAppStore(appStoreSelectors.refresh)
   const snapshot = useAppStore(appStoreSelectors.snapshot)
   const status = useAppStore(appStoreSelectors.status)
@@ -29,22 +72,24 @@ export function useTodayScreenController(): TodayScreenController {
   const isSavingExpense = useAppStore(appStoreSelectors.isSavingExpense)
   const isCheckingAffordability = useAppStore(appStoreSelectors.isCheckingAffordability)
   const addExpense = useAppStore(appStoreSelectors.addExpense)
+  const addIncome = useAppStore(appStoreSelectors.addIncome)
   const checkExpenseAffordability = useAppStore(appStoreSelectors.checkExpenseAffordability)
   const clearAffordabilityResult = useAppStore(appStoreSelectors.clearAffordabilityResult)
 
   const [activePanel, setActivePanel] = useState<TodayActivePanel>(null)
-  const [expenseAmount, setExpenseAmount] = useState('')
+  const [isOverviewOpen, setIsOverviewOpen] = useState(false)
+  const [expenseAmount, setExpenseAmount] = useState('0')
   const [expenseCategoryId, setExpenseCategoryId] = useState('')
-  const [expenseNote, setExpenseNote] = useState('')
   const [expenseFormError, setExpenseFormError] = useState<string | null>(null)
-  const [affordabilityAmount, setAffordabilityAmount] = useState('')
-  const [affordabilityCategoryId, setAffordabilityCategoryId] = useState('')
-  const [affordabilityNote, setAffordabilityNote] = useState('')
+  const [incomeAmount, setIncomeAmount] = useState('0')
+  const [incomeFormError, setIncomeFormError] = useState<string | null>(null)
+  const [isSavingIncome, setIsSavingIncome] = useState(false)
+  const [affordabilityAmount, setAffordabilityAmount] = useState('0')
   const [affordabilityFormError, setAffordabilityFormError] = useState<string | null>(null)
 
-  const defaultCategoryId = useMemo(() => getDefaultCategoryId(categories), [categories])
-  const resolvedExpenseCategoryId = expenseCategoryId || defaultCategoryId
-  const resolvedAffordabilityCategoryId = affordabilityCategoryId || defaultCategoryId
+  const quickCategories = useMemo(() => resolveQuickCategories(categories, t), [categories, t])
+  const fallbackCategoryId = useMemo(() => getFallbackCategoryId(categories), [categories])
+  const resolvedExpenseCategoryId = expenseCategoryId || fallbackCategoryId
 
   async function handleExpenseSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -67,14 +112,44 @@ export function useTodayScreenController(): TodayScreenController {
       await addExpense({
         amount,
         categoryId: resolvedExpenseCategoryId,
-        note: expenseNote,
       })
 
-      setExpenseAmount('')
-      setExpenseNote('')
+      setExpenseAmount('0')
+      setExpenseCategoryId('')
       setActivePanel(null)
     } catch {
       return
+    }
+  }
+
+  async function handleIncomeSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    const amount = Number(incomeAmount)
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setIncomeFormError(t('message.incomeQuickAmountRequired'))
+      return
+    }
+
+    setIncomeFormError(null)
+    setIsSavingIncome(true)
+
+    try {
+      await addIncome({
+        title: t('default.oneTimeIncomeTitle'),
+        amount,
+        date: todayKey(),
+        status: 'received',
+        recurrence: 'none',
+      })
+
+      setIncomeAmount('0')
+      setActivePanel(null)
+    } catch {
+      return
+    } finally {
+      setIsSavingIncome(false)
     }
   }
 
@@ -93,63 +168,104 @@ export function useTodayScreenController(): TodayScreenController {
     try {
       await checkExpenseAffordability({
         amount,
-        categoryId: resolvedAffordabilityCategoryId || undefined,
-        note: affordabilityNote,
       })
     } catch {
       return
     }
   }
 
+  function closePanel() {
+    setActivePanel(null)
+  }
+
+  function openOverview() {
+    setIsOverviewOpen(true)
+  }
+
+  function closeOverview() {
+    setIsOverviewOpen(false)
+  }
+
   function openExpensePanel() {
     clearAffordabilityResult()
+    setExpenseAmount('0')
+    setExpenseCategoryId('')
     setExpenseFormError(null)
-    setActivePanel((current) => (current === 'expense' ? null : 'expense'))
+    setActivePanel('expense')
+  }
+
+  function openIncomePanel() {
+    clearAffordabilityResult()
+    setIncomeAmount('0')
+    setIncomeFormError(null)
+    setActivePanel('income')
   }
 
   function openAffordabilityPanel() {
+    setAffordabilityAmount('0')
     setAffordabilityFormError(null)
-    setActivePanel((current) => (current === 'affordability' ? null : 'affordability'))
+    setActivePanel('affordability')
   }
 
   const expenseForm: TodayExpenseFormViewModel = {
-    categories,
+    categories: quickCategories,
     errorMessage: expenseFormError,
     isSaving: isSavingExpense,
-    note: expenseNote,
     onAmountChange: setExpenseAmount,
     onCategoryChange: setExpenseCategoryId,
-    onNoteChange: setExpenseNote,
     onSubmit: handleExpenseSubmit,
-    resolvedCategoryId: resolvedExpenseCategoryId,
+    selectedCategoryId: expenseCategoryId,
     value: expenseAmount,
   }
 
+  const incomeForm: TodayIncomeFormViewModel = {
+    errorMessage: incomeFormError,
+    isSaving: isSavingIncome,
+    onAmountChange: setIncomeAmount,
+    onSubmit: handleIncomeSubmit,
+    value: incomeAmount,
+  }
+
   const affordabilityForm: TodayAffordabilityFormViewModel = {
-    categories,
     errorMessage: affordabilityFormError,
     isChecking: isCheckingAffordability,
-    note: affordabilityNote,
     onAmountChange: setAffordabilityAmount,
-    onCategoryChange: setAffordabilityCategoryId,
-    onNoteChange: setAffordabilityNote,
     onSubmit: handleAffordabilitySubmit,
-    resolvedCategoryId: resolvedAffordabilityCategoryId,
     value: affordabilityAmount,
   }
 
   const quickActions: TodayQuickActionsViewModel = {
     actionErrorMessage: actionErrorMessage ? localizeMessage(actionErrorMessage) : null,
     activePanel,
+    affordabilityResult,
     affordabilityForm,
     expenseForm,
+    incomeForm,
+    onClosePanel: closePanel,
     onOpenAffordabilityPanel: openAffordabilityPanel,
     onOpenExpensePanel: openExpensePanel,
+    onOpenIncomePanel: openIncomePanel,
   }
+
+  const today = todayKey()
+  const overviewData =
+    snapshot === null ? null : buildTodayOverviewData(today, incomes, obligations, snapshot)
+  const recommendation =
+    overviewData?.recommendationDebtTitle
+      ? t('today.overview.recommendationDebt', { title: overviewData.recommendationDebtTitle })
+      : null
 
   return {
     affordabilityResult,
     errorMessage: errorMessage ? localizeMessage(errorMessage) : null,
+    overview: {
+      isOpen: isOverviewOpen,
+      onClose: closeOverview,
+      onOpen: openOverview,
+      recommendation,
+      upcomingIncomes: overviewData?.upcomingIncomes ?? [],
+      upcomingObligations: overviewData?.upcomingObligations ?? [],
+    },
     quickActions,
     refresh,
     settings,

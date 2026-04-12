@@ -9,17 +9,22 @@ import type {
   Settings,
 } from '@/domain/types'
 import {
+  addMonths,
   addDays,
   compareDateKeys,
   diffInCalendarDays,
   isDateOnOrAfter,
   isDateOnOrBefore,
   listDateRange,
+  parseDateKey,
+  resolveMonthlyDate,
+  startOfMonth,
   toDateKey,
 } from '@/shared/lib/date'
 
 export const ENGINE_ASSUMPTIONS = [
   'Obligations due today are treated as still needing protection, so current balance subtracts only obligations strictly before today.',
+  'When a manual current-balance anchor exists, the engine treats it as the source of truth and applies only movements created after that anchor.',
   'When includeTodayInDivision is false, the divisor removes the current day from the spending window.',
   'Date comparisons use the calendar-day part of ISO strings to avoid timezone drift in pure calculations.',
 ] as const
@@ -43,13 +48,25 @@ export interface IncomeBoundary {
 }
 
 export interface ProtectedObligationsSummary {
-  obligations: Obligation[]
+  obligations: ScheduledObligation[]
   total: number
 }
 
 export interface DailySafeToSpendSummary {
   amount: number
   divisor: number
+}
+
+export interface ScheduledIncome {
+  id: string
+  title: string
+  amount: number
+  date: ISODateString
+  source: IncomeEvent
+}
+
+export interface ScheduledObligation extends Obligation {
+  dueDate: ISODateString
 }
 
 export interface ForecastDay {
@@ -68,7 +85,7 @@ export interface CalculationSnapshot {
   nextIncomeAmount: number
   boundaryDate: ISODateString
   protectedBeforeNextIncome: number
-  protectedObligations: Obligation[]
+  protectedObligations: ScheduledObligation[]
   freeCashBeforeNextIncome: number
   dailySafeToSpend: number
   daysUntilNextIncome: number
@@ -98,64 +115,258 @@ function sortByDate<T>(items: T[], getDate: (item: T) => ISODateString) {
 }
 
 function roundDailyAmount(value: number, roundingMode: RoundingMode) {
+  const scaled = value * 100
+
   if (roundingMode === 'nearest') {
-    return Math.round(value)
+    return Math.round(scaled) / 100
   }
 
-  return Math.floor(value)
+  return Math.floor(scaled) / 100
 }
 
-function getFutureIncomeEvents(today: ISODateString, incomes: IncomeEvent[]) {
-  return incomes.filter((income) => {
+function getReferenceStartDate(createdAt: string | undefined, fallbackDate: ISODateString) {
+  return createdAt ? toDateKey(createdAt) : toDateKey(fallbackDate)
+}
+
+function isAfterTimestamp(timestamp: string | undefined, anchorTimestamp: string) {
+  if (!timestamp) {
+    return false
+  }
+
+  return new Date(timestamp).getTime() > new Date(anchorTimestamp).getTime()
+}
+
+function buildHypotheticalExpenseTimestamp(
+  expenseDate: ISODateString,
+  settings: Settings,
+) {
+  if (
+    settings.balanceAnchorUpdatedAt &&
+    toDateKey(settings.balanceAnchorUpdatedAt) === expenseDate
+  ) {
+    return new Date(new Date(settings.balanceAnchorUpdatedAt).getTime() + 1).toISOString()
+  }
+
+  return `${expenseDate}T23:59:59.999Z`
+}
+
+function getMonthlyOccurrences(
+  dayOfMonth: number,
+  rangeStart: ISODateString,
+  rangeEnd: ISODateString,
+  createdAt: string,
+) {
+  const safeRangeStart = toDateKey(rangeStart)
+  const safeRangeEnd = toDateKey(rangeEnd)
+  const activationDate = getReferenceStartDate(createdAt, safeRangeStart)
+  const effectiveStart = compareDateKeys(activationDate, safeRangeStart) > 0 ? activationDate : safeRangeStart
+  const occurrences: ISODateString[] = []
+
+  let cursorMonth = startOfMonth(effectiveStart)
+  const endMonth = startOfMonth(safeRangeEnd)
+
+  while (compareDateKeys(cursorMonth, endMonth) <= 0) {
+    const cursorDate = parseDateKey(cursorMonth)
+    const occurrenceDate = resolveMonthlyDate(
+      cursorDate.getUTCFullYear(),
+      cursorDate.getUTCMonth() + 1,
+      dayOfMonth,
+    )
+
+    if (
+      compareDateKeys(occurrenceDate, effectiveStart) >= 0 &&
+      compareDateKeys(occurrenceDate, safeRangeEnd) <= 0
+    ) {
+      occurrences.push(occurrenceDate)
+    }
+
+    cursorMonth = addMonths(cursorMonth, 1)
+  }
+
+  return occurrences
+}
+
+function isRecordedIncome(income: IncomeEvent): income is IncomeEvent & { date: ISODateString } {
+  return income.status === 'received' && Boolean(income.date)
+}
+
+function isPlannedMonthlyIncome(
+  income: IncomeEvent,
+): income is IncomeEvent & { dayOfMonth: number } {
+  return income.status === 'planned' && typeof income.dayOfMonth === 'number'
+}
+
+function listScheduledFutureIncomes(
+  today: ISODateString,
+  incomes: IncomeEvent[],
+  settings: Settings,
+): ScheduledIncome[] {
+  const forecastEnd = addDays(today, settings.forecastHorizonDays)
+  const futureIncomes: ScheduledIncome[] = []
+
+  for (const income of incomes) {
+    if (isPlannedMonthlyIncome(income)) {
+      for (const occurrenceDate of getMonthlyOccurrences(
+        income.dayOfMonth,
+        today,
+        forecastEnd,
+        income.createdAt,
+      )) {
+        if (compareDateKeys(occurrenceDate, today) >= 0) {
+          futureIncomes.push({
+            id: `${income.id}:${occurrenceDate}`,
+            title: income.title,
+            amount: income.amount,
+            date: occurrenceDate,
+            source: income,
+          })
+        }
+      }
+
+      continue
+    }
+
+    if (!income.date) {
+      continue
+    }
+
     const incomeDate = toDateKey(income.date)
 
     if (income.status === 'planned') {
-      return isDateOnOrAfter(incomeDate, today)
+      if (isDateOnOrAfter(incomeDate, today)) {
+        futureIncomes.push({
+          id: income.id,
+          title: income.title,
+          amount: income.amount,
+          date: incomeDate,
+          source: income,
+        })
+      }
+
+      continue
     }
 
-    return compareDateKeys(incomeDate, today) > 0
-  })
+    if (compareDateKeys(incomeDate, today) > 0) {
+      futureIncomes.push({
+        id: income.id,
+        title: income.title,
+        amount: income.amount,
+        date: incomeDate,
+        source: income,
+      })
+    }
+  }
+
+  return sortByDate(futureIncomes, (income) => income.date)
+}
+
+function listScheduledObligations(
+  obligations: Obligation[],
+  rangeStart: ISODateString,
+  rangeEnd: ISODateString,
+): ScheduledObligation[] {
+  const scheduled: ScheduledObligation[] = []
+
+  for (const obligation of obligations) {
+    if (typeof obligation.dayOfMonth === 'number') {
+      for (const occurrenceDate of getMonthlyOccurrences(
+        obligation.dayOfMonth,
+        rangeStart,
+        rangeEnd,
+        obligation.createdAt,
+      )) {
+        scheduled.push({
+          ...obligation,
+          dueDate: occurrenceDate,
+        })
+      }
+
+      continue
+    }
+
+    if (!obligation.dueDate) {
+      continue
+    }
+
+    const dueDate = toDateKey(obligation.dueDate)
+    if (compareDateKeys(dueDate, rangeStart) >= 0 && compareDateKeys(dueDate, rangeEnd) <= 0) {
+      scheduled.push({
+        ...obligation,
+        dueDate,
+      })
+    }
+  }
+
+  return sortByDate(scheduled, (obligation) => obligation.dueDate)
 }
 
 export function calculateCurrentBalance(input: FinancialPlanInput) {
   const today = toDateKey(input.today)
+  const settings = input.settings ?? DEFAULT_SETTINGS
+
+  if (
+    typeof settings.balanceAnchorAmount === 'number' &&
+    Number.isFinite(settings.balanceAnchorAmount) &&
+    settings.balanceAnchorUpdatedAt
+  ) {
+    const anchorDate = toDateKey(settings.balanceAnchorUpdatedAt)
+    const receivedIncomeTotal = sumAmounts(
+      input.incomes.filter(
+        (income) =>
+          isRecordedIncome(income) &&
+          isDateOnOrBefore(toDateKey(income.date!), today) &&
+          isAfterTimestamp(income.createdAt, settings.balanceAnchorUpdatedAt!),
+      ),
+      (income) => income.amount,
+    )
+    const expenseTotal = sumAmounts(
+      input.expenses.filter(
+        (expense) =>
+          isDateOnOrBefore(toDateKey(expense.date), today) &&
+          isAfterTimestamp(expense.createdAt, settings.balanceAnchorUpdatedAt!),
+      ),
+      (expense) => expense.amount,
+    )
+    const pastDueObligationsTotal = sumAmounts(
+      listScheduledObligations(input.obligations, addDays(anchorDate, 1), addDays(today, -1)),
+      (obligation) => obligation.amount,
+    )
+
+    return settings.balanceAnchorAmount + receivedIncomeTotal - expenseTotal - pastDueObligationsTotal
+  }
+
   const receivedIncomeTotal = sumAmounts(
-    input.incomes.filter(
-      (income) => income.status === 'received' && isDateOnOrBefore(toDateKey(income.date), today),
-    ),
+    input.incomes.filter((income) => isRecordedIncome(income) && isDateOnOrBefore(toDateKey(income.date!), today)),
     (income) => income.amount,
   )
   const expenseTotal = sumAmounts(
     input.expenses.filter((expense) => isDateOnOrBefore(toDateKey(expense.date), today)),
     (expense) => expense.amount,
   )
-  const pastDueObligationsTotal = sumAmounts(
-    input.obligations.filter((obligation) => compareDateKeys(toDateKey(obligation.dueDate), today) < 0),
-    (obligation) => obligation.amount,
-  )
+  const pastDueObligationsTotal = sumAmounts(listScheduledObligations(input.obligations, '1900-01-01', addDays(today, -1)), (obligation) => obligation.amount)
 
   return receivedIncomeTotal - expenseTotal - pastDueObligationsTotal
 }
 
-function getNextIncomeDate(today: ISODateString, incomes: IncomeEvent[]) {
-  const nextIncome = sortByDate(
-    incomes.filter((income) => compareDateKeys(toDateKey(income.date), today) > 0),
-    (income) => income.date,
-  )[0]
+function getNextIncomeDate(today: ISODateString, incomes: IncomeEvent[], settings: Settings) {
+  const nextIncome = listScheduledFutureIncomes(today, incomes, settings).find(
+    (income) => compareDateKeys(income.date, today) > 0,
+  )
 
-  return nextIncome ? toDateKey(nextIncome.date) : null
+  return nextIncome ? nextIncome.date : null
 }
 
 export function findNextIncomeBoundary(input: FinancialPlanInput): IncomeBoundary {
   const settings = input.settings ?? DEFAULT_SETTINGS
   const today = toDateKey(input.today)
-  const nextIncomeDate = getNextIncomeDate(today, input.incomes)
+  const scheduledIncomes = listScheduledFutureIncomes(today, input.incomes, settings)
+  const nextIncomeDate = getNextIncomeDate(today, input.incomes, settings)
   const boundaryDate = nextIncomeDate ?? addDays(today, settings.forecastHorizonDays)
   const nextIncomeAmount =
     nextIncomeDate === null
       ? 0
       : sumAmounts(
-          input.incomes.filter((income) => toDateKey(income.date) === nextIncomeDate),
+          scheduledIncomes.filter((income) => income.date === nextIncomeDate),
           (income) => income.amount,
         )
 
@@ -171,13 +382,7 @@ export function findNextIncomeBoundary(input: FinancialPlanInput): IncomeBoundar
 export function calculateProtectedObligations(input: FinancialPlanInput): ProtectedObligationsSummary {
   const today = toDateKey(input.today)
   const boundary = findNextIncomeBoundary(input)
-  const obligations = sortByDate(
-    input.obligations.filter((obligation) => {
-      const dueDate = toDateKey(obligation.dueDate)
-      return compareDateKeys(dueDate, today) >= 0 && compareDateKeys(dueDate, boundary.boundaryDate) < 0
-    }),
-    (obligation) => obligation.dueDate,
-  )
+  const obligations = listScheduledObligations(input.obligations, today, addDays(boundary.boundaryDate, -1))
 
   return {
     obligations,
@@ -224,16 +429,14 @@ export function buildForecast(input: FinancialPlanInput, currentBalance = calcul
   const obligationLookup = new Map<string, number>()
   const expenseLookup = new Map<string, number>()
 
-  for (const income of getFutureIncomeEvents(today, input.incomes)) {
-    const key = toDateKey(income.date)
+  for (const income of listScheduledFutureIncomes(today, input.incomes, settings)) {
+    const key = income.date
     incomeLookup.set(key, (incomeLookup.get(key) ?? 0) + income.amount)
   }
 
-  for (const obligation of input.obligations) {
-    const key = toDateKey(obligation.dueDate)
-    if (compareDateKeys(key, today) >= 0) {
-      obligationLookup.set(key, (obligationLookup.get(key) ?? 0) + obligation.amount)
-    }
+  for (const obligation of listScheduledObligations(input.obligations, today, forecastEnd)) {
+    const key = obligation.dueDate
+    obligationLookup.set(key, (obligationLookup.get(key) ?? 0) + obligation.amount)
   }
 
   for (const expense of input.expenses) {
@@ -358,8 +561,8 @@ export function checkAffordability(
     categoryId: input.categoryId ?? 'other',
     note: input.note,
     necessity: 'optional',
-    createdAt: `${expenseDate}T00:00:00.000Z`,
-    updatedAt: `${expenseDate}T00:00:00.000Z`,
+    createdAt: buildHypotheticalExpenseTimestamp(expenseDate, settings),
+    updatedAt: buildHypotheticalExpenseTimestamp(expenseDate, settings),
   }
 
   const snapshot = createFinancialPlan({

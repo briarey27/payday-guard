@@ -1,32 +1,31 @@
 import type { AffordabilityCheckResult } from '@/domain/engine/calculation-engine'
 import { useI18n } from '@/shared/i18n/useI18n'
-import { formatCurrency } from '@/shared/lib/format'
+import { formatAmount } from '@/shared/lib/format'
 
 interface TodayAffordabilityCardProps {
   affordabilityResult: AffordabilityCheckResult
-  currency: string
 }
 
-export function TodayAffordabilityCard({ affordabilityResult, currency }: TodayAffordabilityCardProps) {
+export function TodayAffordabilityCard({ affordabilityResult }: TodayAffordabilityCardProps) {
   const { localizeMessage, t } = useI18n()
+  const explanation = localizeMessage(affordabilityResult.explanation)
 
   return (
     <article className={`card affordability-card affordability-card--${affordabilityResult.warningLevel}`}>
-      <p className="eyebrow">{t('today.affordability.eyebrow')}</p>
       <h3>
         {affordabilityResult.isAffordable
           ? t('today.affordability.title.affordable')
           : t('today.affordability.title.unaffordable')}
       </h3>
-      <p>{localizeMessage(affordabilityResult.explanation)}</p>
+      {affordabilityResult.isAffordable ? null : <p className="muted-copy">{explanation}</p>}
       <div className="card-grid">
         <div className="card card--nested">
           <h3>{t('today.affordability.newLimit')}</h3>
-          <p>{formatCurrency(affordabilityResult.newDailySafeToSpend, currency)}</p>
+          <p>{formatAmount(affordabilityResult.newDailySafeToSpend)}</p>
         </div>
         <div className="card card--nested">
           <h3>{t('today.affordability.freeCashLeft')}</h3>
-          <p>{formatCurrency(affordabilityResult.remainingFreeCash, currency)}</p>
+          <p>{formatAmount(affordabilityResult.remainingFreeCash)}</p>
         </div>
       </div>
     </article>

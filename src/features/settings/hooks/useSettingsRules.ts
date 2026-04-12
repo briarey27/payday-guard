@@ -19,6 +19,7 @@ export function useSettingsRules({ runManagedAction, setNotice }: ManagedSetting
         ? [
             settings.currency,
             settings.locale,
+            settings.theme,
             settings.roundingMode,
             settings.reserveBuffer,
             settings.forecastHorizonDays,
@@ -31,6 +32,12 @@ export function useSettingsRules({ runManagedAction, setNotice }: ManagedSetting
 
   async function handleSettingsSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+
+    if (!settings) {
+      setNotice(t('message.settingsNotLoaded'))
+      return
+    }
+
     const formData = new FormData(event.currentTarget)
     const draft = readRulesDraft(formData)
 
@@ -53,7 +60,11 @@ export function useSettingsRules({ runManagedAction, setNotice }: ManagedSetting
 
     await runManagedAction(
       'settings',
-      () => updateSettings(draft),
+      () =>
+        updateSettings({
+          ...draft,
+          theme: settings.theme,
+        }),
       t('message.settingsSaved'),
     )
   }

@@ -1,14 +1,13 @@
 import type { CalculationSnapshot } from '@/domain/engine/calculation-engine'
 import { useI18n } from '@/shared/i18n/useI18n'
 import { formatDateForDisplay } from '@/shared/lib/date'
-import { formatCurrency } from '@/shared/lib/format'
+import { formatAmount } from '@/shared/lib/format'
 
 interface TodayHeroCardProps {
-  currency: string
   snapshot: CalculationSnapshot
 }
 
-export function TodayHeroCard({ currency, snapshot }: TodayHeroCardProps) {
+export function TodayHeroCard({ snapshot }: TodayHeroCardProps) {
   const { t } = useI18n()
 
   function getDaysUntilIncomeCopy() {
@@ -30,12 +29,11 @@ export function TodayHeroCard({ currency, snapshot }: TodayHeroCardProps) {
   return (
     <article className="hero-card">
       <p className="hero-card__label">{t('today.hero.label')}</p>
-      <p className="hero-card__value">{formatCurrency(snapshot.dailySafeToSpend, currency)}</p>
+      <p className="hero-card__value">{formatAmount(snapshot.dailySafeToSpend)}</p>
       <div className="hero-card__meta">
         <p>{getDaysUntilIncomeCopy()}</p>
         <p>{formatDateForDisplay(snapshot.nextIncomeDate ?? snapshot.boundaryDate)}</p>
       </div>
-      <p className={`risk-pill risk-pill--${snapshot.riskLevel}`}>{t(`enum.riskLevel.${snapshot.riskLevel}`)}</p>
     </article>
   )
 }

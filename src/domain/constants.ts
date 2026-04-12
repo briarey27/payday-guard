@@ -3,6 +3,7 @@ import type { Category, Settings } from '@/domain/types'
 export const DEFAULT_SETTINGS: Settings = {
   id: 'default',
   locale: 'en',
+  theme: 'light',
   currency: 'USD',
   roundingMode: 'floor',
   reserveBuffer: 0,

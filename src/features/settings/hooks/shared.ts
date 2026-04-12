@@ -117,12 +117,21 @@ export function hasPositiveAmount(amount: number) {
   return Number.isFinite(amount) && amount > 0
 }
 
-export function sortLatestByDate<T extends { date: string }>(items: T[], limit = 8) {
-  return [...items].sort((left, right) => compareDateKeys(right.date, left.date)).slice(0, limit)
+export function sortLatestByDate<T extends { date?: string }>(items: T[], limit = 8) {
+  return [...items]
+    .filter((item): item is T & { date: string } => typeof item.date === 'string' && item.date.length > 0)
+    .sort((left, right) => compareDateKeys(right.date, left.date))
+    .slice(0, limit)
 }
 
-export function sortUpcomingByDueDate<T extends { dueDate: string }>(items: T[], limit = 8) {
-  return [...items].sort((left, right) => compareDateKeys(left.dueDate, right.dueDate)).slice(0, limit)
+export function sortUpcomingByDueDate<T extends { dueDate?: string }>(items: T[], limit = 8) {
+  return [...items]
+    .filter(
+      (item): item is T & { dueDate: string } =>
+        typeof item.dueDate === 'string' && item.dueDate.length > 0,
+    )
+    .sort((left, right) => compareDateKeys(left.dueDate, right.dueDate))
+    .slice(0, limit)
 }
 
 export async function runDeleteWithEditReset({

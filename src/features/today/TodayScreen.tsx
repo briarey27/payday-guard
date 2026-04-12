@@ -1,13 +1,23 @@
+import { Link } from 'react-router-dom'
+
 import { TodayAffordabilityCard } from '@/features/today/components/TodayAffordabilityCard'
 import { TodayHeroCard } from '@/features/today/components/TodayHeroCard'
-import { TodayObligationsCard } from '@/features/today/components/TodayObligationsCard'
 import { TodayQuickActionsCard } from '@/features/today/components/TodayQuickActionsCard'
-import { TodayRiskBanner } from '@/features/today/components/TodayRiskBanner'
-import { TodaySummaryCards } from '@/features/today/components/TodaySummaryCards'
+import { TodayUtilityDock } from '@/features/today/components/TodayUtilityDock'
 import { useTodayScreenController } from '@/features/today/hooks/useTodayScreenController'
 import { useI18n } from '@/shared/i18n/useI18n'
 import { StatusCard } from '@/shared/ui/StatusCard'
-import { Screen } from '@/shared/ui/Screen'
+
+function ProfileIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <path
+        d="M12 3.75a4 4 0 1 1 0 8 4 4 0 0 1 0-8Zm0 10c4.28 0 7.75 2.95 7.75 6.587a.75.75 0 0 1-.75.75h-14.5a.75.75 0 0 1-.75-.75c0-3.636 3.47-6.587 7.75-6.587Zm0 1.5c-3.16 0-5.664 1.9-6.146 4.337h12.292C17.664 17.15 15.16 15.25 12 15.25Z"
+        fill="currentColor"
+      />
+    </svg>
+  )
+}
 
 export function TodayScreen() {
   const controller = useTodayScreenController()
@@ -15,41 +25,33 @@ export function TodayScreen() {
 
   if (controller.status === 'error') {
     return (
-      <Screen subtitle={t('screen.today.subtitle')} title={t('screen.today.title')} aside={null}>
+      <section className="screen screen--today">
         <StatusCard message={controller.errorMessage ?? t('status.loadError')} />
-      </Screen>
+      </section>
     )
   }
 
   if (controller.status === 'loading' || controller.settings === null || controller.snapshot === null) {
     return (
-      <Screen subtitle={t('screen.today.subtitle')} title={t('screen.today.title')} aside={null}>
+      <section className="screen screen--today">
         <StatusCard message={t('status.loadingBudget')} />
-      </Screen>
+      </section>
     )
   }
 
   return (
-    <Screen
-      subtitle={t('screen.today.subtitle')}
-      title={t('screen.today.title')}
-      aside={
-        <button className="ghost-button" onClick={() => void controller.refresh()} type="button">
-          {t('common.refresh')}
-        </button>
-      }
-    >
-      <TodayHeroCard currency={controller.settings.currency} snapshot={controller.snapshot} />
-      <TodayRiskBanner settings={controller.settings} snapshot={controller.snapshot} />
-      <TodaySummaryCards currency={controller.settings.currency} snapshot={controller.snapshot} />
+    <section className="screen screen--today">
+      <div className="today-topbar">
+        <Link aria-label={t('today.utility.settings')} className="today-profile-link" to="/settings">
+          <ProfileIcon />
+        </Link>
+      </div>
+      <TodayHeroCard snapshot={controller.snapshot} />
       <TodayQuickActionsCard viewModel={controller.quickActions} />
-      {controller.affordabilityResult ? (
-        <TodayAffordabilityCard
-          affordabilityResult={controller.affordabilityResult}
-          currency={controller.settings.currency}
-        />
+      {controller.affordabilityResult && controller.quickActions.activePanel !== 'affordability' ? (
+        <TodayAffordabilityCard affordabilityResult={controller.affordabilityResult} />
       ) : null}
-      <TodayObligationsCard currency={controller.settings.currency} snapshot={controller.snapshot} />
-    </Screen>
+      <TodayUtilityDock overview={controller.overview} />
+    </section>
   )
 }

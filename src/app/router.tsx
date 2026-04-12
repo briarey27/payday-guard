@@ -22,7 +22,11 @@ export const appRouter = createBrowserRouter([
       },
       {
         path: 'settings',
-        element: <SettingsScreen />,
+        element: <SettingsScreen mode="app" />,
+      },
+      {
+        path: 'plans',
+        element: <SettingsScreen mode="plans" />,
       },
     ],
   },

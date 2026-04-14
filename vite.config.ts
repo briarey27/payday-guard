@@ -29,6 +29,9 @@ export default defineConfig({
       },
     }),
   ],
+  preview: {
+    allowedHosts: ['.trycloudflare.com'],
+  },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

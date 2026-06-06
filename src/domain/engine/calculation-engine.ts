@@ -1,20 +1,21 @@
 import { DEFAULT_SETTINGS } from '@/domain/constants'
 import type {
-  Expense,
-  IncomeEvent,
+  BalanceConfidence,
+  BalanceCorrection,
+  DailyCheckIn,
+  FinancialCheckpoint,
   ISODateString,
-  Obligation,
+  ISODateTimeString,
+  OptionalExpense,
   RiskLevel,
   RoundingMode,
   Settings,
 } from '@/domain/types'
 import {
-  addMonths,
   addDays,
+  addMonths,
   compareDateKeys,
   diffInCalendarDays,
-  isDateOnOrAfter,
-  isDateOnOrBefore,
   listDateRange,
   parseDateKey,
   resolveMonthlyDate,
@@ -23,86 +24,140 @@ import {
 } from '@/shared/lib/date'
 
 export const ENGINE_ASSUMPTIONS = [
-  'Obligations due today are treated as still needing protection, so current balance subtracts only obligations strictly before today.',
-  'When a manual current-balance anchor exists, the engine treats it as the source of truth and applies only movements created after that anchor.',
-  'When includeTodayInDivision is false, the divisor removes the current day from the spending window.',
-  'Date comparisons use the calendar-day part of ISO strings to avoid timezone drift in pure calculations.',
+  'The latest balance correction is the calculation anchor.',
+  'Check-ins before the latest correction local date never affect the post-anchor estimate.',
+  'Same-day correction and check-in ordering is determined by DailyCheckIn.recordedAt.',
+  'MVP protects only the target reserve referenced by settings.activePlanningTargetId.',
+  'Overdue planned outflows stay protected and force riskLevel = danger until resolved.',
 ] as const
 
 export interface FinancialPlanInput {
   today: ISODateString
-  incomes: IncomeEvent[]
-  obligations: Obligation[]
-  expenses: Expense[]
+  checkpoints: FinancialCheckpoint[]
+  balanceCorrections: BalanceCorrection[]
+  dailyCheckIns: DailyCheckIn[]
+  optionalExpenses: OptionalExpense[]
   settings?: Settings
 }
 
 export type FinancialSnapshotInput = FinancialPlanInput
 
-export interface IncomeBoundary {
-  boundaryDate: ISODateString
-  boundaryType: 'next_income' | 'forecast_horizon'
-  daysUntilBoundary: number
-  nextIncomeAmount: number
-  nextIncomeDate: ISODateString | null
+export interface CheckpointOccurrence {
+  id: string
+  checkpointId: string
+  title: string
+  kind: FinancialCheckpoint['kind']
+  effect: FinancialCheckpoint['effect']
+  amount: number
+  date: ISODateString
+  priority: FinancialCheckpoint['priority']
+  status: FinancialCheckpoint['status']
+  source: FinancialCheckpoint
 }
 
-export interface ProtectedObligationsSummary {
-  obligations: ScheduledObligation[]
-  total: number
+export interface BalanceEstimate {
+  amount: number
+  anchor: BalanceCorrection | null
+  confidence: BalanceConfidence
+  missedCheckInDates: ISODateString[]
+  shouldAskForBalanceCorrection: boolean
+  setupIncomplete: boolean
 }
 
-export interface DailySafeToSpendSummary {
+export interface PlanningWindow {
+  mode: 'survival' | 'goal' | 'fallback'
+  startDate: ISODateString
+  endDate: ISODateString
+  daysUntilEnd: number
+  activeTargetId?: string
+  boundaryCheckpointId?: string
+  nextInflowDate: ISODateString | null
+}
+
+export interface SafeDailyLimitResult {
   amount: number
   divisor: number
 }
 
-export interface ScheduledIncome {
-  id: string
-  title: string
-  amount: number
-  date: ISODateString
-  source: IncomeEvent
-}
-
-export interface ScheduledObligation extends Obligation {
-  dueDate: ISODateString
-}
-
-export interface ForecastDay {
+export interface DailyForecastItem {
   date: ISODateString
   startingBalance: number
-  incomesTotal: number
-  obligationsTotal: number
-  expensesTotal: number
+  inflowsTotal: number
+  outflowsTotal: number
+  optionalExpensesTotal: number
+  targetReserveRequired: number
+  overdueProtectedTotal: number
+  discretionarySpend: number
   endingBalance: number
+  availableSurplus: number
+  projectedSurplus: number
+  checkpointIds: string[]
+  isRisky: boolean
+}
+
+export interface RiskState {
+  riskLevel: RiskLevel
+  warningReasons: string[]
+  dangerReasons: string[]
+  firstNegativeDate: ISODateString | null
+  firstRiskyDate: ISODateString | null
 }
 
 export interface CalculationSnapshot {
   today: ISODateString
+  setupIncomplete: boolean
   currentBalance: number
-  nextIncomeDate: ISODateString | null
-  nextIncomeAmount: number
-  boundaryDate: ISODateString
-  protectedBeforeNextIncome: number
-  protectedObligations: ScheduledObligation[]
-  freeCashBeforeNextIncome: number
+  balanceConfidence: BalanceConfidence
+  missedCheckInDates: ISODateString[]
+  shouldAskForBalanceCorrection: boolean
+  planningWindow: PlanningWindow
+  activeTargetReserve: CheckpointOccurrence | null
+  overduePlannedOutflows: CheckpointOccurrence[]
+  protectedAmount: number
+  dailySafeLimit: number
   dailySafeToSpend: number
-  daysUntilNextIncome: number
   divisor: number
   riskLevel: RiskLevel
   warningReasons: string[]
+  dangerReasons: string[]
   firstNegativeDate: ISODateString | null
-  forecast: ForecastDay[]
+  firstRiskyDate: ISODateString | null
+  minProjectedSurplus: number
+  forecast: DailyForecastItem[]
 }
 
-export interface AffordabilityCheckResult {
-  isAffordable: boolean
-  remainingFreeCash: number
-  newDailySafeToSpend: number
-  firstNegativeDate: ISODateString | null
-  warningLevel: RiskLevel
-  explanation: string
+export interface DailyCheckInInput {
+  date: ISODateString
+  status: DailyCheckIn['status']
+  dailyLimitSnapshot: number
+  deltaAmount?: number
+  note?: string
+  recordedAt?: ISODateTimeString
+}
+
+export interface DailyCheckInResult {
+  checkIn: DailyCheckIn
+  estimatedSpendAmount: number
+}
+
+export interface AffordabilityInput {
+  amount: number
+  date?: ISODateString
+  note?: string
+  categoryId?: string
+}
+
+export interface AffordabilityResult {
+  amount: number
+  date: ISODateString
+  isTechnicallyAffordable: boolean
+  isPracticallyDangerous: boolean
+  dailyLimitBeforePurchase: number
+  dailyLimitAfterPurchase: number
+  minProjectedSurplusAfterPurchase: number
+  firstNegativeDate?: ISODateString
+  affectedCheckpointId?: string
+  message: string
   snapshot: CalculationSnapshot
 }
 
@@ -110,8 +165,18 @@ function sumAmounts<T>(items: T[], getAmount: (item: T) => number) {
   return items.reduce((total, item) => total + getAmount(item), 0)
 }
 
+function getSettings(settings: Settings | undefined): Settings {
+  return { ...DEFAULT_SETTINGS, ...settings }
+}
+
 function sortByDate<T>(items: T[], getDate: (item: T) => ISODateString) {
   return [...items].sort((left, right) => compareDateKeys(getDate(left), getDate(right)))
+}
+
+function sortByTimestamp<T>(items: T[], getTimestamp: (item: T) => ISODateTimeString) {
+  return [...items].sort(
+    (left, right) => new Date(getTimestamp(left)).getTime() - new Date(getTimestamp(right)).getTime(),
+  )
 }
 
 function roundDailyAmount(value: number, roundingMode: RoundingMode) {
@@ -121,33 +186,19 @@ function roundDailyAmount(value: number, roundingMode: RoundingMode) {
     return Math.round(scaled) / 100
   }
 
-  return Math.floor(scaled) / 100
+  return Math.floor(scaled + 1e-9) / 100
+}
+
+function isAfterTimestamp(timestamp: ISODateTimeString, anchorTimestamp: ISODateTimeString) {
+  return new Date(timestamp).getTime() > new Date(anchorTimestamp).getTime()
+}
+
+function getLastCorrection(corrections: BalanceCorrection[]) {
+  return sortByTimestamp(corrections, (correction) => correction.dateTime).at(-1) ?? null
 }
 
 function getReferenceStartDate(createdAt: string | undefined, fallbackDate: ISODateString) {
   return createdAt ? toDateKey(createdAt) : toDateKey(fallbackDate)
-}
-
-function isAfterTimestamp(timestamp: string | undefined, anchorTimestamp: string) {
-  if (!timestamp) {
-    return false
-  }
-
-  return new Date(timestamp).getTime() > new Date(anchorTimestamp).getTime()
-}
-
-function buildHypotheticalExpenseTimestamp(
-  expenseDate: ISODateString,
-  settings: Settings,
-) {
-  if (
-    settings.balanceAnchorUpdatedAt &&
-    toDateKey(settings.balanceAnchorUpdatedAt) === expenseDate
-  ) {
-    return new Date(new Date(settings.balanceAnchorUpdatedAt).getTime() + 1).toISOString()
-  }
-
-  return `${expenseDate}T23:59:59.999Z`
 }
 
 function getMonthlyOccurrences(
@@ -186,357 +237,668 @@ function getMonthlyOccurrences(
   return occurrences
 }
 
-function isRecordedIncome(income: IncomeEvent): income is IncomeEvent & { date: ISODateString } {
-  return income.status === 'received' && Boolean(income.date)
+export function buildCheckpointOccurrences(
+  input: FinancialPlanInput,
+  horizonDays = getSettings(input.settings).forecastHorizonDays,
+): CheckpointOccurrence[] {
+  const today = toDateKey(input.today)
+  const forecastEnd = addDays(today, horizonDays)
+  const rangeStart = addDays(today, -horizonDays)
+  const occurrences: CheckpointOccurrence[] = []
+
+  for (const checkpoint of input.checkpoints) {
+    if (checkpoint.status === 'archived' || checkpoint.status === 'skipped') {
+      continue
+    }
+
+    const dates =
+      checkpoint.recurrence === 'monthly' && typeof checkpoint.dayOfMonth === 'number'
+        ? getMonthlyOccurrences(checkpoint.dayOfMonth, rangeStart, forecastEnd, checkpoint.createdAt)
+        : checkpoint.date
+          ? [toDateKey(checkpoint.date)]
+          : []
+
+    for (const date of dates) {
+      if (compareDateKeys(date, rangeStart) < 0 || compareDateKeys(date, forecastEnd) > 0) {
+        continue
+      }
+
+      occurrences.push({
+        id: `${checkpoint.id}:${date}`,
+        checkpointId: checkpoint.id,
+        title: checkpoint.title,
+        kind: checkpoint.kind,
+        effect: checkpoint.effect,
+        amount: checkpoint.amount,
+        date,
+        priority: checkpoint.priority,
+        status: checkpoint.status,
+        source: checkpoint,
+      })
+    }
+  }
+
+  return sortByDate(occurrences, (occurrence) => occurrence.date)
 }
 
-function isPlannedMonthlyIncome(
-  income: IncomeEvent,
-): income is IncomeEvent & { dayOfMonth: number } {
-  return income.status === 'planned' && typeof income.dayOfMonth === 'number'
+function getCheckInSpendAmount(checkIn: Pick<DailyCheckIn, 'status' | 'dailyLimitSnapshot' | 'deltaAmount'>) {
+  const deltaAmount = checkIn.deltaAmount ?? 0
+
+  if (checkIn.status === 'under_limit') {
+    return Math.max(0, checkIn.dailyLimitSnapshot - deltaAmount)
+  }
+
+  if (checkIn.status === 'over_limit') {
+    return checkIn.dailyLimitSnapshot + deltaAmount
+  }
+
+  return checkIn.dailyLimitSnapshot
 }
 
-function listScheduledFutureIncomes(
+function isExpenseAfterAnchor(expense: OptionalExpense, anchor: BalanceCorrection) {
+  const expenseDate = toDateKey(expense.dateTime)
+  const anchorDate = toDateKey(anchor.dateTime)
+
+  if (compareDateKeys(expenseDate, anchorDate) < 0) {
+    return false
+  }
+
+  if (compareDateKeys(expenseDate, anchorDate) > 0) {
+    return true
+  }
+
+  return isAfterTimestamp(expense.dateTime, anchor.dateTime)
+}
+
+function isCheckInAfterAnchor(checkIn: DailyCheckIn, anchor: BalanceCorrection) {
+  const checkInDate = toDateKey(checkIn.date)
+  const anchorDate = toDateKey(anchor.dateTime)
+
+  if (compareDateKeys(checkInDate, anchorDate) < 0) {
+    return false
+  }
+
+  if (compareDateKeys(checkInDate, anchorDate) > 0) {
+    return true
+  }
+
+  return isAfterTimestamp(checkIn.recordedAt, anchor.dateTime)
+}
+
+function getExactExpenseDates(expenses: OptionalExpense[]) {
+  return new Set(expenses.map((expense) => toDateKey(expense.dateTime)))
+}
+
+function getEligibleCheckIns(
+  checkIns: DailyCheckIn[],
+  exactExpenses: OptionalExpense[],
+  anchor: BalanceCorrection,
   today: ISODateString,
-  incomes: IncomeEvent[],
+) {
+  const exactExpenseDates = getExactExpenseDates(exactExpenses)
+
+  return checkIns.filter((checkIn) => {
+    const checkInDate = toDateKey(checkIn.date)
+
+    return (
+      compareDateKeys(checkInDate, today) <= 0 &&
+      isCheckInAfterAnchor(checkIn, anchor) &&
+      !exactExpenseDates.has(checkInDate)
+    )
+  })
+}
+
+function getCompletedOccurrencesAfterAnchor(
+  occurrences: CheckpointOccurrence[],
+  anchor: BalanceCorrection,
+  today: ISODateString,
+) {
+  return occurrences.filter(
+    (occurrence) =>
+      occurrence.status === 'completed' &&
+      compareDateKeys(occurrence.date, today) <= 0 &&
+      isAfterTimestamp(occurrence.source.updatedAt, anchor.dateTime),
+  )
+}
+
+function getMissedCheckInDates(
+  anchor: BalanceCorrection | null,
+  checkIns: DailyCheckIn[],
+  exactExpenses: OptionalExpense[],
+  today: ISODateString,
+) {
+  if (!anchor) {
+    return []
+  }
+
+  const checkedDates = new Set(checkIns.map((checkIn) => toDateKey(checkIn.date)))
+  const exactExpenseDates = getExactExpenseDates(exactExpenses)
+  const missed: ISODateString[] = []
+  let cursor = addDays(toDateKey(anchor.dateTime), 1)
+  const yesterday = addDays(today, -1)
+
+  while (compareDateKeys(cursor, yesterday) <= 0) {
+    if (!checkedDates.has(cursor) && !exactExpenseDates.has(cursor)) {
+      missed.push(cursor)
+    }
+
+    cursor = addDays(cursor, 1)
+  }
+
+  return missed
+}
+
+function getBalanceConfidence(
+  anchor: BalanceCorrection | null,
+  checkIns: DailyCheckIn[],
+  missedCheckInDates: ISODateString[],
+  today: ISODateString,
   settings: Settings,
-): ScheduledIncome[] {
-  const forecastEnd = addDays(today, settings.forecastHorizonDays)
-  const futureIncomes: ScheduledIncome[] = []
-
-  for (const income of incomes) {
-    if (isPlannedMonthlyIncome(income)) {
-      for (const occurrenceDate of getMonthlyOccurrences(
-        income.dayOfMonth,
-        today,
-        forecastEnd,
-        income.createdAt,
-      )) {
-        if (compareDateKeys(occurrenceDate, today) >= 0) {
-          futureIncomes.push({
-            id: `${income.id}:${occurrenceDate}`,
-            title: income.title,
-            amount: income.amount,
-            date: occurrenceDate,
-            source: income,
-          })
-        }
-      }
-
-      continue
-    }
-
-    if (!income.date) {
-      continue
-    }
-
-    const incomeDate = toDateKey(income.date)
-
-    if (income.status === 'planned') {
-      if (isDateOnOrAfter(incomeDate, today)) {
-        futureIncomes.push({
-          id: income.id,
-          title: income.title,
-          amount: income.amount,
-          date: incomeDate,
-          source: income,
-        })
-      }
-
-      continue
-    }
-
-    if (compareDateKeys(incomeDate, today) > 0) {
-      futureIncomes.push({
-        id: income.id,
-        title: income.title,
-        amount: income.amount,
-        date: incomeDate,
-        source: income,
-      })
-    }
+): BalanceConfidence {
+  if (!anchor) {
+    return 'unknown'
   }
 
-  return sortByDate(futureIncomes, (income) => income.date)
-}
-
-function listScheduledObligations(
-  obligations: Obligation[],
-  rangeStart: ISODateString,
-  rangeEnd: ISODateString,
-): ScheduledObligation[] {
-  const scheduled: ScheduledObligation[] = []
-
-  for (const obligation of obligations) {
-    if (typeof obligation.dayOfMonth === 'number') {
-      for (const occurrenceDate of getMonthlyOccurrences(
-        obligation.dayOfMonth,
-        rangeStart,
-        rangeEnd,
-        obligation.createdAt,
-      )) {
-        scheduled.push({
-          ...obligation,
-          dueDate: occurrenceDate,
-        })
-      }
-
-      continue
-    }
-
-    if (!obligation.dueDate) {
-      continue
-    }
-
-    const dueDate = toDateKey(obligation.dueDate)
-    if (compareDateKeys(dueDate, rangeStart) >= 0 && compareDateKeys(dueDate, rangeEnd) <= 0) {
-      scheduled.push({
-        ...obligation,
-        dueDate,
-      })
-    }
+  if (missedCheckInDates.length > settings.missedCheckInGraceDays) {
+    return 'stale'
   }
 
-  return sortByDate(scheduled, (obligation) => obligation.dueDate)
+  const latestCheckInDate = sortByDate(checkIns, (checkIn) => checkIn.date).at(-1)?.date
+  const latestActivityDate = latestCheckInDate && compareDateKeys(latestCheckInDate, toDateKey(anchor.dateTime)) > 0
+    ? latestCheckInDate
+    : toDateKey(anchor.dateTime)
+  const daysSinceActivity = diffInCalendarDays(today, latestActivityDate)
+
+  if (daysSinceActivity <= 1) {
+    return 'fresh'
+  }
+
+  if (daysSinceActivity <= settings.missedCheckInGraceDays + 1) {
+    return 'acceptable'
+  }
+
+  return 'stale'
 }
 
-export function calculateCurrentBalance(input: FinancialPlanInput) {
+export function getCurrentBalanceEstimate(input: FinancialPlanInput): BalanceEstimate {
+  const settings = getSettings(input.settings)
   const today = toDateKey(input.today)
-  const settings = input.settings ?? DEFAULT_SETTINGS
+  const anchor = getLastCorrection(input.balanceCorrections)
 
-  if (
-    typeof settings.balanceAnchorAmount === 'number' &&
-    Number.isFinite(settings.balanceAnchorAmount) &&
-    settings.balanceAnchorUpdatedAt
-  ) {
-    const anchorDate = toDateKey(settings.balanceAnchorUpdatedAt)
-    const receivedIncomeTotal = sumAmounts(
-      input.incomes.filter(
-        (income) =>
-          isRecordedIncome(income) &&
-          isDateOnOrBefore(toDateKey(income.date!), today) &&
-          isAfterTimestamp(income.createdAt, settings.balanceAnchorUpdatedAt!),
-      ),
-      (income) => income.amount,
-    )
-    const expenseTotal = sumAmounts(
-      input.expenses.filter(
-        (expense) =>
-          isDateOnOrBefore(toDateKey(expense.date), today) &&
-          isAfterTimestamp(expense.createdAt, settings.balanceAnchorUpdatedAt!),
-      ),
-      (expense) => expense.amount,
-    )
-    const pastDueObligationsTotal = sumAmounts(
-      listScheduledObligations(input.obligations, addDays(anchorDate, 1), addDays(today, -1)),
-      (obligation) => obligation.amount,
-    )
-
-    return settings.balanceAnchorAmount + receivedIncomeTotal - expenseTotal - pastDueObligationsTotal
+  if (!anchor) {
+    return {
+      amount: 0,
+      anchor: null,
+      confidence: 'unknown',
+      missedCheckInDates: [],
+      shouldAskForBalanceCorrection: true,
+      setupIncomplete: true,
+    }
   }
 
-  const receivedIncomeTotal = sumAmounts(
-    input.incomes.filter((income) => isRecordedIncome(income) && isDateOnOrBefore(toDateKey(income.date!), today)),
-    (income) => income.amount,
+  const exactExpensesAfterAnchor = input.optionalExpenses.filter(
+    (expense) => compareDateKeys(toDateKey(expense.dateTime), today) <= 0 && isExpenseAfterAnchor(expense, anchor),
   )
-  const expenseTotal = sumAmounts(
-    input.expenses.filter((expense) => isDateOnOrBefore(toDateKey(expense.date), today)),
-    (expense) => expense.amount,
+  const eligibleCheckIns = getEligibleCheckIns(
+    input.dailyCheckIns,
+    exactExpensesAfterAnchor,
+    anchor,
+    today,
   )
-  const pastDueObligationsTotal = sumAmounts(listScheduledObligations(input.obligations, '1900-01-01', addDays(today, -1)), (obligation) => obligation.amount)
-
-  return receivedIncomeTotal - expenseTotal - pastDueObligationsTotal
-}
-
-function getNextIncomeDate(today: ISODateString, incomes: IncomeEvent[], settings: Settings) {
-  const nextIncome = listScheduledFutureIncomes(today, incomes, settings).find(
-    (income) => compareDateKeys(income.date, today) > 0,
+  const occurrenceHorizon = Math.max(
+    settings.forecastHorizonDays,
+    diffInCalendarDays(today, toDateKey(anchor.dateTime)) + settings.forecastHorizonDays,
   )
+  const occurrences = buildCheckpointOccurrences(input, occurrenceHorizon)
+  const completedOccurrences = getCompletedOccurrencesAfterAnchor(occurrences, anchor, today)
+  const completedInflows = completedOccurrences.filter((occurrence) => occurrence.effect === 'inflow')
+  const completedOutflows = completedOccurrences.filter((occurrence) => occurrence.effect === 'outflow')
+  const missedCheckInDates = getMissedCheckInDates(anchor, input.dailyCheckIns, exactExpensesAfterAnchor, today)
+  const confidence = getBalanceConfidence(anchor, input.dailyCheckIns, missedCheckInDates, today, settings)
 
-  return nextIncome ? nextIncome.date : null
-}
-
-export function findNextIncomeBoundary(input: FinancialPlanInput): IncomeBoundary {
-  const settings = input.settings ?? DEFAULT_SETTINGS
-  const today = toDateKey(input.today)
-  const scheduledIncomes = listScheduledFutureIncomes(today, input.incomes, settings)
-  const nextIncomeDate = getNextIncomeDate(today, input.incomes, settings)
-  const boundaryDate = nextIncomeDate ?? addDays(today, settings.forecastHorizonDays)
-  const nextIncomeAmount =
-    nextIncomeDate === null
-      ? 0
-      : sumAmounts(
-          scheduledIncomes.filter((income) => income.date === nextIncomeDate),
-          (income) => income.amount,
-        )
+  const amount =
+    anchor.amount +
+    sumAmounts(completedInflows, (occurrence) => occurrence.amount) -
+    sumAmounts(completedOutflows, (occurrence) => occurrence.amount) -
+    sumAmounts(eligibleCheckIns, (checkIn) => checkIn.estimatedSpendAmount) -
+    sumAmounts(exactExpensesAfterAnchor, (expense) => expense.amount)
 
   return {
-    boundaryDate,
-    boundaryType: nextIncomeDate === null ? 'forecast_horizon' : 'next_income',
-    daysUntilBoundary: diffInCalendarDays(boundaryDate, today),
-    nextIncomeAmount,
-    nextIncomeDate,
+    amount,
+    anchor,
+    confidence,
+    missedCheckInDates,
+    shouldAskForBalanceCorrection:
+      confidence === 'unknown' ||
+      (confidence === 'stale' && settings.missedCheckInPolicy === 'ask_for_balance_correction'),
+    setupIncomplete: false,
   }
 }
 
-export function calculateProtectedObligations(input: FinancialPlanInput): ProtectedObligationsSummary {
+function getFutureInflowOccurrences(occurrences: CheckpointOccurrence[], today: ISODateString) {
+  return occurrences.filter(
+    (occurrence) =>
+      occurrence.effect === 'inflow' &&
+      occurrence.status === 'planned' &&
+      compareDateKeys(occurrence.date, today) > 0,
+  )
+}
+
+function getActiveTargetOccurrence(
+  occurrences: CheckpointOccurrence[],
+  settings: Settings,
+  today: ISODateString,
+) {
+  if (!settings.activePlanningTargetId) {
+    return null
+  }
+
+  const activeOccurrences = occurrences.filter(
+    (occurrence) =>
+      occurrence.checkpointId === settings.activePlanningTargetId &&
+      occurrence.effect === 'target_reserve' &&
+      occurrence.status === 'planned',
+  )
+
+  return (
+    activeOccurrences.find((occurrence) => compareDateKeys(occurrence.date, today) >= 0) ??
+    sortByDate(activeOccurrences, (occurrence) => occurrence.date).at(-1) ??
+    null
+  )
+}
+
+function getActivePlanningTargetOccurrence(
+  occurrences: CheckpointOccurrence[],
+  settings: Settings,
+  today: ISODateString,
+) {
+  if (!settings.activePlanningTargetId) {
+    return null
+  }
+
+  const activeOccurrences = occurrences.filter(
+    (occurrence) =>
+      occurrence.checkpointId === settings.activePlanningTargetId &&
+      occurrence.status === 'planned',
+  )
+
+  return (
+    activeOccurrences.find((occurrence) => compareDateKeys(occurrence.date, today) >= 0) ??
+    sortByDate(activeOccurrences, (occurrence) => occurrence.date).at(-1) ??
+    null
+  )
+}
+
+export function getActivePlanningWindow(input: FinancialPlanInput): PlanningWindow {
+  const settings = getSettings(input.settings)
   const today = toDateKey(input.today)
-  const boundary = findNextIncomeBoundary(input)
-  const obligations = listScheduledObligations(input.obligations, today, addDays(boundary.boundaryDate, -1))
+  const occurrences = buildCheckpointOccurrences(input)
+  const activeTarget = getActivePlanningTargetOccurrence(occurrences, settings, today)
 
-  return {
-    obligations,
-    total: sumAmounts(obligations, (obligation) => obligation.amount),
-  }
-}
+  if (activeTarget) {
+    const endDate = compareDateKeys(activeTarget.date, today) < 0 ? today : activeTarget.date
 
-function getDivisor(today: ISODateString, boundaryDate: ISODateString, settings: Settings) {
-  const dayDistance = diffInCalendarDays(boundaryDate, today)
-
-  if (settings.includeTodayInDivision) {
-    return Math.max(1, dayDistance)
-  }
-
-  return Math.max(1, dayDistance - 1)
-}
-
-export function calculateFreeCashBeforeNextIncome(input: FinancialPlanInput) {
-  const settings = input.settings ?? DEFAULT_SETTINGS
-  const currentBalance = calculateCurrentBalance(input)
-  const protectedSummary = calculateProtectedObligations(input)
-
-  return currentBalance - protectedSummary.total - settings.reserveBuffer
-}
-
-export function calculateDailySafeToSpend(input: FinancialPlanInput): DailySafeToSpendSummary {
-  const settings = input.settings ?? DEFAULT_SETTINGS
-  const today = toDateKey(input.today)
-  const boundary = findNextIncomeBoundary(input)
-  const freeCashBeforeNextIncome = calculateFreeCashBeforeNextIncome(input)
-  const divisor = getDivisor(today, boundary.boundaryDate, settings)
-
-  return {
-    amount: roundDailyAmount(Math.max(0, freeCashBeforeNextIncome) / divisor, settings.roundingMode),
-    divisor,
-  }
-}
-
-export function buildForecast(input: FinancialPlanInput, currentBalance = calculateCurrentBalance(input)) {
-  const settings = input.settings ?? DEFAULT_SETTINGS
-  const today = toDateKey(input.today)
-  const forecastEnd = addDays(today, settings.forecastHorizonDays)
-  const incomeLookup = new Map<string, number>()
-  const obligationLookup = new Map<string, number>()
-  const expenseLookup = new Map<string, number>()
-
-  for (const income of listScheduledFutureIncomes(today, input.incomes, settings)) {
-    const key = income.date
-    incomeLookup.set(key, (incomeLookup.get(key) ?? 0) + income.amount)
-  }
-
-  for (const obligation of listScheduledObligations(input.obligations, today, forecastEnd)) {
-    const key = obligation.dueDate
-    obligationLookup.set(key, (obligationLookup.get(key) ?? 0) + obligation.amount)
-  }
-
-  for (const expense of input.expenses) {
-    const key = toDateKey(expense.date)
-    if (compareDateKeys(key, today) > 0) {
-      expenseLookup.set(key, (expenseLookup.get(key) ?? 0) + expense.amount)
+    return {
+      mode: 'goal',
+      startDate: today,
+      endDate,
+      daysUntilEnd: diffInCalendarDays(endDate, today),
+      activeTargetId: activeTarget.checkpointId,
+      boundaryCheckpointId: activeTarget.checkpointId,
+      nextInflowDate: null,
     }
   }
 
-  let rollingBalance = currentBalance
+  const nextInflow = getFutureInflowOccurrences(occurrences, today)[0]
 
-  return listDateRange(today, forecastEnd).map((date) => {
+  if (nextInflow) {
+    return {
+      mode: 'survival',
+      startDate: today,
+      endDate: nextInflow.date,
+      daysUntilEnd: diffInCalendarDays(nextInflow.date, today),
+      boundaryCheckpointId: nextInflow.checkpointId,
+      nextInflowDate: nextInflow.date,
+    }
+  }
+
+  const fallbackEnd = addDays(today, settings.forecastHorizonDays)
+
+  return {
+    mode: 'fallback',
+    startDate: today,
+    endDate: fallbackEnd,
+    daysUntilEnd: diffInCalendarDays(fallbackEnd, today),
+    nextInflowDate: null,
+  }
+}
+
+function isSpendingDay(date: ISODateString, today: ISODateString, windowEnd: ISODateString, settings: Settings) {
+  if (compareDateKeys(windowEnd, date) === 0) {
+    return compareDateKeys(date, today) === 0
+  }
+
+  if (!settings.includeTodayAsSpendDay && compareDateKeys(date, today) === 0) {
+    return false
+  }
+
+  return compareDateKeys(date, windowEnd) < 0
+}
+
+function getSpendingDivisor(today: ISODateString, windowEnd: ISODateString, settings: Settings) {
+  if (compareDateKeys(windowEnd, today) === 0) {
+    return 1
+  }
+
+  const distance = diffInCalendarDays(windowEnd, today)
+  return Math.max(1, settings.includeTodayAsSpendDay ? distance : distance - 1)
+}
+
+function getOverduePlannedOutflows(occurrences: CheckpointOccurrence[], today: ISODateString) {
+  return occurrences.filter(
+    (occurrence) =>
+      occurrence.effect === 'outflow' &&
+      occurrence.status === 'planned' &&
+      compareDateKeys(occurrence.date, today) < 0,
+  )
+}
+
+function getWindowOutflows(occurrences: CheckpointOccurrence[], today: ISODateString, windowEnd: ISODateString) {
+  return occurrences.filter(
+    (occurrence) =>
+      occurrence.effect === 'outflow' &&
+      occurrence.status === 'planned' &&
+      compareDateKeys(occurrence.date, today) >= 0 &&
+      compareDateKeys(occurrence.date, windowEnd) <= 0,
+  )
+}
+
+function getWindowInflows(occurrences: CheckpointOccurrence[], today: ISODateString, windowEnd: ISODateString) {
+  return occurrences.filter(
+    (occurrence) =>
+      occurrence.effect === 'inflow' &&
+      occurrence.status === 'planned' &&
+      compareDateKeys(occurrence.date, today) >= 0 &&
+      compareDateKeys(occurrence.date, windowEnd) <= 0,
+  )
+}
+
+function getActiveTargetRequirement(
+  activeTarget: CheckpointOccurrence | null,
+  date: ISODateString,
+  today: ISODateString,
+) {
+  if (!activeTarget) {
+    return 0
+  }
+
+  const targetDate = compareDateKeys(activeTarget.date, today) < 0 ? today : activeTarget.date
+  return compareDateKeys(date, targetDate) >= 0 ? activeTarget.amount : 0
+}
+
+function buildLookup(occurrences: CheckpointOccurrence[]) {
+  const lookup = new Map<ISODateString, CheckpointOccurrence[]>()
+
+  for (const occurrence of occurrences) {
+    const existing = lookup.get(occurrence.date) ?? []
+    existing.push(occurrence)
+    lookup.set(occurrence.date, existing)
+  }
+
+  return lookup
+}
+
+function simulateDailyLimit(input: {
+  today: ISODateString
+  windowEnd: ISODateString
+  settings: Settings
+  startingBalance: number
+  candidateDailyLimit: number
+  activeTarget: CheckpointOccurrence | null
+  overdueProtectedTotal: number
+  inflows: CheckpointOccurrence[]
+  outflows: CheckpointOccurrence[]
+  optionalExpenses: OptionalExpense[]
+  horizonEnd?: ISODateString
+}): DailyForecastItem[] {
+  const inflowLookup = buildLookup(input.inflows)
+  const outflowLookup = buildLookup(input.outflows)
+  const optionalExpenseLookup = new Map<ISODateString, number>()
+
+  for (const expense of input.optionalExpenses) {
+    const expenseDate = toDateKey(expense.dateTime)
+    optionalExpenseLookup.set(expenseDate, (optionalExpenseLookup.get(expenseDate) ?? 0) + expense.amount)
+  }
+
+  const forecastEnd = input.horizonEnd ?? input.windowEnd
+  let rollingBalance = input.startingBalance
+
+  return listDateRange(input.today, forecastEnd).map((date) => {
     const startingBalance = rollingBalance
-    const incomesTotal = incomeLookup.get(date) ?? 0
-    const obligationsTotal = obligationLookup.get(date) ?? 0
-    const expensesTotal = expenseLookup.get(date) ?? 0
-    const endingBalance = startingBalance + incomesTotal - obligationsTotal - expensesTotal
+    const inflows = inflowLookup.get(date) ?? []
+    const outflows = outflowLookup.get(date) ?? []
+    const inflowsTotal = sumAmounts(inflows, (occurrence) => occurrence.amount)
+    const outflowsTotal = sumAmounts(outflows, (occurrence) => occurrence.amount)
+    const optionalExpensesTotal = optionalExpenseLookup.get(date) ?? 0
+    const targetReserveRequired = getActiveTargetRequirement(input.activeTarget, date, input.today)
+    const discretionarySpend = isSpendingDay(date, input.today, input.windowEnd, input.settings)
+      ? input.candidateDailyLimit
+      : 0
+    const endingBalance = startingBalance + inflowsTotal - outflowsTotal - optionalExpensesTotal - discretionarySpend
+    const requiredProtected = input.overdueProtectedTotal + targetReserveRequired
+    const availableSurplus = endingBalance - requiredProtected
+    const projectedSurplus = availableSurplus - input.settings.reserveBuffer
 
     rollingBalance = endingBalance
 
     return {
       date,
       startingBalance,
-      incomesTotal,
-      obligationsTotal,
-      expensesTotal,
+      inflowsTotal,
+      outflowsTotal,
+      optionalExpensesTotal,
+      targetReserveRequired,
+      overdueProtectedTotal: input.overdueProtectedTotal,
+      discretionarySpend,
       endingBalance,
+      availableSurplus,
+      projectedSurplus,
+      checkpointIds: [...inflows, ...outflows].map((occurrence) => occurrence.checkpointId),
+      isRisky: endingBalance < 0 || projectedSurplus < 0,
     }
   })
 }
 
-function getFirstNegativeDate(forecast: ForecastDay[]) {
-  return forecast.find((day) => day.endingBalance < 0)?.date ?? null
+function isCandidateValid(forecast: DailyForecastItem[]) {
+  return forecast.every((day) => day.endingBalance >= 0 && day.projectedSurplus >= 0)
 }
 
-function getWarningReasons(snapshot: Omit<CalculationSnapshot, 'warningReasons' | 'riskLevel'>, settings: Settings) {
-  const reasons: string[] = []
-
-  if (snapshot.nextIncomeDate === null) {
-    reasons.push('No future income is scheduled inside the known data horizon.')
-  }
-
-  if (snapshot.dailySafeToSpend <= settings.lowDailyThreshold && snapshot.freeCashBeforeNextIncome > 0) {
-    reasons.push('Daily safe-to-spend is below the configured low threshold.')
-  }
-
-  if (snapshot.firstNegativeDate) {
-    reasons.push(`Projected balance turns negative on ${snapshot.firstNegativeDate}.`)
-  }
-
-  if (snapshot.freeCashBeforeNextIncome <= 0) {
-    reasons.push('Free cash before the next income boundary is zero or negative.')
-  }
-
-  return reasons
-}
-
-function getRiskLevel(snapshot: Omit<CalculationSnapshot, 'warningReasons' | 'riskLevel'>, settings: Settings): RiskLevel {
-  if (snapshot.firstNegativeDate || snapshot.freeCashBeforeNextIncome <= 0) {
-    return 'danger'
-  }
-
-  if (snapshot.nextIncomeDate === null || snapshot.dailySafeToSpend <= settings.lowDailyThreshold) {
-    return 'warning'
-  }
-
-  return 'safe'
-}
-
-export function createFinancialPlan(input: FinancialPlanInput): CalculationSnapshot {
-  const settings = input.settings ?? DEFAULT_SETTINGS
+export function calculateSafeDailyLimit(input: FinancialPlanInput): SafeDailyLimitResult {
+  const settings = getSettings(input.settings)
   const today = toDateKey(input.today)
-  const currentBalance = calculateCurrentBalance(input)
-  const boundary = findNextIncomeBoundary(input)
-  const protectedSummary = calculateProtectedObligations(input)
-  const freeCashBeforeNextIncome = currentBalance - protectedSummary.total - settings.reserveBuffer
-  const dailySafeToSpendSummary = calculateDailySafeToSpend(input)
-  const forecast = buildForecast(input, currentBalance)
-  const firstNegativeDate = getFirstNegativeDate(forecast)
+  const balance = getCurrentBalanceEstimate(input)
 
-  const baseSnapshot = {
-    today,
-    currentBalance,
-    nextIncomeDate: boundary.nextIncomeDate,
-    nextIncomeAmount: boundary.nextIncomeAmount,
-    boundaryDate: boundary.boundaryDate,
-    protectedBeforeNextIncome: protectedSummary.total,
-    protectedObligations: protectedSummary.obligations,
-    freeCashBeforeNextIncome,
-    dailySafeToSpend: dailySafeToSpendSummary.amount,
-    daysUntilNextIncome: boundary.daysUntilBoundary,
-    divisor: dailySafeToSpendSummary.divisor,
-    firstNegativeDate,
-    forecast,
+  if (balance.setupIncomplete) {
+    return { amount: 0, divisor: 1 }
+  }
+
+  const planningWindow = getActivePlanningWindow(input)
+  const occurrences = buildCheckpointOccurrences(input)
+  const activeTarget = getActiveTargetOccurrence(occurrences, settings, today)
+  const overdueProtectedTotal = sumAmounts(
+    getOverduePlannedOutflows(occurrences, today),
+    (occurrence) => occurrence.amount,
+  )
+  const divisor = getSpendingDivisor(today, planningWindow.endDate, settings)
+  const windowInflows = getWindowInflows(occurrences, today, planningWindow.endDate)
+  const windowOutflows = getWindowOutflows(occurrences, today, planningWindow.endDate)
+  let low = 0
+  let high = Math.max(0, balance.amount + sumAmounts(windowInflows, (occurrence) => occurrence.amount))
+
+  for (let index = 0; index < 48; index += 1) {
+    const candidate = (low + high) / 2
+    const forecast = simulateDailyLimit({
+      today,
+      windowEnd: planningWindow.endDate,
+      settings,
+      startingBalance: balance.amount,
+      candidateDailyLimit: candidate,
+      activeTarget,
+      overdueProtectedTotal,
+      inflows: windowInflows,
+      outflows: windowOutflows,
+      optionalExpenses: input.optionalExpenses.filter(
+        (expense) =>
+          compareDateKeys(toDateKey(expense.dateTime), today) > 0 &&
+          compareDateKeys(toDateKey(expense.dateTime), planningWindow.endDate) <= 0,
+      ),
+    })
+
+    if (isCandidateValid(forecast)) {
+      low = candidate
+    } else {
+      high = candidate
+    }
   }
 
   return {
-    ...baseSnapshot,
-    warningReasons: getWarningReasons(baseSnapshot, settings),
-    riskLevel: getRiskLevel(baseSnapshot, settings),
+    amount: roundDailyAmount(low, settings.roundingMode),
+    divisor,
+  }
+}
+
+export function buildDailyForecast(input: FinancialPlanInput): DailyForecastItem[] {
+  const settings = getSettings(input.settings)
+  const today = toDateKey(input.today)
+  const balance = getCurrentBalanceEstimate(input)
+  const planningWindow = getActivePlanningWindow(input)
+  const occurrences = buildCheckpointOccurrences(input)
+  const activeTarget = getActiveTargetOccurrence(occurrences, settings, today)
+  const overdueProtectedTotal = sumAmounts(
+    getOverduePlannedOutflows(occurrences, today),
+    (occurrence) => occurrence.amount,
+  )
+  const dailyLimit = calculateSafeDailyLimit(input)
+  const horizonEnd = addDays(today, settings.forecastHorizonDays)
+
+  return simulateDailyLimit({
+    today,
+    windowEnd: planningWindow.endDate,
+    horizonEnd,
+    settings,
+    startingBalance: balance.amount,
+    candidateDailyLimit: dailyLimit.amount,
+    activeTarget,
+    overdueProtectedTotal,
+    inflows: getWindowInflows(occurrences, today, horizonEnd),
+    outflows: getWindowOutflows(occurrences, today, horizonEnd),
+    optionalExpenses: input.optionalExpenses.filter(
+      (expense) =>
+        compareDateKeys(toDateKey(expense.dateTime), today) > 0 &&
+        compareDateKeys(toDateKey(expense.dateTime), horizonEnd) <= 0,
+    ),
+  })
+}
+
+function getFirstNegativeDate(forecast: DailyForecastItem[]) {
+  return forecast.find((day) => day.endingBalance < 0)?.date ?? null
+}
+
+function getFirstRiskyDate(forecast: DailyForecastItem[]) {
+  return forecast.find((day) => day.isRisky)?.date ?? null
+}
+
+function getMinProjectedSurplus(forecast: DailyForecastItem[]) {
+  if (forecast.length === 0) {
+    return 0
+  }
+
+  return Math.round(Math.min(...forecast.map((day) => day.availableSurplus)) * 100) / 100
+}
+
+export function getRiskState(input: FinancialPlanInput): RiskState {
+  const settings = getSettings(input.settings)
+  const today = toDateKey(input.today)
+  const balance = getCurrentBalanceEstimate(input)
+  const forecast = buildDailyForecast(input)
+  const occurrences = buildCheckpointOccurrences(input)
+  const overduePlannedOutflows = getOverduePlannedOutflows(occurrences, today)
+  const firstNegativeDate = getFirstNegativeDate(forecast)
+  const firstRiskyDate = getFirstRiskyDate(forecast)
+  const warningReasons: string[] = []
+  const dangerReasons: string[] = []
+  const dailyLimit = calculateSafeDailyLimit(input)
+
+  if (balance.setupIncomplete) {
+    dangerReasons.push('Current balance is missing.')
+  }
+
+  if (firstNegativeDate) {
+    dangerReasons.push(`Projected balance turns negative on ${firstNegativeDate}.`)
+  }
+
+  if (firstRiskyDate) {
+    dangerReasons.push(`Protected money is not available on ${firstRiskyDate}.`)
+  }
+
+  if (overduePlannedOutflows.length > 0) {
+    dangerReasons.push('An overdue planned payment needs resolution.')
+  }
+
+  if (dailyLimit.amount < settings.lowDailyThreshold) {
+    warningReasons.push('Daily safe limit is below the configured low threshold.')
+  }
+
+  if (getActivePlanningWindow(input).mode === 'fallback') {
+    warningReasons.push('No future income or active target is scheduled.')
+  }
+
+  return {
+    riskLevel: dangerReasons.length > 0 ? 'danger' : warningReasons.length > 0 ? 'warning' : 'safe',
+    warningReasons,
+    dangerReasons,
+    firstNegativeDate,
+    firstRiskyDate,
+  }
+}
+
+export function createFinancialPlan(input: FinancialPlanInput): CalculationSnapshot {
+  const settings = getSettings(input.settings)
+  const today = toDateKey(input.today)
+  const balance = getCurrentBalanceEstimate(input)
+  const planningWindow = getActivePlanningWindow(input)
+  const occurrences = buildCheckpointOccurrences(input)
+  const activeTargetReserve = getActiveTargetOccurrence(occurrences, settings, today)
+  const overduePlannedOutflows = getOverduePlannedOutflows(occurrences, today)
+  const dailyLimit = calculateSafeDailyLimit(input)
+  const forecast = buildDailyForecast(input)
+  const riskState = getRiskState(input)
+  const protectedAmount =
+    settings.reserveBuffer +
+    sumAmounts(overduePlannedOutflows, (occurrence) => occurrence.amount) +
+    (activeTargetReserve ? activeTargetReserve.amount : 0)
+
+  return {
+    today,
+    setupIncomplete: balance.setupIncomplete,
+    currentBalance: balance.amount,
+    balanceConfidence: balance.confidence,
+    missedCheckInDates: balance.missedCheckInDates,
+    shouldAskForBalanceCorrection: balance.shouldAskForBalanceCorrection,
+    planningWindow,
+    activeTargetReserve,
+    overduePlannedOutflows,
+    protectedAmount,
+    dailySafeLimit: dailyLimit.amount,
+    dailySafeToSpend: dailyLimit.amount,
+    divisor: dailyLimit.divisor,
+    riskLevel: riskState.riskLevel,
+    warningReasons: riskState.warningReasons,
+    dangerReasons: riskState.dangerReasons,
+    firstNegativeDate: riskState.firstNegativeDate,
+    firstRiskyDate: riskState.firstRiskyDate,
+    minProjectedSurplus: getMinProjectedSurplus(forecast),
+    forecast,
   }
 }
 
@@ -544,54 +906,90 @@ export function calculateFinancialSnapshot(input: FinancialSnapshotInput): Calcu
   return createFinancialPlan(input)
 }
 
-export function checkAffordability(
-  input: FinancialPlanInput & {
-    amount: number
-    categoryId?: string
-    note?: string
-    checkDate?: ISODateString
-  },
-): AffordabilityCheckResult {
-  const settings = input.settings ?? DEFAULT_SETTINGS
-  const expenseDate = toDateKey(input.checkDate ?? input.today)
-  const hypotheticalExpense: Expense = {
-    id: 'hypothetical-expense',
-    amount: input.amount,
-    date: expenseDate,
-    categoryId: input.categoryId ?? 'other',
-    note: input.note,
-    necessity: 'optional',
-    createdAt: buildHypotheticalExpenseTimestamp(expenseDate, settings),
-    updatedAt: buildHypotheticalExpenseTimestamp(expenseDate, settings),
+export function applyDailyCheckIn(input: DailyCheckInInput): DailyCheckInResult {
+  const timestamp = input.recordedAt ?? new Date().toISOString()
+  const estimatedSpendAmount = getCheckInSpendAmount(input)
+  const checkIn: DailyCheckIn = {
+    id: crypto.randomUUID(),
+    date: toDateKey(input.date),
+    recordedAt: timestamp,
+    status: input.status,
+    dailyLimitSnapshot: input.dailyLimitSnapshot,
+    deltaAmount: input.deltaAmount,
+    estimatedSpendAmount,
+    note: input.note?.trim() || undefined,
+    createdAt: timestamp,
+    updatedAt: timestamp,
   }
-
-  const snapshot = createFinancialPlan({
-    today: input.today,
-    incomes: input.incomes,
-    obligations: input.obligations,
-    expenses: [...input.expenses, hypotheticalExpense],
-    settings,
-  })
-
-  const affordabilityWindow = snapshot.nextIncomeDate ?? snapshot.boundaryDate
-  const firstNegativeDate = snapshot.forecast.find((day) => {
-    if (snapshot.nextIncomeDate) {
-      return compareDateKeys(day.date, affordabilityWindow) < 0 && day.endingBalance < 0
-    }
-
-    return day.endingBalance < 0
-  })?.date ?? null
-  const isAffordable = firstNegativeDate === null
 
   return {
-    isAffordable,
-    remainingFreeCash: snapshot.freeCashBeforeNextIncome,
-    newDailySafeToSpend: snapshot.dailySafeToSpend,
-    firstNegativeDate,
-    warningLevel: snapshot.riskLevel,
-    explanation: isAffordable
-      ? 'Purchase stays non-negative before the next income boundary.'
-      : `Purchase pushes the projected balance below zero by ${firstNegativeDate}.`,
-    snapshot,
+    checkIn,
+    estimatedSpendAmount,
   }
 }
+
+function buildHypotheticalExpense(input: AffordabilityInput, today: ISODateString): OptionalExpense {
+  const date = toDateKey(input.date ?? today)
+  const dateTime = `${date}T23:59:59.999Z`
+
+  return {
+    id: 'hypothetical-purchase',
+    amount: input.amount,
+    dateTime,
+    categoryId: input.categoryId,
+    necessity: 'optional',
+    note: input.note?.trim() || undefined,
+    createdAt: dateTime,
+    updatedAt: dateTime,
+  }
+}
+
+export function simulatePurchase(
+  state: FinancialPlanInput,
+  purchase: AffordabilityInput,
+): AffordabilityResult {
+  const settings = getSettings(state.settings)
+  const today = toDateKey(state.today)
+  const amount = purchase.amount
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    throw new Error('Purchase amount must be greater than zero.')
+  }
+
+  const before = createFinancialPlan(state)
+  const purchaseDate = toDateKey(purchase.date ?? today)
+  const nextState: FinancialPlanInput = {
+    ...state,
+    optionalExpenses: [...state.optionalExpenses, buildHypotheticalExpense(purchase, today)],
+  }
+  const after = createFinancialPlan(nextState)
+  const activeWindowForecast = after.forecast.filter(
+    (day) => compareDateKeys(day.date, after.planningWindow.endDate) <= 0,
+  )
+  const firstNegativeDate = getFirstNegativeDate(activeWindowForecast)
+  const firstRiskyDay = activeWindowForecast.find((day) => day.isRisky)
+  const minProjectedSurplusAfterPurchase = getMinProjectedSurplus(activeWindowForecast)
+  const isTechnicallyAffordable = firstNegativeDate === null && firstRiskyDay === undefined
+  const isPracticallyDangerous =
+    isTechnicallyAffordable &&
+    (after.dailySafeLimit < settings.lowDailyThreshold ||
+      minProjectedSurplusAfterPurchase <= settings.reserveBuffer)
+
+  return {
+    amount,
+    date: purchaseDate,
+    isTechnicallyAffordable,
+    isPracticallyDangerous,
+    dailyLimitBeforePurchase: before.dailySafeLimit,
+    dailyLimitAfterPurchase: after.dailySafeLimit,
+    minProjectedSurplusAfterPurchase,
+    firstNegativeDate: firstNegativeDate ?? undefined,
+    affectedCheckpointId: firstRiskyDay?.checkpointIds[0],
+    message: isTechnicallyAffordable
+      ? `If you spend ${amount} now, your daily limit becomes ${after.dailySafeLimit} until ${after.planningWindow.endDate}.`
+      : `This creates a shortfall on ${firstNegativeDate ?? firstRiskyDay?.date ?? after.planningWindow.endDate}.`,
+    snapshot: after,
+  }
+}
+
+export const checkAffordability = simulatePurchase

@@ -1,6 +1,16 @@
 # Technical Decisions
 
-## Frontend Stack
+## Product architecture
+
+MVP is a local-first PWA.
+
+No backend.
+No auth.
+No bank integrations.
+No server sync.
+
+## Frontend stack
+
 - React
 - TypeScript
 - Vite
@@ -8,21 +18,119 @@
 - Zustand
 - React Hook Form
 - Zod
+- date-fns
+- Dexie
+- vite-plugin-pwa
+- Vitest
+- Playwright
 
 ## Storage
-- IndexedDB via Dexie
-- Local-first persistence
-- JSON export/import for backup
-- First run bootstraps only default settings and system categories, not demo financial records
 
-## App Model
-- SPA
-- Installable PWA
-- Offline-first behavior
-- No backend in MVP
+Use IndexedDB through Dexie.
 
-## Architecture
-- Business logic in pure TypeScript modules
-- Storage isolated behind repositories
-- UI consumes derived values from the engine
-- Tests required for calculation changes
+Tables:
+
+- `financialCheckpoints`
+- `dailyCheckIns`
+- `balanceCorrections`
+- `optionalExpenses`
+- `affordabilityChecks` optional
+- `settings`
+
+## Local-first rules
+
+- App must work offline after first load.
+- All financial data is stored locally.
+- Export/import JSON is required.
+- No network call is required for core usage.
+
+## Business logic
+
+All calculation logic must live in pure TypeScript modules.
+
+UI components must not duplicate:
+
+- daily limit calculation,
+- risk calculation,
+- affordability simulation,
+- balance correction logic,
+- check-in estimation.
+
+## Suggested source structure
+
+```text
+src/
+  domain/
+    types/
+    schemas/
+  engine/
+    balance/
+    checkpoints/
+    daily-limit/
+    check-in/
+    affordability/
+    forecast/
+    risk/
+    __tests__/
+  storage/
+    db/
+    repositories/
+    import-export/
+  features/
+    setup/
+    today/
+    check-in/
+    balance-correction/
+    affordability/
+    forecast/
+    settings/
+  shared/
+    ui/
+    utils/
+```
+
+## Engine API target
+
+```ts
+getCurrentBalanceEstimate(state): BalanceEstimate
+getActivePlanningWindow(state): PlanningWindow
+buildCheckpointOccurrences(state, horizonDays): CheckpointOccurrence[]
+calculateSafeDailyLimit(state): SafeDailyLimitResult
+buildDailyForecast(state): DailyForecastItem[]
+applyDailyCheckIn(state, input): DailyCheckInResult
+simulatePurchase(state, input): AffordabilityResult
+getRiskState(state): RiskState
+getBalanceConfidence(state): BalanceConfidence
+```
+
+Implementation constraints:
+
+- Persist `settings.activePlanningTargetId` when goal mode is selected or first-run fallback chooses a target.
+- Keep `riskLevel` and `balanceConfidence` as separate derived values.
+- Support only `none` and `monthly` recurrence in MVP.
+- Model same-day check-in/correction ordering with `DailyCheckIn.recordedAt` and `BalanceCorrection.dateTime`.
+- Treat overdue planned outflows as danger states that require explicit user resolution.
+
+## Testing requirements
+
+Any change to calculation behavior must include tests.
+
+Test especially:
+
+- check-in effects,
+- balance corrections,
+- missed check-ins,
+- recurring checkpoints,
+- same-day events,
+- affordability simulation,
+- zero and negative balance scenarios.
+
+## Future technical options
+
+Do not implement in MVP, but leave architecture open for:
+
+- Telegram companion bot,
+- cloud backup,
+- sync,
+- push reminders,
+- native mobile app.

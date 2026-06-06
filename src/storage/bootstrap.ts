@@ -1,10 +1,10 @@
-import { appDatabase } from '@/storage/app-database'
-import { repositories } from '@/storage/repositories'
 import { DEFAULT_SETTINGS } from '@/domain/constants'
-import { getSystemCategories } from '@/storage/seed'
 import { detectPreferredLocale } from '@/shared/i18n/locales'
+import { appDatabase } from '@/storage/app-database'
+import { getSystemCategories } from '@/storage/seed'
+import { repositories } from '@/storage/repositories'
 
-const RESET_STORAGE_KEY = 'payday-guard-empty-start-v1'
+const RESET_STORAGE_KEY = 'payday-guard-checkin-first-storage-v1'
 
 function getResetStorage() {
   try {
@@ -14,29 +14,22 @@ function getResetStorage() {
   }
 }
 
-async function resetPersistedDataOnce() {
+async function resetLegacyDataOnce() {
   const storage = getResetStorage()
 
   if (!storage || storage.getItem(RESET_STORAGE_KEY) === 'done') {
     return
   }
 
-  const [settings, categoryCount, incomeCount, obligationCount, expenseCount] = await Promise.all([
+  const [settings, checkpointCount, correctionCount] = await Promise.all([
     repositories.settings.get('default'),
-    repositories.categories.count(),
-    repositories.incomes.count(),
-    repositories.obligations.count(),
-    repositories.expenses.count(),
+    repositories.financialCheckpoints.count(),
+    repositories.balanceCorrections.count(),
   ])
 
-  const hasStoredData =
-    settings !== undefined ||
-    categoryCount > 0 ||
-    incomeCount > 0 ||
-    obligationCount > 0 ||
-    expenseCount > 0
+  const hasNewModelData = settings !== undefined && (checkpointCount > 0 || correctionCount > 0)
 
-  if (hasStoredData) {
+  if (!hasNewModelData) {
     appDatabase.close()
     await appDatabase.delete()
     await appDatabase.open()
@@ -46,7 +39,7 @@ async function resetPersistedDataOnce() {
 }
 
 export async function ensureBootstrapData() {
-  await resetPersistedDataOnce()
+  await resetLegacyDataOnce()
 
   const [settings, categoryCount] = await Promise.all([
     repositories.settings.get('default'),
@@ -57,16 +50,22 @@ export async function ensureBootstrapData() {
     'rw',
     [
       appDatabase.categories,
-      appDatabase.expenses,
-      appDatabase.incomes,
-      appDatabase.obligations,
+      appDatabase.financialCheckpoints,
+      appDatabase.dailyCheckIns,
+      appDatabase.balanceCorrections,
+      appDatabase.optionalExpenses,
+      appDatabase.affordabilityChecks,
       appDatabase.settings,
     ],
     async () => {
+      const timestamp = new Date().toISOString()
+
       if (!settings) {
         await repositories.settings.put({
           ...DEFAULT_SETTINGS,
           locale: detectPreferredLocale(),
+          createdAt: timestamp,
+          updatedAt: timestamp,
         })
       }
 

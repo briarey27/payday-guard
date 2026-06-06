@@ -1,89 +1,250 @@
 # Domain Model
 
-## Entities
+## Principle
 
-### IncomeEvent
-Represents either a monthly planned income template or a one-time received income.
+The domain is built around **financial checkpoints**, **daily check-ins**, and **balance corrections**.
+
+Exact expenses are optional.
+They must not be the center of the model.
+
+## Entity: FinancialCheckpoint
+
+A dated financial event or target that affects the safe daily limit.
+
+```ts
+type CheckpointKind =
+  | "income"
+  | "mandatory_payment"
+  | "debt_payment"
+  | "rent"
+  | "bill"
+  | "saving_goal"
+  | "custom";
+
+type CheckpointEffect =
+  | "inflow"
+  | "outflow"
+  | "target_reserve";
+
+type CheckpointPriority = "critical" | "high" | "normal";
+
+type CheckpointStatus = "planned" | "completed" | "skipped" | "archived";
+
+type Recurrence = "none" | "monthly";
+```
 
 Fields:
-- id: string
-- title: string
-- amount: number
-- date?: ISO string
-- dayOfMonth?: number
-- status: "planned" | "received"
-- recurrence: "none" | "monthly" | "semi-monthly" | "custom"
-- createdAt: ISO string
-- updatedAt: ISO string
+
+```ts
+interface FinancialCheckpoint {
+  id: string;
+  title: string;
+  kind: CheckpointKind;
+  effect: CheckpointEffect;
+  amount: number;
+  date?: string;
+  dayOfMonth?: number;
+  recurrence: Recurrence;
+  priority: CheckpointPriority;
+  status: CheckpointStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+```
 
 Rules:
-- `status = "planned"` with `dayOfMonth` means a monthly income template.
-- `status = "received"` with `date` means real money already received and available in balance.
 
-### Obligation
-Represents a mandatory payment template or a one-time mandatory payment.
+- `income` normally has `effect = "inflow"`.
+- rent, bills, debt payments, and mandatory payments normally have `effect = "outflow"`.
+- savings goals normally have `effect = "target_reserve"`.
+- A target reserve does not necessarily mean money leaves the account on that date. It means the engine must keep that amount protected by that date.
+- MVP supports one active `target_reserve` per planning window. Other target reserve checkpoints are inactive unless selected in `settings.activePlanningTargetId`.
+- The active target reserve remains protected after its date until the user resolves it.
+- An unresolved active target reserve with a past date is carried forward as a protected requirement.
+- Monthly recurrence with `dayOfMonth` generates dated occurrences inside the planning window.
+- If the selected day does not exist in a short month, use the last day of that month.
+- MVP supports only `none` and `monthly` recurrence. A salary paid on the 1st and 15th should be modeled as two monthly checkpoints.
+- Do not implement `semi_monthly` or `custom` recurrence in MVP.
+- Overdue planned outflows are not auto-completed. If an outflow occurrence date is before today and status is `planned`, the engine must keep it protected and surface danger until the user marks it completed, skipped, rescheduled, or archived.
 
-Fields:
-- id: string
-- title: string
-- amount: number
-- dueDate?: ISO string
-- dayOfMonth?: number
-- type: "loan" | "credit_card" | "friend_debt" | "rent" | "utilities" | "other"
-- priority: "critical" | "high" | "normal"
-- recurrence: "none" | "monthly" | "custom"
-- interestRate?: number
-- remainingBalance?: number
-- createdAt: ISO string
-- updatedAt: ISO string
+## Entity: BalanceCorrection
+
+The user-entered truth about current available money.
+
+```ts
+type BalanceCorrectionReason =
+  | "initial_setup"
+  | "manual_correction"
+  | "missed_checkins"
+  | "real_balance_changed";
+
+interface BalanceCorrection {
+  id: string;
+  amount: number;
+  dateTime: string;
+  reason: BalanceCorrectionReason;
+  note?: string;
+  createdAt: string;
+}
+```
 
 Rules:
-- `dayOfMonth` means the obligation repeats monthly on that calendar day.
-- If a month is shorter than `dayOfMonth`, the occurrence moves to the last day of that month.
-- `interestRate` and `remainingBalance` are optional debt-planning metadata for loans and credit cards.
 
-### Expense
-Represents an actual user spending event.
+- The latest correction is the calculation anchor.
+- The engine applies only newer check-ins, exact expenses, and completed events after the latest correction.
+- Balance correction is more authoritative than estimated daily check-ins.
 
-Fields:
-- id: string
-- amount: number
-- date: ISO string
-- categoryId: string
-- note?: string
-- necessity: "essential" | "optional" | "harmful"
-- createdAt: ISO string
-- updatedAt: ISO string
+## Entity: DailyCheckIn
 
-### Category
-Fields:
-- id: string
-- name: string
-- kind: "essential" | "optional" | "harmful" | "other"
-- isSystem: boolean
+A low-friction daily interaction that approximates spending without transaction logging.
 
-### Settings
-Fields:
-- id: "default"
-- currency: string
-- balanceAnchorAmount?: number
-- balanceAnchorUpdatedAt?: ISO string
-- roundingMode: "floor" | "nearest"
-- reserveBuffer: number
-- forecastHorizonDays: number
-- includeTodayInDivision: boolean
-- lowDailyThreshold: number
+```ts
+type DailyCheckInStatus = "within_limit" | "under_limit" | "over_limit";
 
-Notes:
-- Currency can remain in storage for compatibility, but the simplified UX may render plain numbers without a currency sign.
-- Daily safe-to-spend is now stored and displayed with up to 2 decimal places.
-- `balanceAnchorAmount` and `balanceAnchorUpdatedAt` let the user say "this is how much I have right now", after which the engine applies only newer movements on top of that anchor.
+interface DailyCheckIn {
+  id: string;
+  date: string;
+  recordedAt: string;
+  status: DailyCheckInStatus;
+  dailyLimitSnapshot: number;
+  deltaAmount?: number;
+  estimatedSpendAmount: number;
+  note?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+```
 
-## Derived Concepts
-- current balance
-- protected money
-- free cash
-- daily safe-to-spend
-- projected balance
-- affordability result
-- risk level
+Rules:
+
+- One active check-in per calendar date.
+- `date` is the business date being checked in.
+- `recordedAt` is the event timestamp and defines ordering against same-day balance corrections and exact expenses.
+- `dailyLimitSnapshot` stores the limit shown to the user for that date.
+- `within_limit` means the engine estimates spending as exactly `dailyLimitSnapshot`.
+- `under_limit` means estimated spending is `dailyLimitSnapshot - deltaAmount`, clamped to 0.
+- `over_limit` means estimated spending is `dailyLimitSnapshot + deltaAmount`.
+- User can edit a check-in.
+- Check-ins are estimates, not accounting records.
+
+## Entity: OptionalExpense
+
+Exact expense logging is secondary.
+
+```ts
+type ExpenseNecessity = "essential" | "optional" | "harmful" | "unknown";
+
+interface OptionalExpense {
+  id: string;
+  amount: number;
+  dateTime: string;
+  categoryId?: string;
+  necessity: ExpenseNecessity;
+  note?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+```
+
+Rules:
+
+- Exact expenses may be used by users who want more precision.
+- Exact expenses should not be required for the app to be useful.
+- MVP UI must not force category selection.
+
+## Entity: AffordabilityCheck
+
+A stored or derived simulation result.
+
+```ts
+interface AffordabilityCheck {
+  id: string;
+  amount: number;
+  dateTime: string;
+  isTechnicallyAffordable: boolean;
+  isPracticallyDangerous: boolean;
+  dailyLimitBeforePurchase: number;
+  dailyLimitAfterPurchase: number;
+  minProjectedSurplusAfterPurchase: number;
+  firstNegativeDate?: string;
+  message: string;
+  createdAt: string;
+}
+```
+
+Rules:
+
+- Storing affordability checks is optional in MVP.
+- The calculation result must come from the engine, not from UI code.
+
+## Entity: Settings
+
+```ts
+type RoundingMode = "floor" | "nearest";
+
+type MissedCheckInPolicy =
+  | "warn_only"
+  | "ask_for_balance_correction";
+
+interface Settings {
+  id: "default";
+  currency: string;
+  activePlanningTargetId?: string;
+  reserveBuffer: number;
+  lowDailyThreshold: number;
+  forecastHorizonDays: number;
+  roundingMode: RoundingMode;
+  includeTodayAsSpendDay: boolean;
+  missedCheckInGraceDays: number;
+  missedCheckInPolicy: MissedCheckInPolicy;
+  createdAt: string;
+  updatedAt: string;
+}
+```
+
+Default values:
+
+```ts
+const defaultSettings = {
+  currency: "EUR",
+  activePlanningTargetId: undefined,
+  reserveBuffer: 0,
+  lowDailyThreshold: 10,
+  forecastHorizonDays: 35,
+  roundingMode: "floor",
+  includeTodayAsSpendDay: true,
+  missedCheckInGraceDays: 2,
+  missedCheckInPolicy: "ask_for_balance_correction"
+};
+```
+
+## Derived concepts
+
+- current balance estimate,
+- active planning window,
+- daily safe limit,
+- projected balance,
+- protected reserve,
+- risk level,
+- check-in estimate,
+- balance confidence.
+
+## Risk and confidence
+
+Risk and uncertainty are separate derived concepts:
+
+```ts
+type RiskLevel = "safe" | "warning" | "danger";
+type BalanceConfidence = "fresh" | "acceptable" | "stale" | "unknown";
+```
+
+`riskLevel` describes whether known obligations, target reserves, and buffers can be met.
+`balanceConfidence` describes how trustworthy the current balance estimate is.
+
+## Legacy mapping
+
+Old entities can map to the new model:
+
+- `IncomeEvent` -> `FinancialCheckpoint` with `effect = "inflow"`.
+- `Obligation` -> `FinancialCheckpoint` with `effect = "outflow"`.
+- `Expense` remains optional as `OptionalExpense`.

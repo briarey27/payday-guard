@@ -1,12 +1,40 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
-function todayDateInputValue() {
-  return new Date().toISOString().slice(0, 10)
+function dateInputValue(daysFromToday: number) {
+  const date = new Date()
+  date.setDate(date.getDate() + daysFromToday)
+  return date.toISOString().slice(0, 10)
 }
 
-async function openApp(page: Page) {
+function cardByText(page: Page, text: string) {
+  return page.locator('.card, .hero-card').filter({ hasText: text }).first()
+}
+
+async function openPrimaryNav(page: Page, name: 'Forecast' | 'Settings' | 'Today') {
+  await page.getByLabel('Primary').getByRole('link', { name }).click()
+}
+
+async function completeFirstSetup(
+  page: Page,
+  options: {
+    paymentDate?: string
+    reserveAmount?: string
+  } = {},
+) {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Safe spending' })).toBeVisible()
+
+  await expect(page.getByRole('heading', { name: 'First setup' })).toBeVisible()
+
+  if (options.paymentDate) {
+    await page.getByLabel('Payment date').fill(options.paymentDate)
+  }
+
+  if (options.reserveAmount) {
+    await page.getByLabel('Reserve amount').fill(options.reserveAmount)
+  }
+
+  await page.getByRole('button', { name: 'Save setup' }).click()
+
   await expect(page.getByText('Safe to spend today')).toBeVisible()
 }
 
@@ -20,173 +48,139 @@ async function waitForServiceWorker(page: Page) {
   })
 }
 
-async function openTab(page: Page, name: 'Forecast' | 'Stats' | 'Settings' | 'Today') {
-  await page.getByRole('link', { name }).click()
-}
+test('completes first setup and persists the nearest active planning target', async ({ page }) => {
+  await completeFirstSetup(page)
 
-function cardByHeading(page: Page, heading: string): Locator {
-  return page.locator('article').filter({ has: page.getByRole('heading', { name: heading }) }).first()
-}
+  await expect(cardByText(page, 'Planning target')).toContainText('Rent')
+  await expect(cardByText(page, 'Upcoming protected checkpoints')).toContainText('Rent')
+  await expect(cardByText(page, 'Upcoming protected checkpoints')).toContainText('Next payday')
 
-test('loads the demo scenario and navigates across core screens', async ({ page }) => {
-  await openApp(page)
-
-  await expect(page.getByRole('button', { name: 'Add expense' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Can I afford it?' })).toBeVisible()
-
-  await openTab(page, 'Forecast')
+  await openPrimaryNav(page, 'Forecast')
   await expect(page.getByRole('heading', { name: 'Forecast' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Show 35 days' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'What the next stretch looks like' })).toBeVisible()
+  await expect(cardByText(page, 'Window end')).toContainText('goal')
 
-  await openTab(page, 'Stats')
-  await expect(page.getByRole('heading', { name: 'Category stats' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'What your logged spending looks like' })).toBeVisible()
-
-  await openTab(page, 'Settings')
-  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'What this device is using right now' })).toBeVisible()
-  await expect(page.getByText('3 incomes')).toBeVisible()
-  await expect(page.getByText('4 obligations')).toBeVisible()
-  await expect(page.getByText('3 expenses')).toBeVisible()
+  await openPrimaryNav(page, 'Settings')
+  await expect(page.getByRole('heading', { exact: true, name: 'Settings' })).toBeVisible()
+  await expect(cardByText(page, 'Records')).toContainText('2 checkpoints')
+  await expect(cardByText(page, 'Records')).toContainText('1 corrections, 0 check-ins')
 })
 
-test('runs affordability check and saves an expense from Today', async ({ page }) => {
-  await openApp(page)
+test('saves a daily check-in and optional purchase from Today', async ({ page }) => {
+  await completeFirstSetup(page)
 
-  const quickActionsCard = cardByHeading(page, 'Log spending or test a purchase')
+  await page.getByRole('button', { name: 'Within limit' }).click()
+  await expect(page.getByText('Check-in saved.')).toBeVisible()
 
-  await page.getByRole('button', { name: 'Can I afford it?' }).click()
-  await quickActionsCard.getByLabel('Amount').fill('1')
-  await quickActionsCard.getByLabel('Note').fill('E2E coffee')
-  await quickActionsCard.getByRole('button', { name: 'Run check' }).click()
+  const purchaseForm = page.locator('form').filter({ hasText: 'Test a purchase' }).first()
+  await purchaseForm.locator('input').fill('10')
+  await purchaseForm.getByRole('button', { name: 'Run check' }).click()
 
-  const purchaseCheckCard = page.locator('article').filter({ has: page.getByText('Purchase check') }).first()
-  await expect(purchaseCheckCard).toBeVisible()
-  await expect(
-    purchaseCheckCard.getByRole('heading', {
-      name: /Yes, but stay inside the new limit\.|No, this breaks the plan\./,
-    }),
-  ).toBeVisible()
+  await expect(purchaseForm.getByText('New daily limit')).toBeVisible()
+  await purchaseForm.getByRole('button', { name: 'Save as expense' }).click()
+  await expect(page.getByText('Purchase saved as expense.')).toBeVisible()
 
-  await page.getByRole('button', { name: 'Add expense' }).click()
-  await quickActionsCard.getByLabel('Amount').fill('23.45')
-  await quickActionsCard.getByLabel('Category').selectOption({ label: 'Takeout' })
-  await quickActionsCard.getByLabel('Note').fill('E2E snack')
-  await quickActionsCard.getByRole('button', { name: 'Save expense' }).click()
+  await openPrimaryNav(page, 'Forecast')
+  await expect(cardByText(page, 'History')).toContainText('Daily check-in')
+  await expect(cardByText(page, 'History')).toContainText('Optional expense')
 
-  await expect(page.getByText('E2E snack')).not.toBeVisible()
-
-  await openTab(page, 'Settings')
-  await expect(page.getByRole('heading', { name: 'Latest logged expenses' })).toBeVisible()
-  await expect(page.getByText('E2E snack')).toBeVisible()
-  await expect(page.getByText('4 expenses')).toBeVisible()
+  await openPrimaryNav(page, 'Settings')
+  await expect(cardByText(page, 'Records')).toContainText('1 corrections, 1 check-ins')
+  await expect(cardByText(page, 'Optional expenses')).toContainText('1')
 })
 
-test('creates local records and restores them through backup import', async ({ page }) => {
-  await openApp(page)
-  await openTab(page, 'Settings')
+test('creates monthly checkpoints without semi-monthly or custom recurrence', async ({ page }) => {
+  await completeFirstSetup(page)
 
-  const categoryCreateCard = cardByHeading(page, 'Add a custom expense category')
-  const incomeCreateCard = cardByHeading(page, 'Add a paycheck or other income')
-  const obligationCreateCard = cardByHeading(page, 'Add a mandatory payment')
-  const backupCard = cardByHeading(page, 'Export or import local JSON')
+  const checkpointForm = page.locator('form').filter({ hasText: 'Add income, payment, or target' }).first()
+  await checkpointForm.getByLabel('Title').fill('Salary day 1')
+  await checkpointForm.getByLabel('Amount').fill('900')
+  await checkpointForm.getByLabel('Type').selectOption('inflow')
+  await checkpointForm.getByLabel('Recurrence').selectOption('monthly')
+  await checkpointForm.getByLabel('Day of month').fill('1')
+  await checkpointForm.getByRole('button', { name: 'Save checkpoint' }).click()
 
-  await categoryCreateCard.getByLabel('Name').fill('Pets')
-  await categoryCreateCard.getByLabel('Kind').selectOption('optional')
-  await categoryCreateCard.getByRole('button', { name: 'Save category' }).click()
-  await expect(page.getByText('Pets')).toBeVisible()
+  await expect(cardByText(page, 'Upcoming protected checkpoints')).toContainText('Salary day 1')
+  await expect(cardByText(page, 'Upcoming protected checkpoints')).toContainText('Monthly on day 1')
+  await expect(checkpointForm.getByLabel('Recurrence')).not.toContainText('Semi')
+  await expect(checkpointForm.getByLabel('Recurrence')).not.toContainText('Custom')
 
-  await incomeCreateCard.getByLabel('Title').fill('E2E bonus')
-  await incomeCreateCard.getByLabel('Amount').fill('321')
-  await incomeCreateCard.getByLabel('Date').fill(todayDateInputValue())
-  await incomeCreateCard.getByRole('button', { name: 'Save income' }).click()
-  await expect(page.getByText('E2E bonus')).toBeVisible()
-
-  await obligationCreateCard.getByLabel('Title').fill('E2E bill')
-  await obligationCreateCard.getByLabel('Amount').fill('55')
-  await obligationCreateCard.getByLabel('Due date').fill(todayDateInputValue())
-  await obligationCreateCard.getByRole('button', { name: 'Save obligation' }).click()
-  await expect(page.getByText('E2E bill')).toBeVisible()
-
-  await backupCard.getByRole('button', { name: 'Export backup' }).click()
-
-  const exportedJson = await backupCard.getByLabel('Exported JSON').inputValue()
-  const exportedPayload = JSON.parse(exportedJson) as {
-    incomes: Array<{
-      amount: number
-      createdAt: string
-      date: string
-      id: string
-      recurrence: 'none' | 'monthly' | 'semi-monthly' | 'custom'
-      status: 'planned' | 'received'
-      title: string
-      updatedAt: string
-    }>
-  }
-
-  const importedAt = new Date().toISOString()
-  exportedPayload.incomes.push({
-    amount: 777,
-    createdAt: importedAt,
-    date: todayDateInputValue(),
-    id: 'income-imported-e2e',
-    recurrence: 'none',
-    status: 'planned',
-    title: 'Imported bonus',
-    updatedAt: importedAt,
-  })
-
-  await backupCard.getByLabel('Paste backup JSON').fill(JSON.stringify(exportedPayload, null, 2))
-  await backupCard.getByRole('button', { name: 'Import backup' }).click()
-
-  await expect(page.getByText('Imported bonus')).toBeVisible()
+  await openPrimaryNav(page, 'Settings')
+  const planningCard = cardByText(page, 'Planning checkpoints')
+  await expect(planningCard).toContainText('Salary day 1')
+  await planningCard.locator('li').filter({ hasText: 'Salary day 1' }).getByRole('button', { name: 'Delete' }).click()
+  await expect(planningCard).not.toContainText('Salary day 1')
+  await expect(cardByText(page, 'Records')).toContainText('2 checkpoints')
 })
 
-test('keeps local data available after an offline reload', async ({ page }) => {
-  await openApp(page)
-  await waitForServiceWorker(page)
+test('switches the interface language to Russian from Settings', async ({ page }) => {
+  await completeFirstSetup(page)
+  await openPrimaryNav(page, 'Settings')
 
-  await openTab(page, 'Settings')
+  await page.getByLabel('Language').selectOption('ru')
+  await page.getByRole('button', { name: 'Save settings' }).click()
 
-  const categoryCreateCard = cardByHeading(page, 'Add a custom expense category')
-  await categoryCreateCard.getByLabel('Name').fill('Offline pets')
-  await categoryCreateCard.getByLabel('Kind').selectOption('optional')
-  await categoryCreateCard.getByRole('button', { name: 'Save category' }).click()
-  await expect(page.getByText('Offline pets')).toBeVisible()
+  await expect(page.getByLabel('Основная навигация').getByRole('link', { name: 'Сегодня' })).toBeVisible()
+  await expect(page.getByRole('heading', { exact: true, name: 'Настройки' })).toBeVisible()
+  await expect(page.getByLabel('Язык')).toHaveValue('ru')
+  await expect(page.getByText('Настройки сохранены.')).toBeVisible()
 
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+
+  await expect(page.getByLabel('Основная навигация').getByRole('link', { name: 'Сегодня' })).toBeVisible()
+  await expect(page.getByRole('heading', { exact: true, name: 'Настройки' })).toBeVisible()
+})
+
+test('keeps overdue planned outflows protected until resolved', async ({ page }) => {
+  await completeFirstSetup(page, { paymentDate: dateInputValue(-1) })
+
+  await expect(cardByText(page, 'Resolve overdue payment')).toBeVisible()
+  await expect(cardByText(page, 'Resolve overdue payment')).toContainText('These amounts stay protected')
+  await expect(page.locator('.risk-pill')).toContainText('danger')
+
+  await cardByText(page, 'Resolve overdue payment').getByRole('button', { name: 'Completed' }).click()
+
+  await expect(cardByText(page, 'Resolve overdue payment')).not.toBeVisible()
+})
+
+test('exports a backup with the check-in-first tables', async ({ page }) => {
+  await completeFirstSetup(page, { reserveAmount: '250' })
+
+  await openPrimaryNav(page, 'Settings')
+  await page.getByRole('button', { name: 'Export backup' }).click()
+
+  const backupTextarea = page.getByLabel('Backup JSON')
+  await expect(backupTextarea).toHaveValue(/financialCheckpoints/)
+
+  const exportedJson = await backupTextarea.inputValue()
+  const payload = JSON.parse(exportedJson) as {
+    balanceCorrections: unknown[]
+    dailyCheckIns: unknown[]
+    financialCheckpoints: unknown[]
+    optionalExpenses: unknown[]
+    settings: Array<{ activePlanningTargetId?: string }>
+    version: number
+  }
+
+  expect(payload.version).toBe(3)
+  expect(payload.financialCheckpoints).toHaveLength(3)
+  expect(payload.balanceCorrections).toHaveLength(1)
+  expect(payload.dailyCheckIns).toHaveLength(0)
+  expect(payload.optionalExpenses).toHaveLength(0)
+  expect(payload.settings[0]?.activePlanningTargetId).toBeTruthy()
+
+  await backupTextarea.fill('{')
+  await page.getByRole('button', { name: 'Import backup' }).click()
+  await expect(page.getByText('Invalid backup JSON.')).toBeVisible()
+  await expect(cardByText(page, 'Records')).toContainText('3 checkpoints')
+})
+
+test('loads local data after an offline reload', async ({ page }) => {
+  await completeFirstSetup(page)
+  await waitForServiceWorker(page)
 
   await page.context().setOffline(true)
   await page.reload()
 
-  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
-  await expect(page.getByText('Offline pets')).toBeVisible()
-})
-
-test('switches the UI language and keeps it after reload', async ({ page }) => {
-  await openApp(page)
-  await openTab(page, 'Settings')
-
-  const rulesCard = page.locator('article').filter({ has: page.locator('select[name="locale"]') }).first()
-
-  await rulesCard.locator('select[name="locale"]').selectOption('ru')
-  await rulesCard.getByRole('button', { name: 'Save rules' }).click()
-
-  await expect(page.getByRole('link', { name: 'Сегодня' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Настройки' })).toBeVisible()
-  await expect(rulesCard.getByRole('button', { name: 'Сохранить правила' })).toBeVisible()
-
-  await rulesCard.locator('select[name="locale"]').selectOption('es')
-  await rulesCard.getByRole('button', { name: 'Сохранить правила' }).click()
-
-  await expect(page.getByRole('link', { name: 'Hoy' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Configuración' })).toBeVisible()
-  await expect(rulesCard.getByRole('button', { name: 'Guardar reglas' })).toBeVisible()
-
-  await page.reload()
-
-  await expect(page.getByRole('link', { name: 'Hoy' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Configuración' })).toBeVisible()
+  await expect(page.getByText('Safe to spend today')).toBeVisible()
+  await expect(cardByText(page, 'Planning target')).toContainText('Rent')
 })

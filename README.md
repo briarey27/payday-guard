@@ -5,13 +5,15 @@ Offline-first PWA for paycheck-based budgeting.
 The product is centered on one question: how much can the user safely spend today without breaking future obligations.
 
 ## MVP features
-- Today screen with safe-to-spend and risk state
+- Today screen with safe daily limit, risk state, and balance confidence
+- First-run setup for current balance, next income, and first protected payment
+- Daily check-ins: within limit, spent less, or overspent
+- Balance corrections as calculation anchors
 - Purchase check with `Can I afford it?`
-- Manual incomes, obligations, expenses, and expense categories
-- Forecast timeline
-- Basic category stats
-- UI localization for English, Russian, and Spanish
-- Local Dexie storage with seeded demo scenario
+- Manual financial checkpoints for income, payments, and one active planning target
+- Optional exact expenses as a secondary action
+- Simple forecast timeline
+- Local Dexie storage without seeded financial records
 - JSON export/import backup
 - PWA manifest and service worker build output
 
@@ -41,11 +43,6 @@ Before the first `pnpm e2e` run, install the browser binary:
 ```bash
 pnpm exec playwright install chromium
 ```
-
-## Localization
-- The app supports `en`, `ru`, and `es`.
-- On first bootstrap the locale is inferred from `navigator.language`.
-- The active language can be changed later in `Settings -> Update local planning rules`.
 
 ## Product docs
 - [vision](docs/vision.md)

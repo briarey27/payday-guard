@@ -1,8 +1,10 @@
 import type {
+  AffordabilityCheck,
+  BalanceCorrection,
   Category,
-  Expense,
-  IncomeEvent,
-  Obligation,
+  DailyCheckIn,
+  FinancialCheckpoint,
+  OptionalExpense,
   Settings,
 } from '@/domain/types'
 
@@ -17,17 +19,21 @@ export interface Repository<T, TKey extends string> {
 }
 
 export interface RepositoryBundle {
+  financialCheckpoints: Repository<FinancialCheckpoint, FinancialCheckpoint['id']>
+  dailyCheckIns: Repository<DailyCheckIn, DailyCheckIn['id']>
+  balanceCorrections: Repository<BalanceCorrection, BalanceCorrection['id']>
+  optionalExpenses: Repository<OptionalExpense, OptionalExpense['id']>
+  affordabilityChecks: Repository<AffordabilityCheck, AffordabilityCheck['id']>
   categories: Repository<Category, Category['id']>
-  expenses: Repository<Expense, Expense['id']>
-  incomes: Repository<IncomeEvent, IncomeEvent['id']>
-  obligations: Repository<Obligation, Obligation['id']>
   settings: Repository<Settings, Settings['id']>
 }
 
 export interface AppDataSnapshot {
+  financialCheckpoints: FinancialCheckpoint[]
+  dailyCheckIns: DailyCheckIn[]
+  balanceCorrections: BalanceCorrection[]
+  optionalExpenses: OptionalExpense[]
+  affordabilityChecks: AffordabilityCheck[]
   categories: Category[]
-  expenses: Expense[]
-  incomes: IncomeEvent[]
-  obligations: Obligation[]
   settings: Settings
 }

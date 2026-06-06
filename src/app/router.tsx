@@ -1,7 +1,7 @@
 import { createBrowserRouter } from 'react-router-dom'
 
 import { AppShell } from '@/app/AppShell'
-import { ForecastScreen, SettingsScreen, StatsScreen, TodayScreen } from '@/app/lazy-screens'
+import { ForecastScreen, SettingsScreen, TodayScreen } from '@/app/lazy-screens'
 
 export const appRouter = createBrowserRouter([
   {
@@ -17,16 +17,8 @@ export const appRouter = createBrowserRouter([
         element: <ForecastScreen />,
       },
       {
-        path: 'stats',
-        element: <StatsScreen />,
-      },
-      {
         path: 'settings',
-        element: <SettingsScreen mode="app" />,
-      },
-      {
-        path: 'plans',
-        element: <SettingsScreen mode="plans" />,
+        element: <SettingsScreen />,
       },
     ],
   },

@@ -1,28 +1,24 @@
 import { create } from 'zustand'
 
-import { checkAffordability } from '@/domain/engine/calculation-engine'
 import type {
   AppStore,
   AppStoreState,
-  CheckExpenseAffordabilityInput,
 } from '@/app/state/app-store.types'
 import {
+  addBalanceCorrectionAndRecalculate,
   addCategoryAndRecalculate,
-  addExpenseAndRecalculate,
-  addIncomeAndRecalculate,
-  addObligationAndRecalculate,
+  addCheckpointAndRecalculate,
+  addOptionalExpenseAndRecalculate,
   deleteCategoryAndRecalculate,
-  deleteExpenseAndRecalculate,
-  deleteIncomeAndRecalculate,
-  deleteObligationAndRecalculate,
+  deleteCheckpointAndRecalculate,
   exportAppBackupJson,
   importAppBackupJson,
   loadAppDataWithPlan,
+  saveDailyCheckInAndRecalculate,
+  simulatePurchaseWithPlan,
   type AppDataWithPlan,
   updateCategoryAndRecalculate,
-  updateExpenseAndRecalculate,
-  updateIncomeAndRecalculate,
-  updateObligationAndRecalculate,
+  updateCheckpointAndRecalculate,
   updateSettingsAndRecalculate,
 } from '@/storage/app-data-service'
 import { todayKey } from '@/shared/lib/date'
@@ -31,7 +27,7 @@ async function loadAppState() {
   return loadAppDataWithPlan()
 }
 
-export const useAppStore = create<AppStore>((set, get) => {
+export const useAppStore = create<AppStore>((set) => {
   type StorePatch = Partial<AppStoreState>
   interface StoreActionOptions {
     before?: StorePatch
@@ -103,17 +99,19 @@ export const useAppStore = create<AppStore>((set, get) => {
   }
 
   return {
+    financialCheckpoints: [],
+    dailyCheckIns: [],
+    balanceCorrections: [],
+    optionalExpenses: [],
+    affordabilityChecks: [],
     categories: [],
-    expenses: [],
-    incomes: [],
-    obligations: [],
     settings: null,
     snapshot: null,
     status: 'idle',
     errorMessage: null,
     actionErrorMessage: null,
     affordabilityResult: null,
-    isSavingExpense: false,
+    isSaving: false,
     isCheckingAffordability: false,
     initialize: async () => {
       await loadStateIntoStore('Unknown startup error')
@@ -121,12 +119,48 @@ export const useAppStore = create<AppStore>((set, get) => {
     refresh: async () => {
       await loadStateIntoStore('Unknown refresh error')
     },
-    addExpense: async (input) => {
-      await runMutation(() => addExpenseAndRecalculate(input), {
-        before: { isSavingExpense: true },
+    addCheckpoint: async (input) => {
+      await runMutation(() => addCheckpointAndRecalculate(input), {
+        before: { isSaving: true },
+        errorFallbackMessage: 'Unknown checkpoint save error',
+        onError: { isSaving: false },
+        onSuccess: { affordabilityResult: null, isSaving: false },
+      })
+    },
+    updateCheckpoint: async (input) => {
+      await runMutation(() => updateCheckpointAndRecalculate(input), {
+        errorFallbackMessage: 'Unknown checkpoint update error',
+        onSuccess: { affordabilityResult: null },
+      })
+    },
+    deleteCheckpoint: async (id) => {
+      await runMutation(() => deleteCheckpointAndRecalculate(id), {
+        errorFallbackMessage: 'Unknown checkpoint delete error',
+        onSuccess: { affordabilityResult: null },
+      })
+    },
+    addBalanceCorrection: async (input) => {
+      await runMutation(() => addBalanceCorrectionAndRecalculate(input), {
+        before: { isSaving: true },
+        errorFallbackMessage: 'Unknown balance correction error',
+        onError: { isSaving: false },
+        onSuccess: { affordabilityResult: null, isSaving: false },
+      })
+    },
+    saveDailyCheckIn: async (input) => {
+      await runMutation(() => saveDailyCheckInAndRecalculate(input), {
+        before: { isSaving: true },
+        errorFallbackMessage: 'Unknown check-in save error',
+        onError: { isSaving: false },
+        onSuccess: { affordabilityResult: null, isSaving: false },
+      })
+    },
+    addOptionalExpense: async (input) => {
+      await runMutation(() => addOptionalExpenseAndRecalculate(input), {
+        before: { isSaving: true },
         errorFallbackMessage: 'Unknown expense save error',
-        onError: { isSavingExpense: false },
-        onSuccess: { affordabilityResult: null, isSavingExpense: false },
+        onError: { isSaving: false },
+        onSuccess: { affordabilityResult: null, isSaving: false },
       })
     },
     addCategory: async (input) => {
@@ -142,48 +176,6 @@ export const useAppStore = create<AppStore>((set, get) => {
     deleteCategory: async (id) => {
       await runMutation(() => deleteCategoryAndRecalculate(id), {
         errorFallbackMessage: 'Unknown category delete error',
-      })
-    },
-    updateExpense: async (input) => {
-      await runMutation(() => updateExpenseAndRecalculate(input), {
-        errorFallbackMessage: 'Unknown expense update error',
-        onSuccess: { affordabilityResult: null },
-      })
-    },
-    deleteExpense: async (id) => {
-      await runMutation(() => deleteExpenseAndRecalculate(id), {
-        errorFallbackMessage: 'Unknown expense delete error',
-        onSuccess: { affordabilityResult: null },
-      })
-    },
-    addIncome: async (input) => {
-      await runMutation(() => addIncomeAndRecalculate(input), {
-        errorFallbackMessage: 'Unknown income save error',
-      })
-    },
-    updateIncome: async (input) => {
-      await runMutation(() => updateIncomeAndRecalculate(input), {
-        errorFallbackMessage: 'Unknown income update error',
-      })
-    },
-    deleteIncome: async (id) => {
-      await runMutation(() => deleteIncomeAndRecalculate(id), {
-        errorFallbackMessage: 'Unknown income delete error',
-      })
-    },
-    addObligation: async (input) => {
-      await runMutation(() => addObligationAndRecalculate(input), {
-        errorFallbackMessage: 'Unknown obligation save error',
-      })
-    },
-    updateObligation: async (input) => {
-      await runMutation(() => updateObligationAndRecalculate(input), {
-        errorFallbackMessage: 'Unknown obligation update error',
-      })
-    },
-    deleteObligation: async (id) => {
-      await runMutation(() => deleteObligationAndRecalculate(id), {
-        errorFallbackMessage: 'Unknown obligation delete error',
       })
     },
     updateSettings: async (input) => {
@@ -202,26 +194,10 @@ export const useAppStore = create<AppStore>((set, get) => {
         onSuccess: { affordabilityResult: null },
       })
     },
-    checkExpenseAffordability: async (input: CheckExpenseAffordabilityInput) => {
+    simulatePurchase: async (input) => {
       await runAction(
         async () => {
-          const state = get()
-
-          if (state.settings === null) {
-            throw new Error('Settings are not loaded yet.')
-          }
-
-          const result = checkAffordability({
-            today: todayKey(),
-            expenses: state.expenses,
-            incomes: state.incomes,
-            obligations: state.obligations,
-            settings: state.settings,
-            amount: input.amount,
-            categoryId: input.categoryId,
-            note: input.note,
-          })
-
+          const result = await simulatePurchaseWithPlan(input, todayKey())
           set({ affordabilityResult: result, isCheckingAffordability: false })
         },
         {

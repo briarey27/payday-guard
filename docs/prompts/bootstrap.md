@@ -1,40 +1,54 @@
 You are helping build a production-quality MVP.
 
-Build a React + TypeScript + Vite application for an offline-first personal finance PWA.
+Read the documentation in /docs first.
 
-Important:
-This is NOT a generic budgeting app.
-It is a paycheck-based "safe-to-spend today" app.
+Important direction change:
+This is no longer an expense-tracking-first app.
+It is a check-in-first safe daily limit app.
 
-Main goal:
-Show how much the user can safely spend today, considering:
-- future income events,
-- future mandatory obligations,
-- already logged expenses.
+Core product question:
+"How much can the user safely spend today to reach the next financial checkpoint?"
 
-Requirements:
+MVP principles:
+- Do not require logging every expense.
+- Daily check-in is the main interaction.
+- Balance correction is the source-of-truth calibration.
+- Goal mode uses persisted `settings.activePlanningTargetId`.
+- Risk level and balance confidence are separate.
+- Exact expense logging is optional and secondary.
+- No backend.
+- No auth.
+- No bank integration.
+- Local-first IndexedDB storage.
+
+Tech stack:
 - React
 - TypeScript strict mode
 - Vite
 - React Router
 - Zustand
-- Dexie for IndexedDB
-- vite-plugin-pwa
+- Dexie
 - React Hook Form
 - Zod
+- date-fns
+- vite-plugin-pwa
 - Vitest
-- Testing Library
 - Playwright
 
-Please do this in order:
-1. Propose project architecture.
-2. Create folder structure.
-3. Set up dependencies.
-4. Create base app shell.
-5. Do NOT build all features yet.
-6. Prioritize domain types, storage layer, calculation engine, and tests.
+Build in this order:
+1. domain types and validation schemas,
+2. pure calculation engine,
+3. IndexedDB storage layer,
+4. Today screen,
+5. daily check-in flow,
+6. balance correction flow,
+7. affordability check,
+8. simple forecast/history,
+9. PWA setup.
+
+Do not build statistics, charts, category analytics, payment integration, Telegram bot, or server sync yet.
 
 Before writing code:
 - summarize assumptions,
-- list suggested files,
-- then implement.
+- list files to create,
+- explain the order of implementation.

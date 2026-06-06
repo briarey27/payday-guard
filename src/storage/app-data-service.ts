@@ -1,23 +1,23 @@
-import { createFinancialPlan } from '@/domain/engine/calculation-engine'
-import type { CalculationSnapshot } from '@/domain/engine/calculation-engine'
+import { createFinancialPlan, simulatePurchase } from '@/domain/engine/calculation-engine'
+import type { AffordabilityResult, CalculationSnapshot } from '@/domain/engine/calculation-engine'
 import type {
-  Category,
+  BalanceCorrection,
+  BalanceCorrectionReason,
   CategoryKind,
-  Expense,
-  ExpenseNecessity,
-  IncomeEvent,
-  IncomeStatus,
+  CheckpointEffect,
+  CheckpointKind,
+  CheckpointPriority,
+  CheckpointStatus,
+  DailyCheckIn,
+  DailyCheckInStatus,
+  FinancialCheckpoint,
   ISODateString,
-  Obligation,
-  ObligationPriority,
-  ObligationType,
+  OptionalExpense,
   Recurrence,
   RoundingMode,
   Settings,
 } from '@/domain/types'
-import {
-  DEFAULT_SETTINGS,
-} from '@/domain/constants'
+import { DEFAULT_SETTINGS } from '@/domain/constants'
 import {
   exportBackupJson as exportLocalBackupJson,
   importBackupJson as importLocalBackupJson,
@@ -26,17 +26,51 @@ import type { AppDataSnapshot } from '@/storage/contracts'
 import { ensureBootstrapData } from '@/storage/bootstrap'
 import { repositories } from '@/storage/repositories'
 import { detectPreferredLocale } from '@/shared/i18n/locales'
-import { toDateKey, todayKey } from '@/shared/lib/date'
+import { compareDateKeys, toDateKey, todayKey } from '@/shared/lib/date'
 
 export interface AppDataWithPlan extends AppDataSnapshot {
   snapshot: CalculationSnapshot
 }
 
-export interface CreateExpenseInput {
+export interface CreateCheckpointInput {
+  title: string
+  kind: CheckpointKind
+  effect: CheckpointEffect
   amount: number
-  categoryId: string
-  note?: string
   date?: ISODateString
+  dayOfMonth?: number
+  recurrence: Recurrence
+  priority: CheckpointPriority
+  status?: CheckpointStatus
+}
+
+export interface UpdateCheckpointInput extends CreateCheckpointInput {
+  id: string
+  status: CheckpointStatus
+}
+
+export interface CreateBalanceCorrectionInput {
+  amount: number
+  reason?: BalanceCorrectionReason
+  note?: string
+  dateTime?: string
+}
+
+export interface SaveDailyCheckInInput {
+  date?: ISODateString
+  status: DailyCheckInStatus
+  dailyLimitSnapshot: number
+  deltaAmount?: number
+  note?: string
+  recordedAt?: string
+}
+
+export interface CreateOptionalExpenseInput {
+  amount: number
+  dateTime?: string
+  categoryId?: string
+  necessity?: OptionalExpense['necessity']
+  note?: string
 }
 
 export interface CreateCategoryInput {
@@ -48,218 +82,206 @@ export interface UpdateCategoryInput extends CreateCategoryInput {
   id: string
 }
 
-export interface UpdateExpenseInput extends CreateExpenseInput {
-  id: string
-}
-
-export interface CreateIncomeInput {
-  title: string
-  amount: number
-  date?: ISODateString
-  dayOfMonth?: number
-  status: IncomeStatus
-  recurrence: Recurrence
-}
-
-export interface UpdateIncomeInput extends CreateIncomeInput {
-  id: string
-}
-
-export interface CreateObligationInput {
-  title: string
-  amount: number
-  dueDate?: ISODateString
-  dayOfMonth?: number
-  type: ObligationType
-  priority: ObligationPriority
-  recurrence: Exclude<Recurrence, 'semi-monthly'>
-  interestRate?: number
-  remainingBalance?: number
-}
-
-export interface UpdateObligationInput extends CreateObligationInput {
-  id: string
-}
-
 export interface UpdateSettingsInput {
   locale: Settings['locale']
   theme: Settings['theme']
   currency: string
-  currentBalanceCorrection?: number
+  activePlanningTargetId?: string
   roundingMode: RoundingMode
   reserveBuffer: number
   forecastHorizonDays: number
-  includeTodayInDivision: boolean
+  includeTodayAsSpendDay: boolean
   lowDailyThreshold: number
+  missedCheckInGraceDays: number
+  missedCheckInPolicy: Settings['missedCheckInPolicy']
 }
 
-function makeUpdatedTimestamp() {
+export interface PurchaseSimulationInput {
+  amount: number
+  date?: ISODateString
+  note?: string
+  categoryId?: string
+}
+
+function makeTimestamp() {
   return new Date().toISOString()
 }
 
-function normalizeCategoryName(name: string) {
-  return name.trim()
+function normalizeText(value: string) {
+  return value.trim()
 }
 
-function resolveExpenseNecessity(categoryKind?: 'essential' | 'optional' | 'harmful' | 'other'): ExpenseNecessity {
-  if (categoryKind === 'essential' || categoryKind === 'optional' || categoryKind === 'harmful') {
-    return categoryKind
-  }
-
-  return 'optional'
-}
-
-function buildExpenseRecord(input: CreateExpenseInput, data: AppDataSnapshot, referenceDate: ISODateString): Expense {
-  const expenseDate = toDateKey(input.date ?? referenceDate)
-  const category = data.categories.find((item) => item.id === input.categoryId)
-  const timestamp = makeUpdatedTimestamp()
+function buildCheckpointRecord(input: CreateCheckpointInput): FinancialCheckpoint {
+  const timestamp = makeTimestamp()
 
   return {
     id: crypto.randomUUID(),
-    amount: input.amount,
-    categoryId: input.categoryId,
-    date: expenseDate,
-    note: input.note?.trim() || undefined,
-    necessity: resolveExpenseNecessity(category?.kind),
-    createdAt: timestamp,
-    updatedAt: timestamp,
-  }
-}
-
-function buildIncomeRecord(input: CreateIncomeInput): IncomeEvent {
-  const incomeDate = input.date ? toDateKey(input.date) : undefined
-  const timestamp = makeUpdatedTimestamp()
-
-  return {
-    id: crypto.randomUUID(),
-    title: input.title.trim(),
-    amount: input.amount,
-    date: incomeDate,
-    dayOfMonth: input.dayOfMonth,
-    status: input.status,
-    recurrence: input.recurrence,
-    createdAt: timestamp,
-    updatedAt: timestamp,
-  }
-}
-
-function buildUpdatedIncomeRecord(current: IncomeEvent, input: UpdateIncomeInput): IncomeEvent {
-  return {
-    ...current,
-    title: input.title.trim(),
+    title: normalizeText(input.title),
+    kind: input.kind,
+    effect: input.effect,
     amount: input.amount,
     date: input.date ? toDateKey(input.date) : undefined,
     dayOfMonth: input.dayOfMonth,
-    status: input.status,
     recurrence: input.recurrence,
-    updatedAt: makeUpdatedTimestamp(),
-  }
-}
-
-function buildObligationRecord(input: CreateObligationInput): Obligation {
-  const dueDate = input.dueDate ? toDateKey(input.dueDate) : undefined
-  const timestamp = makeUpdatedTimestamp()
-
-  return {
-    id: crypto.randomUUID(),
-    title: input.title.trim(),
-    amount: input.amount,
-    dayOfMonth: input.dayOfMonth,
-    dueDate,
-    type: input.type,
     priority: input.priority,
-    recurrence: input.recurrence,
-    interestRate: input.interestRate,
-    remainingBalance: input.remainingBalance,
+    status: input.status ?? 'planned',
     createdAt: timestamp,
     updatedAt: timestamp,
   }
 }
 
-function buildUpdatedObligationRecord(current: Obligation, input: UpdateObligationInput): Obligation {
+function buildUpdatedCheckpointRecord(current: FinancialCheckpoint, input: UpdateCheckpointInput): FinancialCheckpoint {
   return {
     ...current,
-    title: input.title.trim(),
+    title: normalizeText(input.title),
+    kind: input.kind,
+    effect: input.effect,
     amount: input.amount,
+    date: input.date ? toDateKey(input.date) : undefined,
     dayOfMonth: input.dayOfMonth,
-    dueDate: input.dueDate ? toDateKey(input.dueDate) : undefined,
-    type: input.type,
-    priority: input.priority,
     recurrence: input.recurrence,
-    interestRate: input.interestRate,
-    remainingBalance: input.remainingBalance,
-    updatedAt: makeUpdatedTimestamp(),
+    priority: input.priority,
+    status: input.status,
+    updatedAt: makeTimestamp(),
+  }
+}
+
+function buildBalanceCorrectionRecord(input: CreateBalanceCorrectionInput): BalanceCorrection {
+  const timestamp = input.dateTime ?? makeTimestamp()
+
+  return {
+    id: crypto.randomUUID(),
+    amount: input.amount,
+    dateTime: timestamp,
+    reason: input.reason ?? 'manual_correction',
+    note: input.note?.trim() || undefined,
+    createdAt: timestamp,
+  }
+}
+
+function getEstimatedSpendAmount(input: SaveDailyCheckInInput) {
+  const deltaAmount = input.deltaAmount ?? 0
+
+  if (input.status === 'under_limit') {
+    return Math.max(0, input.dailyLimitSnapshot - deltaAmount)
+  }
+
+  if (input.status === 'over_limit') {
+    return input.dailyLimitSnapshot + deltaAmount
+  }
+
+  return input.dailyLimitSnapshot
+}
+
+function buildDailyCheckInRecord(input: SaveDailyCheckInInput, existing?: DailyCheckIn): DailyCheckIn {
+  const timestamp = input.recordedAt ?? makeTimestamp()
+
+  return {
+    id: existing?.id ?? crypto.randomUUID(),
+    date: toDateKey(input.date ?? todayKey()),
+    recordedAt: timestamp,
+    status: input.status,
+    dailyLimitSnapshot: input.dailyLimitSnapshot,
+    deltaAmount: input.deltaAmount,
+    estimatedSpendAmount: getEstimatedSpendAmount(input),
+    note: input.note?.trim() || undefined,
+    createdAt: existing?.createdAt ?? timestamp,
+    updatedAt: timestamp,
+  }
+}
+
+function buildOptionalExpenseRecord(input: CreateOptionalExpenseInput): OptionalExpense {
+  const timestamp = makeTimestamp()
+
+  return {
+    id: crypto.randomUUID(),
+    amount: input.amount,
+    dateTime: input.dateTime ?? timestamp,
+    categoryId: input.categoryId,
+    necessity: input.necessity ?? 'unknown',
+    note: input.note?.trim() || undefined,
+    createdAt: timestamp,
+    updatedAt: timestamp,
   }
 }
 
 function buildSettingsRecord(current: Settings, input: UpdateSettingsInput): Settings {
-  const nextSettings: Settings = {
+  return {
     ...current,
     locale: input.locale,
     theme: input.theme,
     currency: input.currency.trim().toUpperCase(),
+    activePlanningTargetId: input.activePlanningTargetId || undefined,
     roundingMode: input.roundingMode,
     reserveBuffer: input.reserveBuffer,
     forecastHorizonDays: input.forecastHorizonDays,
-    includeTodayInDivision: input.includeTodayInDivision,
+    includeTodayAsSpendDay: input.includeTodayAsSpendDay,
     lowDailyThreshold: input.lowDailyThreshold,
+    missedCheckInGraceDays: input.missedCheckInGraceDays,
+    missedCheckInPolicy: input.missedCheckInPolicy,
+    updatedAt: makeTimestamp(),
   }
-
-  if (typeof input.currentBalanceCorrection === 'number' && Number.isFinite(input.currentBalanceCorrection)) {
-    nextSettings.balanceAnchorAmount = input.currentBalanceCorrection
-    nextSettings.balanceAnchorUpdatedAt = new Date().toISOString()
-  }
-
-  return nextSettings
 }
 
 function normalizeSettingsRecord(settings: Settings): Settings {
+  const timestamp = makeTimestamp()
+
   return {
     ...DEFAULT_SETTINGS,
     ...settings,
     locale: settings.locale ?? detectPreferredLocale(),
+    createdAt: settings.createdAt ?? timestamp,
+    updatedAt: settings.updatedAt ?? timestamp,
   }
 }
 
-function ensureCategoryNameAvailable(categories: Category[], nextName: string, skipId?: string) {
-  const normalized = nextName.trim().toLowerCase()
-
-  if (!normalized) {
-    throw new Error('Category name is required.')
+function selectFirstRunPlanningTarget(data: AppDataSnapshot, referenceDate: ISODateString) {
+  if (data.settings.activePlanningTargetId) {
+    return null
   }
 
-  const duplicate = categories.find(
-    (category) => category.id !== skipId && category.name.trim().toLowerCase() === normalized,
-  )
+  return [...data.financialCheckpoints]
+    .filter((checkpoint) => {
+      if (checkpoint.status !== 'planned' || !checkpoint.date) {
+        return false
+      }
 
-  if (duplicate) {
-    throw new Error('A category with this name already exists.')
-  }
+      const isTarget = checkpoint.effect === 'target_reserve'
+      const isImportant = checkpoint.priority === 'critical' || checkpoint.priority === 'high'
+
+      return (isTarget || isImportant) && compareDateKeys(toDateKey(checkpoint.date), referenceDate) >= 0
+    })
+    .sort((left, right) => compareDateKeys(left.date ?? referenceDate, right.date ?? referenceDate))[0] ?? null
 }
 
-function buildCategoryRecord(input: CreateCategoryInput): Category {
+async function persistFirstRunPlanningTarget(data: AppDataSnapshot, referenceDate: ISODateString) {
+  const selected = selectFirstRunPlanningTarget(data, referenceDate)
+
+  if (!selected) {
+    return data
+  }
+
+  const nextSettings = {
+    ...data.settings,
+    activePlanningTargetId: selected.id,
+    updatedAt: makeTimestamp(),
+  }
+
+  await repositories.settings.put(nextSettings)
+
   return {
-    id: crypto.randomUUID(),
-    name: normalizeCategoryName(input.name),
-    kind: input.kind,
-    isSystem: false,
-  }
-}
-
-function buildUpdatedCategoryRecord(current: Category, input: UpdateCategoryInput): Category {
-  return {
-    ...current,
-    name: normalizeCategoryName(input.name),
-    kind: input.kind,
+    ...data,
+    settings: nextSettings,
   }
 }
 
 function buildPlanFromData(data: AppDataSnapshot, referenceDate: ISODateString): AppDataWithPlan {
   const snapshot = createFinancialPlan({
     today: referenceDate,
-    expenses: data.expenses,
-    incomes: data.incomes,
-    obligations: data.obligations,
+    checkpoints: data.financialCheckpoints,
+    balanceCorrections: data.balanceCorrections,
+    dailyCheckIns: data.dailyCheckIns,
+    optionalExpenses: data.optionalExpenses,
     settings: data.settings,
   })
 
@@ -287,20 +309,30 @@ async function withLoadedDataAndReload(
   work: (data: AppDataSnapshot) => Promise<unknown>,
   referenceDate: ISODateString,
 ): Promise<AppDataWithPlan> {
-  const data = await loadAppData()
+  const data = await loadAppData(referenceDate)
   await work(data)
 
   return reloadWithPlan(referenceDate)
 }
 
-export async function loadAppData(): Promise<AppDataSnapshot> {
+export async function loadAppData(referenceDate = todayKey()): Promise<AppDataSnapshot> {
   await ensureBootstrapData()
 
-  const [categories, expenses, incomes, obligations, settings] = await Promise.all([
+  const [
+    financialCheckpoints,
+    dailyCheckIns,
+    balanceCorrections,
+    optionalExpenses,
+    affordabilityChecks,
+    categories,
+    settings,
+  ] = await Promise.all([
+    repositories.financialCheckpoints.list(),
+    repositories.dailyCheckIns.list(),
+    repositories.balanceCorrections.list(),
+    repositories.optionalExpenses.list(),
+    repositories.affordabilityChecks.list(),
     repositories.categories.list(),
-    repositories.expenses.list(),
-    repositories.incomes.list(),
-    repositories.obligations.list(),
     repositories.settings.get('default'),
   ])
 
@@ -308,56 +340,118 @@ export async function loadAppData(): Promise<AppDataSnapshot> {
     throw new Error('Default settings are missing from the local store.')
   }
 
-  return {
+  const data = {
+    financialCheckpoints,
+    dailyCheckIns,
+    balanceCorrections,
+    optionalExpenses,
+    affordabilityChecks,
     categories,
-    expenses,
-    incomes,
-    obligations,
     settings: normalizeSettingsRecord(settings),
   }
+
+  return persistFirstRunPlanningTarget(data, referenceDate)
 }
 
 export async function loadAppDataWithPlan(referenceDate = todayKey()): Promise<AppDataWithPlan> {
-  const data = await loadAppData()
+  const data = await loadAppData(referenceDate)
   return buildPlanFromData(data, referenceDate)
 }
 
-export async function addExpenseAndRecalculate(
-  input: CreateExpenseInput,
+export async function addCheckpointAndRecalculate(
+  input: CreateCheckpointInput,
+  referenceDate = todayKey(),
+): Promise<AppDataWithPlan> {
+  return writeAndReload(() => repositories.financialCheckpoints.put(buildCheckpointRecord(input)), referenceDate)
+}
+
+export async function updateCheckpointAndRecalculate(
+  input: UpdateCheckpointInput,
+  referenceDate = todayKey(),
+): Promise<AppDataWithPlan> {
+  return writeAndReload(async () => {
+    const current = await repositories.financialCheckpoints.get(input.id)
+
+    if (!current) {
+      throw new Error('Checkpoint was not found.')
+    }
+
+    await repositories.financialCheckpoints.put(buildUpdatedCheckpointRecord(current, input))
+  }, referenceDate)
+}
+
+export async function deleteCheckpointAndRecalculate(
+  id: string,
+  referenceDate = todayKey(),
+): Promise<AppDataWithPlan> {
+  return writeAndReload(() => repositories.financialCheckpoints.delete(id), referenceDate)
+}
+
+export async function addBalanceCorrectionAndRecalculate(
+  input: CreateBalanceCorrectionInput,
+  referenceDate = todayKey(),
+): Promise<AppDataWithPlan> {
+  return writeAndReload(() => repositories.balanceCorrections.put(buildBalanceCorrectionRecord(input)), referenceDate)
+}
+
+export async function saveDailyCheckInAndRecalculate(
+  input: SaveDailyCheckInInput,
   referenceDate = todayKey(),
 ): Promise<AppDataWithPlan> {
   return withLoadedDataAndReload(async (data) => {
-    await repositories.expenses.put(buildExpenseRecord(input, data, referenceDate))
+    const date = toDateKey(input.date ?? referenceDate)
+    const existing = data.dailyCheckIns.find((checkIn) => checkIn.date === date)
+    await repositories.dailyCheckIns.put(buildDailyCheckInRecord({ ...input, date }, existing))
   }, referenceDate)
+}
+
+export async function addOptionalExpenseAndRecalculate(
+  input: CreateOptionalExpenseInput,
+  referenceDate = todayKey(),
+): Promise<AppDataWithPlan> {
+  return writeAndReload(() => repositories.optionalExpenses.put(buildOptionalExpenseRecord(input)), referenceDate)
+}
+
+function normalizeCategoryName(name: string) {
+  return name.trim()
 }
 
 export async function addCategoryAndRecalculate(
   input: CreateCategoryInput,
   referenceDate = todayKey(),
 ): Promise<AppDataWithPlan> {
-  return withLoadedDataAndReload(async (data) => {
-    ensureCategoryNameAvailable(data.categories, input.name)
-    await repositories.categories.put(buildCategoryRecord(input))
-  }, referenceDate)
+  return writeAndReload(
+    () =>
+      repositories.categories.put({
+        id: crypto.randomUUID(),
+        name: normalizeCategoryName(input.name),
+        kind: input.kind,
+        isSystem: false,
+      }),
+    referenceDate,
+  )
 }
 
 export async function updateCategoryAndRecalculate(
   input: UpdateCategoryInput,
   referenceDate = todayKey(),
 ): Promise<AppDataWithPlan> {
-  return withLoadedDataAndReload(async (data) => {
-    const current = data.categories.find((category) => category.id === input.id)
+  return writeAndReload(async () => {
+    const current = await repositories.categories.get(input.id)
 
     if (!current) {
-      throw new Error('Category entry was not found.')
+      throw new Error('Category was not found.')
     }
 
     if (current.isSystem) {
       throw new Error('System categories cannot be edited.')
     }
 
-    ensureCategoryNameAvailable(data.categories, input.name, input.id)
-    await repositories.categories.put(buildUpdatedCategoryRecord(current, input))
+    await repositories.categories.put({
+      ...current,
+      name: normalizeCategoryName(input.name),
+      kind: input.kind,
+    })
   }, referenceDate)
 }
 
@@ -365,110 +459,7 @@ export async function deleteCategoryAndRecalculate(
   id: string,
   referenceDate = todayKey(),
 ): Promise<AppDataWithPlan> {
-  return withLoadedDataAndReload(async (data) => {
-    const current = data.categories.find((category) => category.id === id)
-
-    if (!current) {
-      throw new Error('Category entry was not found.')
-    }
-
-    if (current.isSystem) {
-      throw new Error('System categories cannot be deleted.')
-    }
-
-    if (data.expenses.some((expense) => expense.categoryId === id)) {
-      throw new Error('This category is already used by saved expenses.')
-    }
-
-    await repositories.categories.delete(id)
-  }, referenceDate)
-}
-
-export async function updateExpenseAndRecalculate(
-  input: UpdateExpenseInput,
-  referenceDate = todayKey(),
-): Promise<AppDataWithPlan> {
-  return withLoadedDataAndReload(async (data) => {
-    const current = data.expenses.find((expense) => expense.id === input.id)
-
-    if (!current) {
-      throw new Error('Expense entry was not found.')
-    }
-
-    const nextExpense = {
-      ...buildExpenseRecord(input, data, referenceDate),
-      id: current.id,
-      createdAt: current.createdAt,
-      updatedAt: makeUpdatedTimestamp(),
-    }
-
-    await repositories.expenses.put(nextExpense)
-  }, referenceDate)
-}
-
-export async function deleteExpenseAndRecalculate(
-  id: string,
-  referenceDate = todayKey(),
-): Promise<AppDataWithPlan> {
-  return writeAndReload(() => repositories.expenses.delete(id), referenceDate)
-}
-
-export async function addIncomeAndRecalculate(
-  input: CreateIncomeInput,
-  referenceDate = todayKey(),
-): Promise<AppDataWithPlan> {
-  return writeAndReload(() => repositories.incomes.put(buildIncomeRecord(input)), referenceDate)
-}
-
-export async function updateIncomeAndRecalculate(
-  input: UpdateIncomeInput,
-  referenceDate = todayKey(),
-): Promise<AppDataWithPlan> {
-  return writeAndReload(async () => {
-    const current = await repositories.incomes.get(input.id)
-
-    if (!current) {
-      throw new Error('Income entry was not found.')
-    }
-
-    await repositories.incomes.put(buildUpdatedIncomeRecord(current, input))
-  }, referenceDate)
-}
-
-export async function deleteIncomeAndRecalculate(
-  id: string,
-  referenceDate = todayKey(),
-): Promise<AppDataWithPlan> {
-  return writeAndReload(() => repositories.incomes.delete(id), referenceDate)
-}
-
-export async function addObligationAndRecalculate(
-  input: CreateObligationInput,
-  referenceDate = todayKey(),
-): Promise<AppDataWithPlan> {
-  return writeAndReload(() => repositories.obligations.put(buildObligationRecord(input)), referenceDate)
-}
-
-export async function updateObligationAndRecalculate(
-  input: UpdateObligationInput,
-  referenceDate = todayKey(),
-): Promise<AppDataWithPlan> {
-  return writeAndReload(async () => {
-    const current = await repositories.obligations.get(input.id)
-
-    if (!current) {
-      throw new Error('Obligation entry was not found.')
-    }
-
-    await repositories.obligations.put(buildUpdatedObligationRecord(current, input))
-  }, referenceDate)
-}
-
-export async function deleteObligationAndRecalculate(
-  id: string,
-  referenceDate = todayKey(),
-): Promise<AppDataWithPlan> {
-  return writeAndReload(() => repositories.obligations.delete(id), referenceDate)
+  return writeAndReload(() => repositories.categories.delete(id), referenceDate)
 }
 
 export async function updateSettingsAndRecalculate(
@@ -478,6 +469,25 @@ export async function updateSettingsAndRecalculate(
   return withLoadedDataAndReload(async (data) => {
     await repositories.settings.put(buildSettingsRecord(data.settings, input))
   }, referenceDate)
+}
+
+export async function simulatePurchaseWithPlan(
+  input: PurchaseSimulationInput,
+  referenceDate = todayKey(),
+): Promise<AffordabilityResult> {
+  const data = await loadAppData(referenceDate)
+
+  return simulatePurchase(
+    {
+      today: referenceDate,
+      checkpoints: data.financialCheckpoints,
+      balanceCorrections: data.balanceCorrections,
+      dailyCheckIns: data.dailyCheckIns,
+      optionalExpenses: data.optionalExpenses,
+      settings: data.settings,
+    },
+    input,
+  )
 }
 
 export async function exportAppBackupJson(): Promise<string> {

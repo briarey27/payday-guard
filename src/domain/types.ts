@@ -1,52 +1,116 @@
 export type ISODateString = string
+export type ISODateTimeString = string
 
-export type IncomeStatus = 'planned' | 'received'
-export type Recurrence = 'none' | 'monthly' | 'semi-monthly' | 'custom'
-export type ObligationType = 'loan' | 'credit_card' | 'friend_debt' | 'rent' | 'utilities' | 'other'
-export type ObligationPriority = 'critical' | 'high' | 'normal'
-export type ExpenseNecessity = 'essential' | 'optional' | 'harmful'
-export type CategoryKind = 'essential' | 'optional' | 'harmful' | 'other'
-export type RoundingMode = 'floor' | 'nearest'
-export type RiskLevel = 'safe' | 'warning' | 'danger'
 export type AppLocale = 'en' | 'ru' | 'es'
 export type AppTheme = 'light' | 'dark'
 
-export interface IncomeEvent {
+export type CheckpointKind =
+  | 'income'
+  | 'mandatory_payment'
+  | 'debt_payment'
+  | 'rent'
+  | 'bill'
+  | 'saving_goal'
+  | 'custom'
+
+export type CheckpointEffect = 'inflow' | 'outflow' | 'target_reserve'
+export type CheckpointPriority = 'critical' | 'high' | 'normal'
+export type CheckpointStatus = 'planned' | 'completed' | 'skipped' | 'archived'
+export type Recurrence = 'none' | 'monthly'
+
+export interface FinancialCheckpoint {
   id: string
   title: string
+  kind: CheckpointKind
+  effect: CheckpointEffect
   amount: number
   date?: ISODateString
   dayOfMonth?: number
-  status: IncomeStatus
   recurrence: Recurrence
-  createdAt: string
-  updatedAt: string
+  priority: CheckpointPriority
+  status: CheckpointStatus
+  createdAt: ISODateTimeString
+  updatedAt: ISODateTimeString
 }
 
-export interface Obligation {
-  id: string
-  title: string
-  amount: number
-  dueDate?: ISODateString
-  dayOfMonth?: number
-  type: ObligationType
-  priority: ObligationPriority
-  recurrence: Exclude<Recurrence, 'semi-monthly'>
-  interestRate?: number
-  remainingBalance?: number
-  createdAt: string
-  updatedAt: string
-}
+export type BalanceCorrectionReason =
+  | 'initial_setup'
+  | 'manual_correction'
+  | 'missed_checkins'
+  | 'real_balance_changed'
 
-export interface Expense {
+export interface BalanceCorrection {
   id: string
   amount: number
-  date: ISODateString
-  categoryId: string
+  dateTime: ISODateTimeString
+  reason: BalanceCorrectionReason
   note?: string
+  createdAt: ISODateTimeString
+}
+
+export type DailyCheckInStatus = 'within_limit' | 'under_limit' | 'over_limit'
+
+export interface DailyCheckIn {
+  id: string
+  date: ISODateString
+  recordedAt: ISODateTimeString
+  status: DailyCheckInStatus
+  dailyLimitSnapshot: number
+  deltaAmount?: number
+  estimatedSpendAmount: number
+  note?: string
+  createdAt: ISODateTimeString
+  updatedAt: ISODateTimeString
+}
+
+export type ExpenseNecessity = 'essential' | 'optional' | 'harmful' | 'unknown'
+export type CategoryKind = 'essential' | 'optional' | 'harmful' | 'other'
+
+export interface OptionalExpense {
+  id: string
+  amount: number
+  dateTime: ISODateTimeString
+  categoryId?: string
   necessity: ExpenseNecessity
-  createdAt: string
-  updatedAt: string
+  note?: string
+  createdAt: ISODateTimeString
+  updatedAt: ISODateTimeString
+}
+
+export interface AffordabilityCheck {
+  id: string
+  amount: number
+  dateTime: ISODateTimeString
+  isTechnicallyAffordable: boolean
+  isPracticallyDangerous: boolean
+  dailyLimitBeforePurchase: number
+  dailyLimitAfterPurchase: number
+  minProjectedSurplusAfterPurchase: number
+  firstNegativeDate?: string
+  message: string
+  createdAt: ISODateTimeString
+}
+
+export type RoundingMode = 'floor' | 'nearest'
+export type MissedCheckInPolicy = 'warn_only' | 'ask_for_balance_correction'
+export type RiskLevel = 'safe' | 'warning' | 'danger'
+export type BalanceConfidence = 'fresh' | 'acceptable' | 'stale' | 'unknown'
+
+export interface Settings {
+  id: 'default'
+  locale: AppLocale
+  theme: AppTheme
+  currency: string
+  activePlanningTargetId?: string
+  reserveBuffer: number
+  lowDailyThreshold: number
+  forecastHorizonDays: number
+  roundingMode: RoundingMode
+  includeTodayAsSpendDay: boolean
+  missedCheckInGraceDays: number
+  missedCheckInPolicy: MissedCheckInPolicy
+  createdAt: ISODateTimeString
+  updatedAt: ISODateTimeString
 }
 
 export interface Category {
@@ -54,18 +118,4 @@ export interface Category {
   name: string
   kind: CategoryKind
   isSystem: boolean
-}
-
-export interface Settings {
-  id: 'default'
-  locale: AppLocale
-  theme: AppTheme
-  currency: string
-  balanceAnchorAmount?: number
-  balanceAnchorUpdatedAt?: string
-  roundingMode: RoundingMode
-  reserveBuffer: number
-  forecastHorizonDays: number
-  includeTodayInDivision: boolean
-  lowDailyThreshold: number
 }

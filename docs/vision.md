@@ -1,36 +1,105 @@
 # Product Vision
 
 ## Product
-Payday Guard
+
+Working name: **Payday Guard**.
+
+## New direction
+
+Payday Guard is a local-first PWA that gives the user a safe daily spending limit until the next important financial checkpoint.
+
+It is not a generic budgeting app.
+It is not an expense tracker.
+It is not a debt planner.
+It is not only a savings app.
+
+It is a daily financial guardrail.
+
+## Core promise
+
+The app does not primarily answer:
+
+> How much did I spend?
+
+It answers:
+
+> How much can I safely spend today and still reach the next important financial date?
 
 ## Problem
-Some users consistently overspend right after receiving income because they do not mentally reserve money for known future obligations such as debt payments, rent, credit cards, or personal debts.
 
-They see money on their account and treat it as available, even when much of it is already committed.
+Many people do not fail financially because they cannot calculate totals.
+They fail because they treat visible balance as available money.
 
-## Core Promise
-The app does not answer "how much money do I have?"
-It answers: "how much can I safely spend today without breaking future mandatory payments?"
+They may have:
+- future rent,
+- loan payments,
+- friend debts,
+- bills,
+- savings goals,
+- long gaps before the next income.
 
-## Target User
+The real problem is not lack of reports.
+The real problem is lack of a daily boundary.
+
+## Target user
+
 A person who:
-- lives paycheck to paycheck,
-- has multiple debts or recurring obligations,
-- often borrows money before the next payday,
-- needs a simple daily spending guardrail, not a full accounting system.
+- wants a simple daily spending guardrail,
+- does not want to connect bank accounts,
+- values privacy and local storage,
+- may live paycheck to paycheck,
+- may be saving for something,
+- may have debt or mandatory payments,
+- does not want to manually record every transaction.
 
-## Main Use Cases
-1. User records expected income dates and amounts.
-2. User records mandatory obligations and due dates.
-3. User records daily spending.
-4. App shows safe-to-spend amount for today.
-5. User checks a hypothetical purchase via "Can I afford it?"
-6. App explains what daily amount remains if the purchase is made.
+## Positioning
 
-## Non-Goals for MVP
-- bank integrations
-- OCR receipts
-- family/shared budgeting
-- advanced accounting
-- investment tracking
-- tax features
+Primary positioning:
+
+> A simple daily limit that helps you reach payday, a bill, or a savings goal without guessing.
+
+Alternative landing-page phrases to test:
+
+1. "Know how much you can spend today and still reach payday."
+2. "A daily spending limit for your next financial goal."
+3. "Private budgeting without bank connections or transaction tracking."
+
+## Main use cases
+
+1. User enters current balance.
+2. User adds upcoming income and mandatory payments.
+3. User optionally adds a savings goal.
+4. App calculates today's safe daily limit.
+5. In the evening, user checks in: within limit, under limit, or over limit.
+6. If needed, user corrects current balance.
+7. Before a purchase, user checks "Can I afford it?".
+8. App recalculates future daily limit.
+
+## Product personality
+
+The app should feel:
+- calm,
+- practical,
+- non-judgmental,
+- private,
+- lightweight,
+- supportive.
+
+It must not feel like:
+- a bank,
+- an accounting system,
+- a punishment tool,
+- a moralizing debt app.
+
+## Non-goals for MVP
+
+- bank integrations,
+- server sync,
+- account registration,
+- credit scoring,
+- debt snowball planning,
+- AI advisor,
+- detailed category analytics,
+- family budgeting,
+- receipt scanning,
+- investment tracking.

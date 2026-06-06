@@ -1,24 +1,122 @@
 # MVP Scope
 
-## Included
-- Manual input of incomes
-- Manual input of obligations
-- Manual input of expenses
-- Categories for expenses
-- Today screen with safe-to-spend
-- Affordability check ("Can I afford it?")
-- Timeline / forecast view
-- Basic statistics by category
-- Offline-first local storage
-- PWA installability
-- Demo scenario
-- Export / import JSON backup
+## MVP strategy
 
-## Excluded
-- server sync
-- authentication
-- push notifications
-- bank connections
-- multi-currency
-- debt snowball planner
-- AI recommendations
+Build the smallest product that can test whether users return for a daily financial check-in.
+
+The MVP must prove or disprove this behavioral hypothesis:
+
+> Users will use a simple daily safe limit if the app does not require detailed transaction logging.
+
+## Included in MVP
+
+### Core setup
+
+- Enter current balance.
+- Add next income/payday.
+- Add mandatory payments.
+- Add optional savings goal.
+- Select one active planning target when using goal mode.
+- Choose currency label.
+- Choose daily low-limit threshold.
+
+### Core calculation
+
+- Calculate safe daily limit.
+- Forecast balance until the active checkpoint.
+- Show risk level.
+- Show balance confidence separately from risk.
+- Recalculate after check-ins and balance corrections.
+- Keep overdue planned outflows protected and require user resolution.
+
+### Daily check-in
+
+- One check-in per day.
+- Three states:
+  - within limit,
+  - under limit,
+  - over limit.
+- For under/over, ask approximate delta.
+- Store daily limit snapshot.
+- Store both business date and `recordedAt`.
+- Recalculate future limit.
+
+### Balance correction
+
+- User can update real current balance at any time.
+- Latest balance correction becomes the new calculation anchor.
+- App can ask for correction after missed check-ins.
+
+### Affordability check
+
+- User enters a purchase amount.
+- App simulates the purchase.
+- App returns:
+  - technically affordable: yes/no,
+  - new daily limit,
+  - first risky date if any,
+  - practical warning if remaining daily limit is too low.
+
+### Local-first PWA
+
+- Installable PWA.
+- IndexedDB storage.
+- Offline-first behavior.
+- Export/import JSON backup.
+- No backend.
+- No login.
+
+## Optional but allowed in MVP
+
+- Exact expense logging as a secondary action.
+- Simple forecast list.
+- Simple history of check-ins and corrections.
+- Demo scenario.
+- Monthly recurrence for repeated checkpoints.
+
+## Excluded from MVP
+
+- Bank connections.
+- Server sync.
+- Authentication.
+- Push notifications.
+- Telegram bot.
+- Telegram Mini App.
+- Payment system.
+- Detailed category analytics.
+- Charts-heavy dashboard.
+- Debt payoff planner.
+- Semi-monthly or custom recurrence.
+- AI recommendations.
+- Native mobile app.
+
+## MVP screens
+
+1. First setup.
+2. Today.
+3. Daily check-in.
+4. Balance correction.
+5. Can I afford it?
+6. Simple forecast/history.
+7. Settings/export-import.
+
+## MVP success criteria
+
+The MVP is worth continuing if a small test group shows:
+
+- user can complete setup without help,
+- user understands the daily limit,
+- user returns at least several times in the first week,
+- user uses check-in or balance correction,
+- user tries "Can I afford it?",
+- user says the app reduced guessing before spending.
+
+## MVP anti-goals
+
+Do not optimize for beautiful reports.
+Do not optimize for detailed expense categorization.
+Do not optimize for accounting correctness.
+
+Optimize for one behavior:
+
+> The user comes back and checks whether today is safe.

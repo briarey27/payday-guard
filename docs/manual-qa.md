@@ -1,54 +1,139 @@
 # Manual QA Checklist
 
-Use this checklist before calling the MVP done.
+Use this checklist before calling the check-in-first MVP done.
 
 ## Setup
-- Run `pnpm build`.
-- Run `pnpm preview --host 127.0.0.1 --port 4173`.
-- Open the app in a fresh browser profile so local IndexedDB starts empty.
 
-## Bootstrap
-- Open `/`.
-- Confirm the app starts without seeded financial records.
-- Confirm the first-run state only contains default settings and system categories.
-- Confirm `Today`, `Forecast`, `Stats`, and `Settings` tabs all open successfully.
-- Confirm the initial language matches the browser locale when using `en`, `ru`, or `es`.
+- Open the app in a fresh browser profile.
+- Confirm IndexedDB starts empty.
+- Confirm the app asks for current balance.
+- Enter current balance.
+- Add next income.
+- Add at least one mandatory payment.
+- Confirm the Today screen becomes available.
 
-## Today flow
-- Confirm the `Safe to spend today` value is visible.
-- Set `How much I have now` in app settings and confirm the `Today` value updates immediately after save.
-- Add a new expense after that correction and confirm the current amount and daily allowance move from the corrected baseline.
-- Open `Can I afford it?`, run a small purchase check, and confirm the purchase result card appears.
-- Open `Add expense`, save an expense, and confirm the new expense is reflected in the UI.
+## Today screen
 
-## Settings CRUD
-- In `Update local planning rules`, switch the language to Russian and confirm navigation, headings, and action labels change to Russian after save.
-- Switch the language to Spanish and confirm the same UI areas change to Spanish after save.
-- Reload the page and confirm the selected language persists.
-- Create a custom category and confirm it appears in `System and custom categories`.
-- Create an income and confirm it appears in `Latest income entries`.
-- Create an obligation and confirm it appears in `Upcoming mandatory payments`.
-- Edit one income, one obligation, and one expense, then confirm the updated values persist after reload.
-- Delete one custom category that is not in use and confirm it is removed.
+- Confirm today's safe daily limit is the most prominent number.
+- Confirm next checkpoint is visible.
+- Confirm days remaining are visible.
+- Confirm upcoming protected payments/targets are visible.
+- Confirm risk state is visible but not aggressive.
+- Confirm balance confidence appears separately from risk when stale or unknown.
+
+## Daily check-in
+
+- Save `within limit` check-in.
+- Confirm it stores a daily limit snapshot.
+- Confirm it stores both the business date and `recordedAt`.
+- Confirm estimated spend equals the snapshot.
+- Confirm future daily limit recalculates.
+
+- Save `spent less` check-in with a delta.
+- Confirm estimated spend is snapshot minus delta.
+- Confirm future daily limit increases or stays safer.
+
+- Save `overspent` check-in with a delta.
+- Confirm estimated spend is snapshot plus delta.
+- Confirm future daily limit decreases.
+
+- Edit a check-in.
+- Confirm calculations update.
+
+## Balance correction
+
+- Open balance correction.
+- Enter a new real balance.
+- Confirm the new correction becomes the anchor.
+- Confirm older check-in drift before the correction no longer affects current balance.
+- Create a same-day check-in before and after a correction.
+- Confirm only the check-in with `recordedAt` after the correction anchor affects the post-correction balance.
+- Confirm today's limit recalculates immediately.
+
+## Planning targets
+
+- Add two target reserve checkpoints.
+- Select one as the active planning target.
+- Confirm only the selected target reserve affects today's limit.
+- Confirm first-run fallback can select the nearest future target or important checkpoint when no active target is saved.
+- Confirm the fallback selection is persisted and does not silently change later.
+- Move the active target date into the past without resolving it.
+- Confirm the reserve remains protected until resolved.
+
+## Overdue outflows
+
+- Create a planned outflow due before today.
+- Confirm the app does not auto-complete it.
+- Confirm risk level becomes danger.
+- Confirm the amount remains protected.
+- Resolve it as completed, skipped, rescheduled, or archived.
+- Confirm the projection recalculates.
+
+## Missed check-ins
+
+- Simulate several days without check-ins.
+- Confirm the app does not invent exact spending.
+- Confirm balance confidence warning appears.
+- Confirm the app suggests balance correction.
+
+## Affordability check
+
+- Test a small purchase.
+- Confirm result shows new daily limit.
+- Test a purchase that is technically affordable but leaves a very low daily limit.
+- Confirm practical warning appears.
+- Test a purchase that leaves minimum projected surplus at or below `reserveBuffer`.
+- Confirm practical warning appears even if the purchase is technically affordable.
+- Test a purchase that causes a negative forecast.
+- Confirm first risky date appears.
+- Save simulated purchase as exact expense.
+- Confirm future limit updates.
+
+## Forecast
+
+- Open forecast/history screen.
+- Confirm future checkpoints appear.
+- Confirm projected balance appears.
+- Confirm first risky day is highlighted.
+- Confirm check-ins and balance corrections appear in history.
+- Confirm a salary paid on the 1st and 15th is represented as two monthly checkpoints.
+- Confirm a monthly checkpoint on the 31st moves to the last day in short months.
+
+## Optional exact expense
+
+- Add exact expense.
+- Confirm category is optional.
+- Confirm exact expense affects current balance.
+- Confirm same-day check-in does not double-count if exact expenses are configured to win.
 
 ## Backup
-- Export backup JSON and confirm the payload is non-empty.
-- Import the exported JSON back into the app and confirm the app reloads cleanly.
-- Import a modified payload with a clearly visible test record and confirm the imported record appears.
 
-## Forecast and stats
-- Open `Forecast` and confirm the overview card and timeline render.
-- Toggle between `Show 35 days` and `Show 14 days`.
-- Open `Stats` and confirm total spending, split, recent expenses, and category cards render.
+- Export JSON backup.
+- Confirm backup contains checkpoints, corrections, check-ins, expenses, settings.
+- Import the same backup into a fresh browser profile.
+- Confirm calculations match.
+- Import invalid JSON.
+- Confirm app shows an error and does not corrupt data.
 
-## Offline and PWA
-- Install the app if the browser offers installation.
-- With the app open, switch DevTools network to offline.
-- Reload the page and confirm the last local state still loads.
-- Add or edit a local record while offline and confirm it persists after another reload.
-- Reconnect network and confirm the app keeps the same local data.
+## PWA and offline
+
+- Build and preview the app.
+- Install as PWA if browser allows.
+- Reload while offline.
+- Confirm Today screen loads.
+- Create a check-in offline.
+- Create a balance correction offline.
+- Reload again offline.
+- Confirm local data persists.
 
 ## Regression focus
-- Confirm safe-to-spend reacts after creating, editing, importing, or deleting financial records.
-- Confirm system categories stay locked.
-- Confirm importing invalid JSON shows an error instead of corrupting local data.
+
+- Safe daily limit must update after:
+  - check-in,
+  - balance correction,
+  - checkpoint add/edit/delete,
+  - exact expense add/edit/delete,
+  - backup import.
+
+- UI must never require exact expenses to calculate a daily limit.
+- UI must never present stale balance as highly accurate.

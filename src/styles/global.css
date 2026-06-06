@@ -103,6 +103,35 @@ a {
   padding: 1rem;
 }
 
+.app-header {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.app-header h1 {
+  font-size: 1.35rem;
+}
+
+.app-nav {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.app-nav a {
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  padding: 0.55rem 0.6rem;
+  text-align: center;
+  text-decoration: none;
+}
+
+.app-nav a.active {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
 .app-header h1,
 .screen__header h2,
 .card h3 {
@@ -214,6 +243,80 @@ a {
   gap: 1rem;
 }
 
+.form-grid {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.form-grid label {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.form-grid input,
+.form-grid select,
+.form-grid textarea {
+  width: 100%;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0.75rem;
+  background: var(--color-bg-soft);
+  color: var(--color-text);
+  min-height: 2.7rem;
+  padding: 0.65rem 0.75rem;
+}
+
+.inline-field {
+  display: flex !important;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+}
+
+.inline-field input {
+  width: auto;
+  min-height: auto;
+}
+
+.plain-list {
+  display: grid;
+  gap: 0.65rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.plain-list li {
+  display: grid;
+  gap: 0.25rem;
+  border-top: 1px solid var(--color-border);
+  padding-top: 0.65rem;
+}
+
+.timeline-row--danger {
+  color: var(--color-danger);
+}
+
+.notice {
+  border-radius: 0.85rem;
+  margin: 0;
+  padding: 0.75rem;
+}
+
+.notice--safe {
+  background: var(--color-success-soft);
+}
+
+.notice--warning {
+  background: var(--color-warning-soft);
+}
+
+.notice--danger {
+  background: var(--color-danger-soft);
+}
+
+.form-error {
+  color: var(--color-danger);
+}
+
 .section-heading {
   display: flex;
   align-items: flex-start;
@@ -271,19 +374,33 @@ a {
   border: 0;
 }
 
-.stats-inline {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  color: var(--color-muted);
-  font-size: 0.9rem;
-}
-
 .action-row,
 .form-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
+}
+
+.segmented-actions,
+.inline-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.segmented-actions button,
+.inline-controls button {
+  flex: 1 1 auto;
+}
+
+.inline-controls input {
+  flex: 1 1 9rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0.75rem;
+  background: var(--color-bg-soft);
+  color: var(--color-text);
+  min-height: 2.7rem;
+  padding: 0.65rem 0.75rem;
 }
 
 .action-button {

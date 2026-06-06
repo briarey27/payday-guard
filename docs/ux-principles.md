@@ -1,19 +1,102 @@
 # UX Principles
 
-1. The app must feel supportive, not judgmental.
-2. The primary question is always: "What can I safely spend today?"
-3. User must be able to log an expense in under 5 seconds.
-4. Numbers must be clearer than charts.
-5. Warnings must be concrete:
-   - what happens,
-   - when it happens,
-   - why it happens.
-6. Avoid finance jargon where possible.
-7. Mobile-first design.
-8. Offline must feel normal, not degraded.
-9. The Today screen should expose only the fastest paths:
-   - current safe-to-spend amount,
-   - one-time income,
-   - one-time expense,
-   - affordability check,
-   - quick access to planned items and closest upcoming items.
+## 1. Check-in first
+
+The app must not require the user to record every transaction.
+
+The primary daily interaction is:
+
+```text
+Within limit / Spent less / Overspent
+```
+
+## 2. Safe daily limit is the hero
+
+The first visible number on the Today screen must be today's safe daily limit.
+
+Not total balance.
+Not charts.
+Not categories.
+
+## 3. Approximate is acceptable
+
+The product should openly support approximate input.
+
+Users should not feel that the app becomes useless if they do not track perfectly.
+
+## 4. Balance correction is normal
+
+Updating real balance is not a failure.
+It is a normal calibration action.
+
+## 5. No shame
+
+Avoid moralizing copy.
+
+Bad:
+
+```text
+You failed today.
+```
+
+Good:
+
+```text
+Today was over the limit. Tomorrow's limit is now 28.
+```
+
+## 6. Show consequences, not judgment
+
+The app should explain:
+
+- what changed,
+- why it changed,
+- what the new daily limit is.
+
+## 7. Mobile-first
+
+The app is used in small moments.
+
+Critical actions must be easy on a phone:
+
+- check in,
+- correct balance,
+- test a purchase.
+
+## 8. Numbers before charts
+
+Charts are secondary.
+
+The user needs clear numbers:
+
+- today limit,
+- days left,
+- next checkpoint,
+- new limit after purchase.
+
+## 9. Privacy is a feature
+
+The product should clearly communicate:
+
+- no bank connection,
+- no account required in MVP,
+- local data,
+- export/import backup.
+
+## 10. Expenses are optional
+
+Do not force category selection.
+Do not force exact itemization.
+Do not turn the app into accounting software.
+
+## 11. Calm visual language
+
+Avoid aggressive red-heavy dashboards.
+Use warning states sparingly.
+The product must feel like a guardrail, not a punishment.
+
+## 12. Installable PWA onboarding
+
+If using PWA, installation instructions must be part of onboarding.
+
+Many users do not know they can add a web app to the home screen.

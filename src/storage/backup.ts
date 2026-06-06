@@ -1,10 +1,12 @@
 import { z } from 'zod'
 
 import type {
+  AffordabilityCheck,
+  BalanceCorrection,
   Category,
-  Expense,
-  IncomeEvent,
-  Obligation,
+  DailyCheckIn,
+  FinancialCheckpoint,
+  OptionalExpense,
   Settings,
 } from '@/domain/types'
 import { appDatabase } from '@/storage/app-database'
@@ -12,14 +14,78 @@ import type { AppDataSnapshot } from '@/storage/contracts'
 import { repositories } from '@/storage/repositories'
 
 export interface BackupPayload {
-  version: 2
+  version: 3
   exportedAt: string
+  financialCheckpoints: FinancialCheckpoint[]
+  dailyCheckIns: DailyCheckIn[]
+  balanceCorrections: BalanceCorrection[]
+  optionalExpenses: OptionalExpense[]
+  affordabilityChecks: AffordabilityCheck[]
   categories: Category[]
-  expenses: Expense[]
-  incomes: IncomeEvent[]
-  obligations: Obligation[]
   settings: Settings[]
 }
+
+const checkpointSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  kind: z.enum(['income', 'mandatory_payment', 'debt_payment', 'rent', 'bill', 'saving_goal', 'custom']),
+  effect: z.enum(['inflow', 'outflow', 'target_reserve']),
+  amount: z.number(),
+  date: z.string().optional(),
+  dayOfMonth: z.number().int().min(1).max(31).optional(),
+  recurrence: z.enum(['none', 'monthly']),
+  priority: z.enum(['critical', 'high', 'normal']),
+  status: z.enum(['planned', 'completed', 'skipped', 'archived']),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+const balanceCorrectionSchema = z.object({
+  id: z.string(),
+  amount: z.number(),
+  dateTime: z.string(),
+  reason: z.enum(['initial_setup', 'manual_correction', 'missed_checkins', 'real_balance_changed']),
+  note: z.string().optional(),
+  createdAt: z.string(),
+})
+
+const dailyCheckInSchema = z.object({
+  id: z.string(),
+  date: z.string(),
+  recordedAt: z.string(),
+  status: z.enum(['within_limit', 'under_limit', 'over_limit']),
+  dailyLimitSnapshot: z.number(),
+  deltaAmount: z.number().optional(),
+  estimatedSpendAmount: z.number(),
+  note: z.string().optional(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+const optionalExpenseSchema = z.object({
+  id: z.string(),
+  amount: z.number(),
+  dateTime: z.string(),
+  categoryId: z.string().optional(),
+  necessity: z.enum(['essential', 'optional', 'harmful', 'unknown']),
+  note: z.string().optional(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+const affordabilityCheckSchema = z.object({
+  id: z.string(),
+  amount: z.number(),
+  dateTime: z.string(),
+  isTechnicallyAffordable: z.boolean(),
+  isPracticallyDangerous: z.boolean(),
+  dailyLimitBeforePurchase: z.number(),
+  dailyLimitAfterPurchase: z.number(),
+  minProjectedSurplusAfterPurchase: z.number(),
+  firstNegativeDate: z.string().optional(),
+  message: z.string(),
+  createdAt: z.string(),
+})
 
 const categorySchema = z.object({
   id: z.string(),
@@ -28,84 +94,63 @@ const categorySchema = z.object({
   isSystem: z.boolean(),
 })
 
-const expenseSchema = z.object({
-  id: z.string(),
-  amount: z.number(),
-  date: z.string(),
-  categoryId: z.string(),
-  note: z.string().optional(),
-  necessity: z.enum(['essential', 'optional', 'harmful']),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-})
-
-const incomeSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-  amount: z.number(),
-  date: z.string().optional(),
-  dayOfMonth: z.number().int().min(1).max(31).optional(),
-  status: z.enum(['planned', 'received']),
-  recurrence: z.enum(['none', 'monthly', 'semi-monthly', 'custom']),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-})
-
-const obligationSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-  amount: z.number(),
-  dueDate: z.string().optional(),
-  dayOfMonth: z.number().int().min(1).max(31).optional(),
-  type: z.enum(['loan', 'credit_card', 'friend_debt', 'rent', 'utilities', 'other']),
-  priority: z.enum(['critical', 'high', 'normal']),
-  recurrence: z.enum(['none', 'monthly', 'custom']),
-  interestRate: z.number().optional(),
-  remainingBalance: z.number().optional(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-})
-
 const settingsSchema = z.object({
   id: z.literal('default'),
   locale: z.enum(['en', 'ru', 'es']).default('en'),
   theme: z.enum(['light', 'dark']).default('light'),
   currency: z.string(),
-  balanceAnchorAmount: z.number().optional(),
-  balanceAnchorUpdatedAt: z.string().optional(),
-  roundingMode: z.enum(['floor', 'nearest']),
+  activePlanningTargetId: z.string().optional(),
   reserveBuffer: z.number(),
-  forecastHorizonDays: z.number(),
-  includeTodayInDivision: z.boolean(),
   lowDailyThreshold: z.number(),
+  forecastHorizonDays: z.number(),
+  roundingMode: z.enum(['floor', 'nearest']),
+  includeTodayAsSpendDay: z.boolean(),
+  missedCheckInGraceDays: z.number(),
+  missedCheckInPolicy: z.enum(['warn_only', 'ask_for_balance_correction']),
+  createdAt: z.string(),
+  updatedAt: z.string(),
 })
 
 const backupPayloadSchema: z.ZodType<BackupPayload> = z.object({
-  version: z.literal(2),
+  version: z.literal(3),
   exportedAt: z.string(),
+  financialCheckpoints: z.array(checkpointSchema),
+  dailyCheckIns: z.array(dailyCheckInSchema),
+  balanceCorrections: z.array(balanceCorrectionSchema),
+  optionalExpenses: z.array(optionalExpenseSchema),
+  affordabilityChecks: z.array(affordabilityCheckSchema),
   categories: z.array(categorySchema),
-  expenses: z.array(expenseSchema),
-  incomes: z.array(incomeSchema),
-  obligations: z.array(obligationSchema),
   settings: z.array(settingsSchema),
 })
 
 export async function exportBackup(): Promise<BackupPayload> {
-  const [categories, expenses, incomes, obligations, settings] = await Promise.all([
+  const [
+    financialCheckpoints,
+    dailyCheckIns,
+    balanceCorrections,
+    optionalExpenses,
+    affordabilityChecks,
+    categories,
+    settings,
+  ] = await Promise.all([
+    repositories.financialCheckpoints.list(),
+    repositories.dailyCheckIns.list(),
+    repositories.balanceCorrections.list(),
+    repositories.optionalExpenses.list(),
+    repositories.affordabilityChecks.list(),
     repositories.categories.list(),
-    repositories.expenses.list(),
-    repositories.incomes.list(),
-    repositories.obligations.list(),
     repositories.settings.list(),
   ])
 
   return {
-    version: 2,
+    version: 3,
     exportedAt: new Date().toISOString(),
+    financialCheckpoints,
+    dailyCheckIns,
+    balanceCorrections,
+    optionalExpenses,
+    affordabilityChecks,
     categories,
-    expenses,
-    incomes,
-    obligations,
     settings,
   }
 }
@@ -115,8 +160,12 @@ export function serializeBackup(payload: BackupPayload) {
 }
 
 export function parseBackupJson(json: string): BackupPayload {
-  const parsed = JSON.parse(json) as unknown
-  return backupPayloadSchema.parse(parsed)
+  try {
+    const parsed = JSON.parse(json) as unknown
+    return backupPayloadSchema.parse(parsed)
+  } catch {
+    throw new Error('Invalid backup JSON.')
+  }
 }
 
 export async function exportBackupJson() {
@@ -125,12 +174,14 @@ export async function exportBackupJson() {
 
 export function snapshotToBackupPayload(snapshot: AppDataSnapshot): BackupPayload {
   return {
-    version: 2,
+    version: 3,
     exportedAt: new Date().toISOString(),
+    financialCheckpoints: snapshot.financialCheckpoints,
+    dailyCheckIns: snapshot.dailyCheckIns,
+    balanceCorrections: snapshot.balanceCorrections,
+    optionalExpenses: snapshot.optionalExpenses,
+    affordabilityChecks: snapshot.affordabilityChecks,
     categories: snapshot.categories,
-    expenses: snapshot.expenses,
-    incomes: snapshot.incomes,
-    obligations: snapshot.obligations,
     settings: [snapshot.settings],
   }
 }
@@ -139,26 +190,32 @@ export async function importBackup(payload: BackupPayload) {
   await appDatabase.transaction(
     'rw',
     [
+      appDatabase.financialCheckpoints,
+      appDatabase.dailyCheckIns,
+      appDatabase.balanceCorrections,
+      appDatabase.optionalExpenses,
+      appDatabase.affordabilityChecks,
       appDatabase.categories,
-      appDatabase.expenses,
-      appDatabase.incomes,
-      appDatabase.obligations,
       appDatabase.settings,
     ],
     async () => {
       await Promise.all([
+        appDatabase.financialCheckpoints.clear(),
+        appDatabase.dailyCheckIns.clear(),
+        appDatabase.balanceCorrections.clear(),
+        appDatabase.optionalExpenses.clear(),
+        appDatabase.affordabilityChecks.clear(),
         appDatabase.categories.clear(),
-        appDatabase.expenses.clear(),
-        appDatabase.incomes.clear(),
-        appDatabase.obligations.clear(),
         appDatabase.settings.clear(),
       ])
 
       await Promise.all([
+        appDatabase.financialCheckpoints.bulkPut(payload.financialCheckpoints),
+        appDatabase.dailyCheckIns.bulkPut(payload.dailyCheckIns),
+        appDatabase.balanceCorrections.bulkPut(payload.balanceCorrections),
+        appDatabase.optionalExpenses.bulkPut(payload.optionalExpenses),
+        appDatabase.affordabilityChecks.bulkPut(payload.affordabilityChecks),
         appDatabase.categories.bulkPut(payload.categories),
-        appDatabase.expenses.bulkPut(payload.expenses),
-        appDatabase.incomes.bulkPut(payload.incomes),
-        appDatabase.obligations.bulkPut(payload.obligations),
         appDatabase.settings.bulkPut(payload.settings),
       ])
     },

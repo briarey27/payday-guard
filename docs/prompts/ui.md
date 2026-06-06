@@ -1,24 +1,34 @@
-Build the Today screen and core expense flows.
+Build the core mobile-first UI for the check-in-first MVP.
 
-The Today screen must answer 3 questions immediately:
-1. How much can I safely spend today?
-2. What mandatory payments are coming next?
-3. Am I already in a warning or danger state?
+Use /docs/ux-principles.md.
 
-Requirements:
-- mobile-first
-- simple, calm UI
-- not bank-like
-- accessible typography
-- no heavy design libraries
-- reusable UI components
+Screens:
+1. Setup
+2. Today
+3. Daily Check-In
+4. Balance Correction
+5. Can I Afford It
+6. Simple Forecast/History
+7. Settings / Backup
 
-Show:
-- SafeToSpendCard
-- Next obligations list
-- Days until next income
-- Daily remainder summary
-- Risk banner
-- Quick action buttons:
-  - Add expense
-  - Can I afford it?
+Today screen must show:
+- today's safe daily limit as the hero number,
+- next checkpoint,
+- days remaining,
+- risk/confidence state,
+- upcoming protected checkpoints,
+- actions:
+  - Daily check-in,
+  - Can I afford it?,
+  - Correct balance.
+
+Rules:
+- Do not require exact expenses.
+- Do not make categories central.
+- Show risk level separately from balance confidence.
+- Let the user resolve overdue planned outflows.
+- Let the user see or change the active planning target when goal mode is relevant.
+- Do not build a finance dashboard full of charts.
+- Use existing engine outputs.
+- Do not duplicate calculations in UI.
+- Use calm, non-judgmental copy.

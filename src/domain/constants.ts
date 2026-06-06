@@ -1,23 +1,27 @@
 import type { Category, Settings } from '@/domain/types'
 
+const DEFAULT_TIMESTAMP = '1970-01-01T00:00:00.000Z'
+
 export const DEFAULT_SETTINGS: Settings = {
   id: 'default',
   locale: 'en',
   theme: 'light',
-  currency: 'USD',
-  roundingMode: 'floor',
+  currency: 'EUR',
+  activePlanningTargetId: undefined,
   reserveBuffer: 0,
+  lowDailyThreshold: 10,
   forecastHorizonDays: 35,
-  includeTodayInDivision: true,
-  lowDailyThreshold: 25,
+  roundingMode: 'floor',
+  includeTodayAsSpendDay: true,
+  missedCheckInGraceDays: 2,
+  missedCheckInPolicy: 'ask_for_balance_correction',
+  createdAt: DEFAULT_TIMESTAMP,
+  updatedAt: DEFAULT_TIMESTAMP,
 }
 
 export const SYSTEM_CATEGORIES: Category[] = [
-  { id: 'groceries', name: 'Groceries', kind: 'essential', isSystem: true },
-  { id: 'transport', name: 'Transport', kind: 'essential', isSystem: true },
-  { id: 'household', name: 'Household', kind: 'essential', isSystem: true },
-  { id: 'fun', name: 'Fun', kind: 'optional', isSystem: true },
-  { id: 'takeout', name: 'Takeout', kind: 'optional', isSystem: true },
-  { id: 'impulse', name: 'Impulse', kind: 'harmful', isSystem: true },
+  { id: 'essential', name: 'Essential', kind: 'essential', isSystem: true },
+  { id: 'optional', name: 'Optional', kind: 'optional', isSystem: true },
+  { id: 'harmful', name: 'Harmful', kind: 'harmful', isSystem: true },
   { id: 'other', name: 'Other', kind: 'other', isSystem: true },
 ]

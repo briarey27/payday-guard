@@ -11,21 +11,24 @@ describe('storage backup JSON utilities', () => {
   it('serializes and parses a valid backup payload', () => {
     const payload = snapshotToBackupPayload({
       categories: SYSTEM_CATEGORIES,
-      expenses: [],
-      incomes: [],
-      obligations: [],
+      financialCheckpoints: [],
+      dailyCheckIns: [],
+      balanceCorrections: [],
+      optionalExpenses: [],
+      affordabilityChecks: [],
       settings: DEFAULT_SETTINGS,
     })
 
     const json = serializeBackup(payload)
     const parsed = parseBackupJson(json)
 
-    expect(parsed.version).toBe(2)
+    expect(parsed.version).toBe(3)
     expect(parsed.settings[0]?.id).toBe('default')
     expect(parsed.categories).toHaveLength(SYSTEM_CATEGORIES.length)
   })
 
   it('rejects invalid backup JSON structures', () => {
-    expect(() => parseBackupJson('{"version":2}')).toThrow()
+    expect(() => parseBackupJson('{"version":3}')).toThrow('Invalid backup JSON.')
+    expect(() => parseBackupJson('{')).toThrow('Invalid backup JSON.')
   })
 })

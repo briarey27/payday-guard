@@ -1,10 +1,12 @@
 import type { Table } from 'dexie'
 
 import type {
+  AffordabilityCheck,
+  BalanceCorrection,
   Category,
-  Expense,
-  IncomeEvent,
-  Obligation,
+  DailyCheckIn,
+  FinancialCheckpoint,
+  OptionalExpense,
   Settings,
 } from '@/domain/types'
 import type { Repository, RepositoryBundle } from '@/storage/contracts'
@@ -29,17 +31,23 @@ function createRepository<T, TKey extends string>(table: Table<T, TKey>): Reposi
 }
 
 export const repositories: RepositoryBundle = {
+  financialCheckpoints: createRepository<FinancialCheckpoint, FinancialCheckpoint['id']>(
+    appDatabase.financialCheckpoints as unknown as Table<FinancialCheckpoint, FinancialCheckpoint['id']>,
+  ),
+  dailyCheckIns: createRepository<DailyCheckIn, DailyCheckIn['id']>(
+    appDatabase.dailyCheckIns as unknown as Table<DailyCheckIn, DailyCheckIn['id']>,
+  ),
+  balanceCorrections: createRepository<BalanceCorrection, BalanceCorrection['id']>(
+    appDatabase.balanceCorrections as unknown as Table<BalanceCorrection, BalanceCorrection['id']>,
+  ),
+  optionalExpenses: createRepository<OptionalExpense, OptionalExpense['id']>(
+    appDatabase.optionalExpenses as unknown as Table<OptionalExpense, OptionalExpense['id']>,
+  ),
+  affordabilityChecks: createRepository<AffordabilityCheck, AffordabilityCheck['id']>(
+    appDatabase.affordabilityChecks as unknown as Table<AffordabilityCheck, AffordabilityCheck['id']>,
+  ),
   categories: createRepository<Category, Category['id']>(
     appDatabase.categories as unknown as Table<Category, Category['id']>,
-  ),
-  expenses: createRepository<Expense, Expense['id']>(
-    appDatabase.expenses as unknown as Table<Expense, Expense['id']>,
-  ),
-  incomes: createRepository<IncomeEvent, IncomeEvent['id']>(
-    appDatabase.incomes as unknown as Table<IncomeEvent, IncomeEvent['id']>,
-  ),
-  obligations: createRepository<Obligation, Obligation['id']>(
-    appDatabase.obligations as unknown as Table<Obligation, Obligation['id']>,
   ),
   settings: createRepository<Settings, Settings['id']>(
     appDatabase.settings as unknown as Table<Settings, Settings['id']>,

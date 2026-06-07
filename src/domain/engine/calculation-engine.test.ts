@@ -176,6 +176,32 @@ describe('check-in-first calculation engine', () => {
     expect(estimate.amount).toBe(980)
   })
 
+  it('lets the latest balance correction reset earlier estimated and completed drift', () => {
+    const estimate = getCurrentBalanceEstimate(makeInput({
+      today: '2026-05-04',
+      balanceCorrections: [makeCorrection({ amount: 500, dateTime: '2026-05-03T10:00:00.000Z' })],
+      dailyCheckIns: [
+        makeCheckIn({ date: '2026-05-02', dailyLimitSnapshot: 100, recordedAt: '2026-05-02T21:00:00.000Z' }),
+      ],
+      optionalExpenses: [
+        makeExpense({ amount: 40, dateTime: '2026-05-02T12:00:00.000Z' }),
+      ],
+      checkpoints: [
+        makeCheckpoint({
+          id: 'paid-before-anchor',
+          kind: 'bill',
+          effect: 'outflow',
+          amount: 80,
+          date: '2026-05-02',
+          status: 'completed',
+          updatedAt: '2026-05-04T09:00:00.000Z',
+        }),
+      ],
+    }))
+
+    expect(estimate.amount).toBe(500)
+  })
+
   it('protects only the explicitly selected active target reserve', () => {
     const snapshot = calculateFinancialSnapshot(makeInput({
       today: '2026-05-01',
@@ -189,7 +215,7 @@ describe('check-in-first calculation engine', () => {
 
     expect(snapshot.planningWindow.mode).toBe('goal')
     expect(snapshot.activeTargetReserve?.checkpointId).toBe('goal-a')
-    expect(snapshot.dailySafeLimit).toBe(55.55)
+    expect(snapshot.dailySafeLimit).toBe(50)
   })
 
   it('keeps an unresolved active target reserve protected after its date', () => {
@@ -220,6 +246,20 @@ describe('check-in-first calculation engine', () => {
     expect(snapshot.riskLevel).toBe('danger')
   })
 
+  it('keeps old explicit one-time overdue outflows protected outside the forecast lookback', () => {
+    const snapshot = calculateFinancialSnapshot(makeInput({
+      today: '2026-06-15',
+      balanceCorrections: [makeCorrection({ amount: 1000, dateTime: '2026-06-15T09:00:00.000Z' })],
+      checkpoints: [
+        makeCheckpoint({ id: 'old-late-bill', title: 'Old late bill', kind: 'bill', effect: 'outflow', amount: 300, date: '2026-03-01', priority: 'critical' }),
+      ],
+    }))
+
+    expect(snapshot.overduePlannedOutflows).toHaveLength(1)
+    expect(snapshot.protectedAmount).toBe(300)
+    expect(snapshot.riskLevel).toBe('danger')
+  })
+
   it('supports monthly checkpoints and moves invalid month days to the last day', () => {
     const occurrences = buildCheckpointOccurrences(makeInput({
       today: '2026-02-20',
@@ -237,6 +277,83 @@ describe('check-in-first calculation engine', () => {
     }))
 
     expect(occurrences.some((occurrence) => occurrence.date === '2026-02-28')).toBe(true)
+  })
+
+  it('does not turn generated monthly occurrences before app start into overdue danger', () => {
+    const snapshot = calculateFinancialSnapshot(makeInput({
+      today: '2026-06-05',
+      balanceCorrections: [makeCorrection({ amount: 1000, dateTime: '2026-06-05T09:00:00.000Z' })],
+      checkpoints: [
+        makeCheckpoint({
+          id: 'monthly-rent',
+          kind: 'rent',
+          effect: 'outflow',
+          amount: 500,
+          recurrence: 'monthly',
+          dayOfMonth: 1,
+          priority: 'critical',
+          createdAt: '2026-01-01T00:00:00.000Z',
+        }),
+      ],
+    }))
+
+    expect(snapshot.overduePlannedOutflows).toHaveLength(0)
+    expect(snapshot.riskLevel).not.toBe('danger')
+  })
+
+  it('warns when no future income or active target exists', () => {
+    const snapshot = calculateFinancialSnapshot(makeInput({
+      today: '2026-06-01',
+      balanceCorrections: [makeCorrection({ amount: 100, dateTime: '2026-06-01T09:00:00.000Z' })],
+      checkpoints: [],
+    }))
+
+    expect(snapshot.planningWindow.mode).toBe('fallback')
+    expect(snapshot.riskLevel).toBe('warning')
+  })
+
+  it('marks a negative current balance as danger', () => {
+    const snapshot = calculateFinancialSnapshot(makeInput({
+      today: '2026-06-01',
+      balanceCorrections: [makeCorrection({ amount: -20, dateTime: '2026-06-01T09:00:00.000Z' })],
+      checkpoints: [
+        makeCheckpoint({ kind: 'income', effect: 'inflow', amount: 100, date: '2026-06-10' }),
+      ],
+    }))
+
+    expect(snapshot.dailySafeLimit).toBe(0)
+    expect(snapshot.riskLevel).toBe('danger')
+    expect(snapshot.firstNegativeDate).toBe('2026-06-01')
+  })
+
+  it('returns zero when current free cash is fully protected', () => {
+    const snapshot = calculateFinancialSnapshot(makeInput({
+      today: '2026-06-01',
+      balanceCorrections: [makeCorrection({ amount: 100, dateTime: '2026-06-01T09:00:00.000Z' })],
+      settings: { ...TEST_SETTINGS, lowDailyThreshold: 0 },
+      checkpoints: [
+        makeCheckpoint({ kind: 'bill', effect: 'outflow', amount: 100, date: '2026-06-01', priority: 'critical' }),
+      ],
+    }))
+
+    expect(snapshot.dailySafeLimit).toBe(0)
+    expect(snapshot.firstNegativeDate).toBeNull()
+  })
+
+  it('aggregates multiple obligations on the same day', () => {
+    const snapshot = calculateFinancialSnapshot(makeInput({
+      today: '2026-06-01',
+      balanceCorrections: [makeCorrection({ amount: 500, dateTime: '2026-06-01T09:00:00.000Z' })],
+      checkpoints: [
+        makeCheckpoint({ id: 'income', kind: 'income', effect: 'inflow', amount: 1000, date: '2026-06-10' }),
+        makeCheckpoint({ id: 'bill-a', kind: 'bill', effect: 'outflow', amount: 100, date: '2026-06-05', priority: 'critical' }),
+        makeCheckpoint({ id: 'bill-b', kind: 'debt_payment', effect: 'outflow', amount: 150, date: '2026-06-05', priority: 'high' }),
+      ],
+    }))
+
+    expect(snapshot.forecast.find((day) => day.date === '2026-06-05')?.outflowsTotal).toBe(250)
+    expect(snapshot.dailySafeLimit).toBe(27.77)
+    expect(snapshot.firstNegativeDate).toBeNull()
   })
 
   it('keeps risk level separate from stale balance confidence', () => {
@@ -319,6 +436,19 @@ describe('check-in-first calculation engine', () => {
     expect(result.date).toBe('2026-06-05')
   })
 
+  it('extends the affordability horizon to include a future purchase date', () => {
+    const result = simulatePurchase(makeInput({
+      today: '2026-06-01',
+      balanceCorrections: [makeCorrection({ amount: 1000, dateTime: '2026-06-01T09:00:00.000Z' })],
+      settings: { ...TEST_SETTINGS, forecastHorizonDays: 5, lowDailyThreshold: 0 },
+      checkpoints: [],
+    }), { amount: 900, date: '2026-07-20' })
+
+    expect(result.snapshot.forecast.at(-1)?.date).toBe('2026-07-20')
+    expect(result.dailyLimitAfterPurchase).toBe(2)
+    expect(result.isTechnicallyAffordable).toBe(true)
+  })
+
   it('applies same-day income before protected outflow and purchase in simulation', () => {
     const result = simulatePurchase(makeInput({
       today: '2026-08-01',
@@ -360,6 +490,553 @@ describe('check-in-first calculation engine', () => {
     }))
 
     expect(snapshot.planningWindow.nextInflowDate).toBe('2026-05-15')
+  })
+
+  it('reserves first-half surplus for known second-half monthly shortfalls', () => {
+    const snapshot = calculateFinancialSnapshot(makeInput({
+      today: '2026-06-05',
+      balanceCorrections: [makeCorrection({ amount: 1000, dateTime: '2026-06-05T09:00:00.000Z' })],
+      settings: { ...TEST_SETTINGS, forecastHorizonDays: 35 },
+      checkpoints: [
+        // The current balance already includes the income received on the 5th.
+        makeCheckpoint({
+          id: 'salary-5',
+          kind: 'income',
+          effect: 'inflow',
+          amount: 1000,
+          recurrence: 'monthly',
+          dayOfMonth: 5,
+          createdAt: '2026-06-06T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'salary-20',
+          kind: 'income',
+          effect: 'inflow',
+          amount: 1000,
+          recurrence: 'monthly',
+          dayOfMonth: 20,
+          createdAt: '2026-01-01T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'bill-19',
+          kind: 'bill',
+          effect: 'outflow',
+          amount: 100,
+          recurrence: 'monthly',
+          dayOfMonth: 19,
+          priority: 'critical',
+          createdAt: '2026-06-06T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'rent-25',
+          kind: 'rent',
+          effect: 'outflow',
+          amount: 1100,
+          recurrence: 'monthly',
+          dayOfMonth: 25,
+          priority: 'critical',
+          createdAt: '2026-06-06T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'bill-27',
+          kind: 'bill',
+          effect: 'outflow',
+          amount: 200,
+          recurrence: 'monthly',
+          dayOfMonth: 27,
+          priority: 'critical',
+          createdAt: '2026-06-06T00:00:00.000Z',
+        }),
+      ],
+    }))
+
+    expect(snapshot.dailySafeLimit).toBe(20)
+    expect(snapshot.firstNegativeDate).toBeNull()
+    expect(snapshot.riskLevel).toBe('safe')
+  })
+
+  it('uses the prefix liquidity cap for the canonical day-10 monthly example', () => {
+    const snapshot = calculateFinancialSnapshot(makeInput({
+      today: '2026-06-10',
+      balanceCorrections: [makeCorrection({ amount: 600, dateTime: '2026-06-10T09:00:00.000Z' })],
+      settings: { ...TEST_SETTINGS, forecastHorizonDays: 20 },
+      checkpoints: [
+        // The current balance already includes the income received on the 5th.
+        makeCheckpoint({
+          id: 'salary-5',
+          kind: 'income',
+          effect: 'inflow',
+          amount: 1000,
+          recurrence: 'monthly',
+          dayOfMonth: 5,
+          createdAt: '2026-06-11T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'salary-20',
+          kind: 'income',
+          effect: 'inflow',
+          amount: 1000,
+          recurrence: 'monthly',
+          dayOfMonth: 20,
+          createdAt: '2026-01-01T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'bill-19',
+          kind: 'bill',
+          effect: 'outflow',
+          amount: 100,
+          recurrence: 'monthly',
+          dayOfMonth: 19,
+          priority: 'critical',
+          createdAt: '2026-06-11T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'rent-25',
+          kind: 'rent',
+          effect: 'outflow',
+          amount: 1100,
+          recurrence: 'monthly',
+          dayOfMonth: 25,
+          priority: 'critical',
+          createdAt: '2026-06-11T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'bill-27',
+          kind: 'bill',
+          effect: 'outflow',
+          amount: 200,
+          recurrence: 'monthly',
+          dayOfMonth: 27,
+          priority: 'critical',
+          createdAt: '2026-06-11T00:00:00.000Z',
+        }),
+      ],
+    }))
+
+    expect(snapshot.dailySafeLimit).toBe(9.52)
+    expect(snapshot.firstNegativeDate).toBeNull()
+  })
+
+  it('keeps the monthly daily limit after the second income arrives', () => {
+    const snapshot = calculateFinancialSnapshot(makeInput({
+      today: '2026-06-20',
+      balanceCorrections: [makeCorrection({ amount: 1600, dateTime: '2026-06-20T09:00:00.000Z' })],
+      settings: { ...TEST_SETTINGS, forecastHorizonDays: 20 },
+      checkpoints: [
+        makeCheckpoint({
+          id: 'salary-5',
+          kind: 'income',
+          effect: 'inflow',
+          amount: 1000,
+          recurrence: 'monthly',
+          dayOfMonth: 5,
+          createdAt: '2026-06-06T00:00:00.000Z',
+        }),
+        // The current balance already includes the income received on the 20th.
+        makeCheckpoint({
+          id: 'salary-20',
+          kind: 'income',
+          effect: 'inflow',
+          amount: 1000,
+          recurrence: 'monthly',
+          dayOfMonth: 20,
+          createdAt: '2026-06-21T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'bill-19',
+          kind: 'bill',
+          effect: 'outflow',
+          amount: 100,
+          recurrence: 'monthly',
+          dayOfMonth: 19,
+          priority: 'critical',
+          createdAt: '2026-06-20T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'rent-25',
+          kind: 'rent',
+          effect: 'outflow',
+          amount: 1100,
+          recurrence: 'monthly',
+          dayOfMonth: 25,
+          priority: 'critical',
+          createdAt: '2026-06-06T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'bill-27',
+          kind: 'bill',
+          effect: 'outflow',
+          amount: 200,
+          recurrence: 'monthly',
+          dayOfMonth: 27,
+          priority: 'critical',
+          createdAt: '2026-06-06T00:00:00.000Z',
+        }),
+      ],
+    }))
+
+    expect(snapshot.dailySafeLimit).toBe(20)
+    expect(snapshot.forecast.find((day) => day.date === '2026-06-25')?.discretionarySpend).toBe(20)
+    expect(snapshot.forecast.find((day) => day.date === '2026-07-04')?.discretionarySpend).toBe(20)
+    expect(snapshot.firstNegativeDate).toBeNull()
+  })
+
+  it('caps the monthly daily limit when current cash cannot reach the next recurring income', () => {
+    const snapshot = calculateFinancialSnapshot(makeInput({
+      today: '2026-06-01',
+      balanceCorrections: [makeCorrection({ amount: 40, dateTime: '2026-06-01T09:00:00.000Z' })],
+      checkpoints: [
+        makeCheckpoint({
+          id: 'salary-5',
+          kind: 'income',
+          effect: 'inflow',
+          amount: 1000,
+          recurrence: 'monthly',
+          dayOfMonth: 5,
+          createdAt: '2026-06-01T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'salary-20',
+          kind: 'income',
+          effect: 'inflow',
+          amount: 1000,
+          recurrence: 'monthly',
+          dayOfMonth: 20,
+          createdAt: '2026-06-01T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'before-income-bill',
+          kind: 'bill',
+          effect: 'outflow',
+          amount: 30,
+          date: '2026-06-03',
+          recurrence: 'none',
+          priority: 'critical',
+        }),
+        makeCheckpoint({
+          id: 'bill-19',
+          kind: 'bill',
+          effect: 'outflow',
+          amount: 100,
+          recurrence: 'monthly',
+          dayOfMonth: 19,
+          priority: 'critical',
+          createdAt: '2026-06-01T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'rent-25',
+          kind: 'rent',
+          effect: 'outflow',
+          amount: 1100,
+          recurrence: 'monthly',
+          dayOfMonth: 25,
+          priority: 'critical',
+          createdAt: '2026-06-01T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'bill-27',
+          kind: 'bill',
+          effect: 'outflow',
+          amount: 200,
+          recurrence: 'monthly',
+          dayOfMonth: 27,
+          priority: 'critical',
+          createdAt: '2026-06-01T00:00:00.000Z',
+        }),
+      ],
+    }))
+
+    expect(snapshot.dailySafeLimit).toBe(2.5)
+    expect(snapshot.firstNegativeDate).toBeNull()
+  })
+
+  it('adds one-time income in the current month to the monthly daily limit', () => {
+    const snapshot = calculateFinancialSnapshot(makeInput({
+      today: '2026-06-05',
+      balanceCorrections: [makeCorrection({ amount: 1000, dateTime: '2026-06-05T09:00:00.000Z' })],
+      settings: { ...TEST_SETTINGS, forecastHorizonDays: 35 },
+      checkpoints: [
+        // The current balance already includes the income received on the 5th.
+        makeCheckpoint({
+          id: 'salary-5',
+          kind: 'income',
+          effect: 'inflow',
+          amount: 1000,
+          recurrence: 'monthly',
+          dayOfMonth: 5,
+          createdAt: '2026-06-06T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'salary-20',
+          kind: 'income',
+          effect: 'inflow',
+          amount: 1000,
+          recurrence: 'monthly',
+          dayOfMonth: 20,
+          createdAt: '2026-01-01T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'bonus',
+          kind: 'income',
+          effect: 'inflow',
+          amount: 300,
+          date: '2026-06-10',
+          recurrence: 'none',
+        }),
+        makeCheckpoint({
+          id: 'bill-19',
+          kind: 'bill',
+          effect: 'outflow',
+          amount: 100,
+          recurrence: 'monthly',
+          dayOfMonth: 19,
+          priority: 'critical',
+          createdAt: '2026-06-06T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'rent-25',
+          kind: 'rent',
+          effect: 'outflow',
+          amount: 1100,
+          recurrence: 'monthly',
+          dayOfMonth: 25,
+          priority: 'critical',
+          createdAt: '2026-06-06T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'bill-27',
+          kind: 'bill',
+          effect: 'outflow',
+          amount: 200,
+          recurrence: 'monthly',
+          dayOfMonth: 27,
+          priority: 'critical',
+          createdAt: '2026-06-06T00:00:00.000Z',
+        }),
+      ],
+    }))
+
+    expect(snapshot.dailySafeLimit).toBe(30)
+    expect(snapshot.forecast.find((day) => day.date === '2026-06-10')?.inflowsTotal).toBe(300)
+    expect(snapshot.forecast.find((day) => day.date === '2026-06-25')?.discretionarySpend).toBe(30)
+    expect(snapshot.firstNegativeDate).toBeNull()
+  })
+
+  it('keeps a planned one-time income from earlier in the current month in the monthly daily limit', () => {
+    const snapshot = calculateFinancialSnapshot(makeInput({
+      today: '2026-06-06',
+      balanceCorrections: [makeCorrection({ amount: 2000, dateTime: '2026-06-06T09:00:00.000Z' })],
+      settings: { ...TEST_SETTINGS, forecastHorizonDays: 35 },
+      checkpoints: [
+        // The current balance already includes the income received on the 5th.
+        makeCheckpoint({
+          id: 'salary-5',
+          kind: 'income',
+          effect: 'inflow',
+          amount: 1000,
+          recurrence: 'monthly',
+          dayOfMonth: 5,
+          createdAt: '2026-06-06T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'salary-20',
+          kind: 'income',
+          effect: 'inflow',
+          amount: 1000,
+          recurrence: 'monthly',
+          dayOfMonth: 20,
+          createdAt: '2026-01-01T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'one-time-income',
+          kind: 'income',
+          effect: 'inflow',
+          amount: 1000,
+          date: '2026-06-05',
+          recurrence: 'none',
+        }),
+        makeCheckpoint({
+          id: 'bill-19',
+          kind: 'bill',
+          effect: 'outflow',
+          amount: 100,
+          recurrence: 'monthly',
+          dayOfMonth: 19,
+          priority: 'critical',
+          createdAt: '2026-06-06T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'rent-25',
+          kind: 'rent',
+          effect: 'outflow',
+          amount: 1100,
+          recurrence: 'monthly',
+          dayOfMonth: 25,
+          priority: 'critical',
+          createdAt: '2026-06-06T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'bill-27',
+          kind: 'bill',
+          effect: 'outflow',
+          amount: 200,
+          recurrence: 'monthly',
+          dayOfMonth: 27,
+          priority: 'critical',
+          createdAt: '2026-06-06T00:00:00.000Z',
+        }),
+      ],
+    }))
+
+    expect(snapshot.dailySafeLimit).toBe(53.33)
+    expect(snapshot.firstNegativeDate).toBeNull()
+  })
+
+  it('caps current-month one-time income until current cash can reach it', () => {
+    const snapshot = calculateFinancialSnapshot(makeInput({
+      today: '2026-06-05',
+      balanceCorrections: [makeCorrection({ amount: 120, dateTime: '2026-06-05T09:00:00.000Z' })],
+      checkpoints: [
+        // The current balance already includes the income received on the 5th.
+        makeCheckpoint({
+          id: 'salary-5',
+          kind: 'income',
+          effect: 'inflow',
+          amount: 1000,
+          recurrence: 'monthly',
+          dayOfMonth: 5,
+          createdAt: '2026-06-06T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'salary-20',
+          kind: 'income',
+          effect: 'inflow',
+          amount: 1000,
+          recurrence: 'monthly',
+          dayOfMonth: 20,
+          createdAt: '2026-01-01T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'bonus',
+          kind: 'income',
+          effect: 'inflow',
+          amount: 1000,
+          date: '2026-06-10',
+          recurrence: 'none',
+        }),
+        makeCheckpoint({
+          id: 'before-bonus-bill',
+          kind: 'bill',
+          effect: 'outflow',
+          amount: 10,
+          date: '2026-06-08',
+          recurrence: 'none',
+          priority: 'critical',
+        }),
+        makeCheckpoint({
+          id: 'bill-19',
+          kind: 'bill',
+          effect: 'outflow',
+          amount: 100,
+          recurrence: 'monthly',
+          dayOfMonth: 19,
+          priority: 'critical',
+          createdAt: '2026-06-06T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'rent-25',
+          kind: 'rent',
+          effect: 'outflow',
+          amount: 1100,
+          recurrence: 'monthly',
+          dayOfMonth: 25,
+          priority: 'critical',
+          createdAt: '2026-06-06T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'bill-27',
+          kind: 'bill',
+          effect: 'outflow',
+          amount: 200,
+          recurrence: 'monthly',
+          dayOfMonth: 27,
+          priority: 'critical',
+          createdAt: '2026-06-06T00:00:00.000Z',
+        }),
+      ],
+    }))
+
+    expect(snapshot.dailySafeLimit).toBe(22)
+    expect(snapshot.firstNegativeDate).toBeNull()
+  })
+
+  it('does not add next-month one-time income to the current monthly daily limit', () => {
+    const snapshot = calculateFinancialSnapshot(makeInput({
+      today: '2026-06-05',
+      balanceCorrections: [makeCorrection({ amount: 1000, dateTime: '2026-06-05T09:00:00.000Z' })],
+      checkpoints: [
+        // The current balance already includes the income received on the 5th.
+        makeCheckpoint({
+          id: 'salary-5',
+          kind: 'income',
+          effect: 'inflow',
+          amount: 1000,
+          recurrence: 'monthly',
+          dayOfMonth: 5,
+          createdAt: '2026-06-06T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'salary-20',
+          kind: 'income',
+          effect: 'inflow',
+          amount: 1000,
+          recurrence: 'monthly',
+          dayOfMonth: 20,
+          createdAt: '2026-01-01T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'next-month-bonus',
+          kind: 'income',
+          effect: 'inflow',
+          amount: 300,
+          date: '2026-07-02',
+          recurrence: 'none',
+        }),
+        makeCheckpoint({
+          id: 'bill-19',
+          kind: 'bill',
+          effect: 'outflow',
+          amount: 100,
+          recurrence: 'monthly',
+          dayOfMonth: 19,
+          priority: 'critical',
+          createdAt: '2026-06-06T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'rent-25',
+          kind: 'rent',
+          effect: 'outflow',
+          amount: 1100,
+          recurrence: 'monthly',
+          dayOfMonth: 25,
+          priority: 'critical',
+          createdAt: '2026-06-06T00:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'bill-27',
+          kind: 'bill',
+          effect: 'outflow',
+          amount: 200,
+          recurrence: 'monthly',
+          dayOfMonth: 27,
+          priority: 'critical',
+          createdAt: '2026-06-06T00:00:00.000Z',
+        }),
+      ],
+    }))
+
+    expect(snapshot.dailySafeLimit).toBe(20)
+    expect(snapshot.firstNegativeDate).toBeNull()
   })
 
   it('marks purchase not affordable when active-window projection fails', () => {

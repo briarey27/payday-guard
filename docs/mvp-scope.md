@@ -17,8 +17,8 @@ The MVP must prove or disprove this behavioral hypothesis:
 - Add mandatory payments.
 - Add optional savings goal.
 - Select one active planning target when using goal mode.
-- Choose currency label.
 - Choose daily low-limit threshold.
+- Enter all money amounts as plain numbers without money symbols or codes.
 
 ### Core calculation
 

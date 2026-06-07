@@ -6,7 +6,6 @@ export const DEFAULT_SETTINGS: Settings = {
   id: 'default',
   locale: 'en',
   theme: 'light',
-  currency: 'EUR',
   activePlanningTargetId: undefined,
   reserveBuffer: 0,
   lowDailyThreshold: 10,

@@ -7,6 +7,8 @@ The domain is built around **financial checkpoints**, **daily check-ins**, and *
 Exact expenses are optional.
 They must not be the center of the model.
 
+All amount fields are unitless numbers. The app does not store or render money symbols or money codes; the user enters amounts in the unit they already use.
+
 ## Entity: FinancialCheckpoint
 
 A dated financial event or target that affects the safe daily limit.
@@ -58,10 +60,10 @@ Rules:
 - rent, bills, debt payments, and mandatory payments normally have `effect = "outflow"`.
 - savings goals normally have `effect = "target_reserve"`.
 - A target reserve does not necessarily mean money leaves the account on that date. It means the engine must keep that amount protected by that date.
-- MVP supports one active `target_reserve` per planning window. Other target reserve checkpoints are inactive unless selected in `settings.activePlanningTargetId`.
+- MVP supports one active `target_reserve` per calculation context. Other target reserve checkpoints are inactive unless selected in `settings.activePlanningTargetId`.
 - The active target reserve remains protected after its date until the user resolves it.
 - An unresolved active target reserve with a past date is carried forward as a protected requirement.
-- Monthly recurrence with `dayOfMonth` generates dated occurrences inside the planning window.
+- Monthly recurrence with `dayOfMonth` generates dated occurrences inside the calculation horizon.
 - If the selected day does not exist in a short month, use the last day of that month.
 - MVP supports only `none` and `monthly` recurrence. A salary paid on the 1st and 15th should be modeled as two monthly checkpoints.
 - Do not implement `semi_monthly` or `custom` recurrence in MVP.
@@ -188,7 +190,6 @@ type MissedCheckInPolicy =
 
 interface Settings {
   id: "default";
-  currency: string;
   activePlanningTargetId?: string;
   reserveBuffer: number;
   lowDailyThreshold: number;
@@ -206,7 +207,6 @@ Default values:
 
 ```ts
 const defaultSettings = {
-  currency: "EUR",
   activePlanningTargetId: undefined,
   reserveBuffer: 0,
   lowDailyThreshold: 10,
@@ -221,7 +221,7 @@ const defaultSettings = {
 ## Derived concepts
 
 - current balance estimate,
-- active planning window,
+- active calculation context,
 - daily safe limit,
 - projected balance,
 - protected reserve,

@@ -5,7 +5,7 @@ import { useAppStore } from '@/app/state/app-store'
 import { appStoreSelectors } from '@/app/state/app-store.selectors'
 import { Screen } from '@/shared/ui/Screen'
 import { useI18n } from '@/shared/i18n/useI18n'
-import { formatCurrency } from '@/shared/lib/format'
+import { formatAmount } from '@/shared/lib/format'
 import { formatDateForDisplay } from '@/shared/lib/date'
 
 interface HistoryItem {
@@ -29,7 +29,6 @@ export function ForecastScreen() {
   const balanceCorrections = useAppStore(appStoreSelectors.balanceCorrections)
   const optionalExpenses = useAppStore(appStoreSelectors.optionalExpenses)
   const { intlLocale, t } = useI18n()
-  const historyCurrency = settings?.currency ?? 'EUR'
 
   const checkpointLookup = useMemo(
     () => new Map(checkpoints.map((checkpoint) => [checkpoint.id, checkpoint])),
@@ -41,23 +40,23 @@ export function ForecastScreen() {
         ...dailyCheckIns.map((checkIn) => ({
           id: checkIn.id,
           title: t('forecast.history.dailyCheckIn'),
-          description: `${formatDateForDisplay(checkIn.date, intlLocale)} · ${t(`enum.checkInStatus.${checkIn.status}`)} · ${t('forecast.history.estimatedSpend', { amount: formatCurrency(checkIn.estimatedSpendAmount, historyCurrency, intlLocale) })}`,
+          description: `${formatDateForDisplay(checkIn.date, intlLocale)} · ${t(`enum.checkInStatus.${checkIn.status}`)} · ${t('forecast.history.estimatedSpend', { amount: formatAmount(checkIn.estimatedSpendAmount, intlLocale) })}`,
           timestamp: checkIn.recordedAt,
         })),
         ...balanceCorrections.map((correction) => ({
           id: correction.id,
           title: t('forecast.history.balanceCorrection'),
-          description: `${formatDateForDisplay(correction.dateTime, intlLocale)} · ${correction.reason} · ${formatCurrency(correction.amount, historyCurrency, intlLocale)}`,
+          description: `${formatDateForDisplay(correction.dateTime, intlLocale)} · ${correction.reason} · ${formatAmount(correction.amount, intlLocale)}`,
           timestamp: correction.dateTime,
         })),
         ...optionalExpenses.map((expense) => ({
           id: expense.id,
           title: t('forecast.history.optionalExpense'),
-          description: `${formatDateForDisplay(expense.dateTime, intlLocale)} · ${formatCurrency(expense.amount, historyCurrency, intlLocale)}${expense.note ? ` · ${expense.note}` : ''}`,
+          description: `${formatDateForDisplay(expense.dateTime, intlLocale)} · ${formatAmount(expense.amount, intlLocale)}${expense.note ? ` · ${expense.note}` : ''}`,
           timestamp: expense.dateTime,
         })),
       ].sort((left, right) => toTimestamp(right.timestamp) - toTimestamp(left.timestamp)).slice(0, 10),
-    [balanceCorrections, dailyCheckIns, historyCurrency, intlLocale, optionalExpenses, t],
+    [balanceCorrections, dailyCheckIns, intlLocale, optionalExpenses, t],
   )
 
   if (status === 'loading' || status === 'idle') {
@@ -95,11 +94,11 @@ export function ForecastScreen() {
           {visibleDays.map((day) => (
             <li className={day.isRisky ? 'timeline-row timeline-row--danger' : 'timeline-row'} key={day.date}>
               <strong>{formatDateForDisplay(day.date, intlLocale)}</strong>
-              <span>{formatCurrency(day.endingBalance, settings.currency, intlLocale)}</span>
+              <span>{formatAmount(day.endingBalance, intlLocale)}</span>
               <span>
-                {day.inflowsTotal > 0 ? `+${formatCurrency(day.inflowsTotal, settings.currency, intlLocale)} ` : ''}
-                {day.outflowsTotal > 0 ? `-${formatCurrency(day.outflowsTotal, settings.currency, intlLocale)} ` : ''}
-                {day.optionalExpensesTotal > 0 ? `-${formatCurrency(day.optionalExpensesTotal, settings.currency, intlLocale)} ` : ''}
+                {day.inflowsTotal > 0 ? `+${formatAmount(day.inflowsTotal, intlLocale)} ` : ''}
+                {day.outflowsTotal > 0 ? `-${formatAmount(day.outflowsTotal, intlLocale)} ` : ''}
+                {day.optionalExpensesTotal > 0 ? `-${formatAmount(day.optionalExpensesTotal, intlLocale)} ` : ''}
               </span>
               {day.checkpointIds.length > 0 ? (
                 <span>

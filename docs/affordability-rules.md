@@ -34,7 +34,7 @@ Optional:
 2. Insert hypothetical immediate outflow for the purchase amount.
 3. Recalculate current balance estimate.
 4. Recalculate safe daily limit.
-5. Recalculate forecast until active window end and forecast horizon.
+5. Recalculate forecast across the calculation horizon and forecast horizon.
 6. Return result.
 
 ## Output
@@ -58,7 +58,7 @@ interface AffordabilityResult {
 
 A purchase is technically affordable if:
 
-- projected balance never goes below 0 inside the active window,
+- projected balance never goes below 0 inside the calculation horizon,
 - mandatory outflows can still be paid,
 - the active target reserve can still be met.
 
@@ -78,7 +78,7 @@ This distinction is important.
 Example:
 
 ```text
-You can technically buy this, but after that you will have only 3/day until payday.
+You can technically buy this, but after that you will have only 3/day across the protected horizon.
 ```
 
 ## Not affordable

@@ -85,7 +85,6 @@ export interface UpdateCategoryInput extends CreateCategoryInput {
 export interface UpdateSettingsInput {
   locale: Settings['locale']
   theme: Settings['theme']
-  currency: string
   activePlanningTargetId?: string
   roundingMode: RoundingMode
   reserveBuffer: number
@@ -210,7 +209,6 @@ function buildSettingsRecord(current: Settings, input: UpdateSettingsInput): Set
     ...current,
     locale: input.locale,
     theme: input.theme,
-    currency: input.currency.trim().toUpperCase(),
     activePlanningTargetId: input.activePlanningTargetId || undefined,
     roundingMode: input.roundingMode,
     reserveBuffer: input.reserveBuffer,

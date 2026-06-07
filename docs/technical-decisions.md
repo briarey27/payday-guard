@@ -111,6 +111,10 @@ Implementation constraints:
 - Model same-day check-in/correction ordering with `DailyCheckIn.recordedAt` and `BalanceCorrection.dateTime`.
 - Treat overdue planned outflows as danger states that require explicit user resolution.
 
+## Amount handling
+
+Amounts are plain numbers across storage, calculation, and UI. Do not add settings, schema fields, labels, symbols, or formatting styles that attach a money unit to an amount. The product assumes the user enters all amounts consistently in the unit they already use.
+
 ## Testing requirements
 
 Any change to calculation behavior must include tests.

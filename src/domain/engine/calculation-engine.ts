@@ -16,6 +16,7 @@ import {
   addMonths,
   compareDateKeys,
   diffInCalendarDays,
+  getDaysInMonth,
   listDateRange,
   parseDateKey,
   resolveMonthlyDate,
@@ -75,6 +76,12 @@ export interface PlanningWindow {
 }
 
 export interface SafeDailyLimitResult {
+  amount: number
+  divisor: number
+}
+
+interface DailyLimitCap {
+  kind: 'prefix' | 'recurring' | 'active_target'
   amount: number
   divisor: number
 }
@@ -183,7 +190,8 @@ function roundDailyAmount(value: number, roundingMode: RoundingMode) {
   const scaled = value * 100
 
   if (roundingMode === 'nearest') {
-    return Math.round(scaled) / 100
+    const rounded = Math.round(scaled) / 100
+    return rounded <= value ? rounded : Math.floor(scaled + 1e-9) / 100
   }
 
   return Math.floor(scaled + 1e-9) / 100
@@ -199,6 +207,75 @@ function getLastCorrection(corrections: BalanceCorrection[]) {
 
 function getReferenceStartDate(createdAt: string | undefined, fallbackDate: ISODateString) {
   return createdAt ? toDateKey(createdAt) : toDateKey(fallbackDate)
+}
+
+function maxDateKey(dates: ISODateString[]) {
+  return dates.reduce((latest, date) => (compareDateKeys(date, latest) > 0 ? date : latest))
+}
+
+function getMonthEnd(date: ISODateString) {
+  return addDays(addMonths(startOfMonth(date), 1), -1)
+}
+
+function getNextMonthlyDateOnOrAfter(dayOfMonth: number, today: ISODateString) {
+  const parsedToday = parseDateKey(today)
+  const thisMonthDate = resolveMonthlyDate(
+    parsedToday.getUTCFullYear(),
+    parsedToday.getUTCMonth() + 1,
+    dayOfMonth,
+  )
+
+  if (compareDateKeys(thisMonthDate, today) >= 0) {
+    return thisMonthDate
+  }
+
+  const nextMonth = parseDateKey(addMonths(startOfMonth(today), 1))
+  return resolveMonthlyDate(nextMonth.getUTCFullYear(), nextMonth.getUTCMonth() + 1, dayOfMonth)
+}
+
+function getSelectedPlanningCheckpointDate(input: FinancialPlanInput) {
+  const settings = getSettings(input.settings)
+  const today = toDateKey(input.today)
+
+  if (!settings.activePlanningTargetId) {
+    return null
+  }
+
+  const checkpoint = input.checkpoints.find(
+    (item) =>
+      item.id === settings.activePlanningTargetId &&
+      item.status === 'planned',
+  )
+
+  if (!checkpoint) {
+    return null
+  }
+
+  if (checkpoint.recurrence === 'monthly' && typeof checkpoint.dayOfMonth === 'number') {
+    return getNextMonthlyDateOnOrAfter(checkpoint.dayOfMonth, today)
+  }
+
+  return checkpoint.date ? toDateKey(checkpoint.date) : null
+}
+
+function getCalculationHorizonEnd(input: FinancialPlanInput) {
+  const settings = getSettings(input.settings)
+  const today = toDateKey(input.today)
+  const selectedCheckpointDate = getSelectedPlanningCheckpointDate(input)
+  const optionalExpenseDates = input.optionalExpenses.map((expense) => toDateKey(expense.dateTime))
+  const horizonDates = [
+    addDays(today, settings.forecastHorizonDays),
+    getMonthEnd(today),
+    selectedCheckpointDate ?? today,
+    ...optionalExpenseDates,
+  ]
+
+  return maxDateKey(horizonDates)
+}
+
+function getCalculationHorizonDays(input: FinancialPlanInput) {
+  const today = toDateKey(input.today)
+  return Math.max(0, diffInCalendarDays(getCalculationHorizonEnd(input), today))
 }
 
 function getMonthlyOccurrences(
@@ -239,11 +316,16 @@ function getMonthlyOccurrences(
 
 export function buildCheckpointOccurrences(
   input: FinancialPlanInput,
-  horizonDays = getSettings(input.settings).forecastHorizonDays,
+  horizonDays = getCalculationHorizonDays(input),
 ): CheckpointOccurrence[] {
   const today = toDateKey(input.today)
   const forecastEnd = addDays(today, horizonDays)
-  const rangeStart = addDays(today, -horizonDays)
+  const selectedCheckpointDate = getSelectedPlanningCheckpointDate(input)
+  const defaultRangeStart = addDays(today, -horizonDays)
+  const rangeStart =
+    selectedCheckpointDate && compareDateKeys(selectedCheckpointDate, defaultRangeStart) < 0
+      ? selectedCheckpointDate
+      : defaultRangeStart
   const occurrences: CheckpointOccurrence[] = []
 
   for (const checkpoint of input.checkpoints) {
@@ -353,11 +435,24 @@ function getCompletedOccurrencesAfterAnchor(
   anchor: BalanceCorrection,
   today: ISODateString,
 ) {
+  const anchorDate = toDateKey(anchor.dateTime)
+
   return occurrences.filter(
-    (occurrence) =>
-      occurrence.status === 'completed' &&
-      compareDateKeys(occurrence.date, today) <= 0 &&
-      isAfterTimestamp(occurrence.source.updatedAt, anchor.dateTime),
+    (occurrence) => {
+      if (occurrence.status !== 'completed' || compareDateKeys(occurrence.date, today) > 0) {
+        return false
+      }
+
+      if (compareDateKeys(occurrence.date, anchorDate) < 0) {
+        return false
+      }
+
+      if (compareDateKeys(occurrence.date, anchorDate) > 0) {
+        return true
+      }
+
+      return isAfterTimestamp(occurrence.source.updatedAt, anchor.dateTime)
+    },
   )
 }
 
@@ -573,33 +668,58 @@ export function getActivePlanningWindow(input: FinancialPlanInput): PlanningWind
   }
 }
 
-function isSpendingDay(date: ISODateString, today: ISODateString, windowEnd: ISODateString, settings: Settings) {
-  if (compareDateKeys(windowEnd, date) === 0) {
-    return compareDateKeys(date, today) === 0
-  }
-
+function isSpendingDay(date: ISODateString, today: ISODateString, spendingEnd: ISODateString, settings: Settings) {
   if (!settings.includeTodayAsSpendDay && compareDateKeys(date, today) === 0) {
     return false
   }
 
-  return compareDateKeys(date, windowEnd) < 0
+  return compareDateKeys(date, today) >= 0 && compareDateKeys(date, spendingEnd) <= 0
 }
 
-function getSpendingDivisor(today: ISODateString, windowEnd: ISODateString, settings: Settings) {
-  if (compareDateKeys(windowEnd, today) === 0) {
-    return 1
+function getSpendDaysCountThroughDate(today: ISODateString, date: ISODateString, settings: Settings) {
+  let count = 0
+
+  for (const spendDate of listDateRange(today, date)) {
+    if (isSpendingDay(spendDate, today, date, settings)) {
+      count += 1
+    }
   }
 
-  const distance = diffInCalendarDays(windowEnd, today)
-  return Math.max(1, settings.includeTodayAsSpendDay ? distance : distance - 1)
+  return Math.max(1, count)
 }
 
-function getOverduePlannedOutflows(occurrences: CheckpointOccurrence[], today: ISODateString) {
-  return occurrences.filter(
-    (occurrence) =>
-      occurrence.effect === 'outflow' &&
-      occurrence.status === 'planned' &&
-      compareDateKeys(occurrence.date, today) < 0,
+function minDateKey(left: ISODateString, right: ISODateString) {
+  return compareDateKeys(left, right) <= 0 ? left : right
+}
+
+function checkpointToOccurrence(checkpoint: FinancialCheckpoint, date: ISODateString): CheckpointOccurrence {
+  return {
+    id: `${checkpoint.id}:${date}`,
+    checkpointId: checkpoint.id,
+    title: checkpoint.title,
+    kind: checkpoint.kind,
+    effect: checkpoint.effect,
+    amount: checkpoint.amount,
+    date,
+    priority: checkpoint.priority,
+    status: checkpoint.status,
+    source: checkpoint,
+  }
+}
+
+function getOverduePlannedOutflows(input: FinancialPlanInput, today: ISODateString) {
+  return sortByDate(
+    input.checkpoints
+      .filter(
+        (checkpoint) =>
+          checkpoint.recurrence === 'none' &&
+          checkpoint.effect === 'outflow' &&
+          checkpoint.status === 'planned' &&
+          checkpoint.date &&
+          compareDateKeys(toDateKey(checkpoint.date), today) < 0,
+      )
+      .map((checkpoint) => checkpointToOccurrence(checkpoint, toDateKey(checkpoint.date ?? today))),
+    (occurrence) => occurrence.date,
   )
 }
 
@@ -709,8 +829,220 @@ function simulateDailyLimit(input: {
   })
 }
 
-function isCandidateValid(forecast: DailyForecastItem[]) {
-  return forecast.every((day) => day.endingBalance >= 0 && day.projectedSurplus >= 0)
+function getMonthlyCheckpoints(input: FinancialPlanInput) {
+  return input.checkpoints.filter(
+    (checkpoint) =>
+      checkpoint.status === 'planned' &&
+      checkpoint.recurrence === 'monthly' &&
+      typeof checkpoint.dayOfMonth === 'number',
+  )
+}
+
+function isInMonth(date: ISODateString, monthStart: ISODateString) {
+  const nextMonthStart = addMonths(monthStart, 1)
+  return compareDateKeys(date, monthStart) >= 0 && compareDateKeys(date, nextMonthStart) < 0
+}
+
+function shouldIncludeOneTimeCheckpointInMonthlyPool(
+  checkpoint: FinancialCheckpoint,
+  monthStart: ISODateString,
+) {
+  if (
+    checkpoint.recurrence !== 'none' ||
+    !checkpoint.date ||
+    checkpoint.status === 'skipped' ||
+    checkpoint.status === 'archived' ||
+    !isInMonth(toDateKey(checkpoint.date), monthStart)
+  ) {
+    return false
+  }
+
+  return true
+}
+
+function getOneTimeCheckpointsInMonthlyPool(input: FinancialPlanInput, today: ISODateString) {
+  const monthStart = startOfMonth(today)
+  return input.checkpoints.filter((checkpoint) =>
+    shouldIncludeOneTimeCheckpointInMonthlyPool(checkpoint, monthStart),
+  )
+}
+
+function getRecurringPeriodCap(
+  input: FinancialPlanInput,
+  settings: Settings,
+  today: ISODateString,
+): DailyLimitCap | null {
+  const monthlyCheckpoints = getMonthlyCheckpoints(input)
+  const monthlyInflows = monthlyCheckpoints.filter((checkpoint) => checkpoint.effect === 'inflow')
+
+  if (monthlyInflows.length === 0) {
+    return null
+  }
+
+  const parsedToday = parseDateKey(today)
+  const daysInMonth = getDaysInMonth(parsedToday.getUTCFullYear(), parsedToday.getUTCMonth() + 1)
+  const oneTimeCheckpoints = getOneTimeCheckpointsInMonthlyPool(input, today)
+  const oneTimeInflows = oneTimeCheckpoints.filter((checkpoint) => checkpoint.effect === 'inflow')
+  const oneTimeOutflows = oneTimeCheckpoints.filter((checkpoint) => checkpoint.effect === 'outflow')
+  const monthlyActiveReserve = monthlyCheckpoints.find(
+    (checkpoint) =>
+      checkpoint.id === settings.activePlanningTargetId &&
+      checkpoint.effect === 'target_reserve' &&
+      checkpoint.status === 'planned',
+  )
+  const oneTimeActiveReserve = oneTimeCheckpoints.find(
+    (checkpoint) =>
+      checkpoint.id === settings.activePlanningTargetId &&
+      checkpoint.effect === 'target_reserve' &&
+      checkpoint.status === 'planned',
+  )
+  const monthlyNet =
+    sumAmounts(monthlyInflows, (checkpoint) => checkpoint.amount) -
+    sumAmounts(
+      monthlyCheckpoints.filter((checkpoint) => checkpoint.effect === 'outflow'),
+      (checkpoint) => checkpoint.amount,
+    ) -
+    (monthlyActiveReserve?.amount ?? 0)
+  const currentMonthOneTimeNet =
+    sumAmounts(oneTimeInflows, (checkpoint) => checkpoint.amount) -
+    sumAmounts(oneTimeOutflows, (checkpoint) => checkpoint.amount) -
+    (oneTimeActiveReserve?.amount ?? 0)
+
+  return {
+    kind: 'recurring',
+    amount: (monthlyNet + currentMonthOneTimeNet) / daysInMonth,
+    divisor: daysInMonth,
+  }
+}
+
+function getFutureOptionalExpenses(
+  input: FinancialPlanInput,
+  today: ISODateString,
+  horizonEnd: ISODateString,
+) {
+  return input.optionalExpenses.filter(
+    (expense) =>
+      compareDateKeys(toDateKey(expense.dateTime), today) > 0 &&
+      compareDateKeys(toDateKey(expense.dateTime), horizonEnd) <= 0,
+  )
+}
+
+function getRequiredAvailableByDate(input: {
+  date: ISODateString
+  today: ISODateString
+  settings: Settings
+  balance: BalanceEstimate
+  activeTarget: CheckpointOccurrence | null
+  overdueProtectedTotal: number
+  inflows: CheckpointOccurrence[]
+  outflows: CheckpointOccurrence[]
+  optionalExpenses: OptionalExpense[]
+}) {
+  return (
+    input.balance.amount +
+    sumAmounts(
+      input.inflows.filter((occurrence) => compareDateKeys(occurrence.date, input.date) <= 0),
+      (occurrence) => occurrence.amount,
+    ) -
+    sumAmounts(
+      input.outflows.filter((occurrence) => compareDateKeys(occurrence.date, input.date) <= 0),
+      (occurrence) => occurrence.amount,
+    ) -
+    sumAmounts(
+      input.optionalExpenses.filter((expense) => compareDateKeys(toDateKey(expense.dateTime), input.date) <= 0),
+      (expense) => expense.amount,
+    ) -
+    getActiveTargetRequirement(input.activeTarget, input.date, input.today) -
+    input.overdueProtectedTotal -
+    input.settings.reserveBuffer
+  )
+}
+
+function getDailyLimitCapForDate(input: {
+  kind: DailyLimitCap['kind']
+  date: ISODateString
+  spendingEnd: ISODateString
+  today: ISODateString
+  settings: Settings
+  balance: BalanceEstimate
+  activeTarget: CheckpointOccurrence | null
+  overdueProtectedTotal: number
+  inflows: CheckpointOccurrence[]
+  outflows: CheckpointOccurrence[]
+  optionalExpenses: OptionalExpense[]
+}): DailyLimitCap {
+  const divisor = getSpendDaysCountThroughDate(input.today, minDateKey(input.date, input.spendingEnd), input.settings)
+  return {
+    kind: input.kind,
+    amount: getRequiredAvailableByDate(input) / divisor,
+    divisor,
+  }
+}
+
+function getPrefixLiquidityCap(input: {
+  today: ISODateString
+  horizonEnd: ISODateString
+  spendingEnd: ISODateString
+  settings: Settings
+  balance: BalanceEstimate
+  activeTarget: CheckpointOccurrence | null
+  overdueProtectedTotal: number
+  inflows: CheckpointOccurrence[]
+  outflows: CheckpointOccurrence[]
+  optionalExpenses: OptionalExpense[]
+}) {
+  return listDateRange(input.today, input.horizonEnd).reduce<DailyLimitCap | null>((lowestCap, date) => {
+    const cap = getDailyLimitCapForDate({ ...input, kind: 'prefix', date })
+    return !lowestCap || cap.amount < lowestCap.amount ? cap : lowestCap
+  }, null)
+}
+
+function getActiveTargetCap(input: {
+  today: ISODateString
+  spendingEnd: ISODateString
+  settings: Settings
+  balance: BalanceEstimate
+  activeTarget: CheckpointOccurrence | null
+  overdueProtectedTotal: number
+  inflows: CheckpointOccurrence[]
+  outflows: CheckpointOccurrence[]
+  optionalExpenses: OptionalExpense[]
+}) {
+  if (!input.activeTarget) {
+    return null
+  }
+
+  const targetDate =
+    compareDateKeys(input.activeTarget.date, input.today) < 0 ? input.today : input.activeTarget.date
+  return getDailyLimitCapForDate({
+    ...input,
+    kind: 'active_target',
+    date: targetDate,
+  })
+}
+
+function selectLowestCap(caps: DailyLimitCap[]) {
+  return caps.reduce((lowestCap, cap) => (cap.amount < lowestCap.amount ? cap : lowestCap))
+}
+
+function hasMonthlyRecurringIncome(input: FinancialPlanInput) {
+  return getMonthlyCheckpoints(input).some((checkpoint) => checkpoint.effect === 'inflow')
+}
+
+function getDailySpendingEnd(
+  input: FinancialPlanInput,
+  planningWindow: PlanningWindow,
+  horizonEnd: ISODateString,
+) {
+  if (planningWindow.mode === 'fallback') {
+    return horizonEnd
+  }
+
+  if (planningWindow.mode === 'survival' && hasMonthlyRecurringIncome(input)) {
+    return horizonEnd
+  }
+
+  return planningWindow.endDate
 }
 
 export function calculateSafeDailyLimit(input: FinancialPlanInput): SafeDailyLimitResult {
@@ -723,47 +1055,50 @@ export function calculateSafeDailyLimit(input: FinancialPlanInput): SafeDailyLim
   }
 
   const planningWindow = getActivePlanningWindow(input)
-  const occurrences = buildCheckpointOccurrences(input)
+  const horizonEnd = maxDateKey([getCalculationHorizonEnd(input), planningWindow.endDate])
+  const spendingEnd = getDailySpendingEnd(input, planningWindow, horizonEnd)
+  const horizonDays = diffInCalendarDays(horizonEnd, today)
+  const occurrences = buildCheckpointOccurrences(input, horizonDays)
   const activeTarget = getActiveTargetOccurrence(occurrences, settings, today)
   const overdueProtectedTotal = sumAmounts(
-    getOverduePlannedOutflows(occurrences, today),
+    getOverduePlannedOutflows(input, today),
     (occurrence) => occurrence.amount,
   )
-  const divisor = getSpendingDivisor(today, planningWindow.endDate, settings)
-  const windowInflows = getWindowInflows(occurrences, today, planningWindow.endDate)
-  const windowOutflows = getWindowOutflows(occurrences, today, planningWindow.endDate)
-  let low = 0
-  let high = Math.max(0, balance.amount + sumAmounts(windowInflows, (occurrence) => occurrence.amount))
-
-  for (let index = 0; index < 48; index += 1) {
-    const candidate = (low + high) / 2
-    const forecast = simulateDailyLimit({
-      today,
-      windowEnd: planningWindow.endDate,
-      settings,
-      startingBalance: balance.amount,
-      candidateDailyLimit: candidate,
-      activeTarget,
-      overdueProtectedTotal,
-      inflows: windowInflows,
-      outflows: windowOutflows,
-      optionalExpenses: input.optionalExpenses.filter(
-        (expense) =>
-          compareDateKeys(toDateKey(expense.dateTime), today) > 0 &&
-          compareDateKeys(toDateKey(expense.dateTime), planningWindow.endDate) <= 0,
-      ),
-    })
-
-    if (isCandidateValid(forecast)) {
-      low = candidate
-    } else {
-      high = candidate
-    }
-  }
+  const inflows = getWindowInflows(occurrences, today, horizonEnd)
+  const outflows = getWindowOutflows(occurrences, today, horizonEnd)
+  const optionalExpenses = getFutureOptionalExpenses(input, today, horizonEnd)
+  const prefixLiquidityCap = getPrefixLiquidityCap({
+    today,
+    horizonEnd,
+    spendingEnd,
+    settings,
+    balance,
+    activeTarget,
+    overdueProtectedTotal,
+    inflows,
+    outflows,
+    optionalExpenses,
+  })
+  const activeTargetCap = getActiveTargetCap({
+    today,
+    spendingEnd,
+    settings,
+    balance,
+    activeTarget,
+    overdueProtectedTotal,
+    inflows,
+    outflows,
+    optionalExpenses,
+  })
+  const recurringPeriodCap = getRecurringPeriodCap(input, settings, today)
+  const caps = [prefixLiquidityCap, activeTargetCap, recurringPeriodCap].filter(
+    (cap): cap is DailyLimitCap => cap !== null,
+  )
+  const selectedLimit = selectLowestCap(caps)
 
   return {
-    amount: roundDailyAmount(low, settings.roundingMode),
-    divisor,
+    amount: roundDailyAmount(Math.max(0, selectedLimit.amount), settings.roundingMode),
+    divisor: selectedLimit.divisor,
   }
 }
 
@@ -772,18 +1107,20 @@ export function buildDailyForecast(input: FinancialPlanInput): DailyForecastItem
   const today = toDateKey(input.today)
   const balance = getCurrentBalanceEstimate(input)
   const planningWindow = getActivePlanningWindow(input)
-  const occurrences = buildCheckpointOccurrences(input)
+  const horizonEnd = maxDateKey([getCalculationHorizonEnd(input), planningWindow.endDate])
+  const spendingEnd = getDailySpendingEnd(input, planningWindow, horizonEnd)
+  const horizonDays = diffInCalendarDays(horizonEnd, today)
+  const occurrences = buildCheckpointOccurrences(input, horizonDays)
   const activeTarget = getActiveTargetOccurrence(occurrences, settings, today)
   const overdueProtectedTotal = sumAmounts(
-    getOverduePlannedOutflows(occurrences, today),
+    getOverduePlannedOutflows(input, today),
     (occurrence) => occurrence.amount,
   )
   const dailyLimit = calculateSafeDailyLimit(input)
-  const horizonEnd = addDays(today, settings.forecastHorizonDays)
 
   return simulateDailyLimit({
     today,
-    windowEnd: planningWindow.endDate,
+    windowEnd: spendingEnd,
     horizonEnd,
     settings,
     startingBalance: balance.amount,
@@ -792,11 +1129,7 @@ export function buildDailyForecast(input: FinancialPlanInput): DailyForecastItem
     overdueProtectedTotal,
     inflows: getWindowInflows(occurrences, today, horizonEnd),
     outflows: getWindowOutflows(occurrences, today, horizonEnd),
-    optionalExpenses: input.optionalExpenses.filter(
-      (expense) =>
-        compareDateKeys(toDateKey(expense.dateTime), today) > 0 &&
-        compareDateKeys(toDateKey(expense.dateTime), horizonEnd) <= 0,
-    ),
+    optionalExpenses: getFutureOptionalExpenses(input, today, horizonEnd),
   })
 }
 
@@ -821,8 +1154,7 @@ export function getRiskState(input: FinancialPlanInput): RiskState {
   const today = toDateKey(input.today)
   const balance = getCurrentBalanceEstimate(input)
   const forecast = buildDailyForecast(input)
-  const occurrences = buildCheckpointOccurrences(input)
-  const overduePlannedOutflows = getOverduePlannedOutflows(occurrences, today)
+  const overduePlannedOutflows = getOverduePlannedOutflows(input, today)
   const firstNegativeDate = getFirstNegativeDate(forecast)
   const firstRiskyDate = getFirstRiskyDate(forecast)
   const warningReasons: string[] = []
@@ -867,9 +1199,11 @@ export function createFinancialPlan(input: FinancialPlanInput): CalculationSnaps
   const today = toDateKey(input.today)
   const balance = getCurrentBalanceEstimate(input)
   const planningWindow = getActivePlanningWindow(input)
-  const occurrences = buildCheckpointOccurrences(input)
+  const horizonEnd = maxDateKey([getCalculationHorizonEnd(input), planningWindow.endDate])
+  const horizonDays = diffInCalendarDays(horizonEnd, today)
+  const occurrences = buildCheckpointOccurrences(input, horizonDays)
   const activeTargetReserve = getActiveTargetOccurrence(occurrences, settings, today)
-  const overduePlannedOutflows = getOverduePlannedOutflows(occurrences, today)
+  const overduePlannedOutflows = getOverduePlannedOutflows(input, today)
   const dailyLimit = calculateSafeDailyLimit(input)
   const forecast = buildDailyForecast(input)
   const riskState = getRiskState(input)
@@ -963,17 +1297,15 @@ export function simulatePurchase(
     optionalExpenses: [...state.optionalExpenses, buildHypotheticalExpense(purchase, today)],
   }
   const after = createFinancialPlan(nextState)
-  const activeWindowForecast = after.forecast.filter(
-    (day) => compareDateKeys(day.date, after.planningWindow.endDate) <= 0,
-  )
-  const firstNegativeDate = getFirstNegativeDate(activeWindowForecast)
-  const firstRiskyDay = activeWindowForecast.find((day) => day.isRisky)
-  const minProjectedSurplusAfterPurchase = getMinProjectedSurplus(activeWindowForecast)
+  const firstNegativeDate = getFirstNegativeDate(after.forecast)
+  const firstRiskyDay = after.forecast.find((day) => day.isRisky)
+  const minProjectedSurplusAfterPurchase = getMinProjectedSurplus(after.forecast)
   const isTechnicallyAffordable = firstNegativeDate === null && firstRiskyDay === undefined
   const isPracticallyDangerous =
     isTechnicallyAffordable &&
     (after.dailySafeLimit < settings.lowDailyThreshold ||
       minProjectedSurplusAfterPurchase <= settings.reserveBuffer)
+  const protectedHorizonEnd = after.forecast.at(-1)?.date ?? after.planningWindow.endDate
 
   return {
     amount,
@@ -986,8 +1318,8 @@ export function simulatePurchase(
     firstNegativeDate: firstNegativeDate ?? undefined,
     affectedCheckpointId: firstRiskyDay?.checkpointIds[0],
     message: isTechnicallyAffordable
-      ? `If you spend ${amount} now, your daily limit becomes ${after.dailySafeLimit} until ${after.planningWindow.endDate}.`
-      : `This creates a shortfall on ${firstNegativeDate ?? firstRiskyDay?.date ?? after.planningWindow.endDate}.`,
+      ? `If you spend ${amount} now, your daily limit becomes ${after.dailySafeLimit} through ${protectedHorizonEnd}.`
+      : `This creates a shortfall on ${firstNegativeDate ?? firstRiskyDay?.date ?? protectedHorizonEnd}.`,
     snapshot: after,
   }
 }

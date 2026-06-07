@@ -14,7 +14,7 @@ import type {
 import { Screen } from '@/shared/ui/Screen'
 import type { TranslateFn } from '@/shared/i18n/messages'
 import { useI18n } from '@/shared/i18n/useI18n'
-import { formatAmount, formatCurrency } from '@/shared/lib/format'
+import { formatAmount } from '@/shared/lib/format'
 import { addDays, formatDateForDisplay, todayKey } from '@/shared/lib/date'
 
 function readNumber(value: string) {
@@ -84,7 +84,6 @@ export function TodayScreen() {
   const [rescheduleDates, setRescheduleDates] = useState<Record<string, string>>({})
   const [notice, setNotice] = useState<string | null>(null)
 
-  const currency = settings?.currency ?? 'EUR'
   const today = todayKey()
   const upcomingCheckpoints = useMemo(
     () =>
@@ -371,7 +370,7 @@ export function TodayScreen() {
     >
       <article className="hero-card">
         <p className="hero-card__label">{t('today.hero.label')}</p>
-        <p className="hero-card__value">{formatCurrency(snapshot.dailySafeLimit, currency, intlLocale)}</p>
+        <p className="hero-card__value">{formatAmount(snapshot.dailySafeLimit, intlLocale)}</p>
         <div className="hero-card__meta">
           <span>{snapshot.planningWindow.mode}</span>
           <span>{t('today.hero.until', { date: formatDateForDisplay(snapshot.planningWindow.endDate, intlLocale) })}</span>
@@ -383,12 +382,12 @@ export function TodayScreen() {
       <section className="card-grid">
         <article className="card">
           <p className="eyebrow">{t('today.balance.eyebrow')}</p>
-          <h3>{formatCurrency(snapshot.currentBalance, currency, intlLocale)}</h3>
+          <h3>{formatAmount(snapshot.currentBalance, intlLocale)}</h3>
           <p>{t('today.balance.confidence', { confidence: t(`enum.balanceConfidence.${snapshot.balanceConfidence}`) })}</p>
         </article>
         <article className="card">
           <p className="eyebrow">{t('today.protected.eyebrow')}</p>
-          <h3>{formatCurrency(snapshot.protectedAmount, currency, intlLocale)}</h3>
+          <h3>{formatAmount(snapshot.protectedAmount, intlLocale)}</h3>
           <p>{t('today.protected.minimumSurplus', { amount: formatAmount(snapshot.minProjectedSurplus, intlLocale) })}</p>
         </article>
       </section>
@@ -398,7 +397,7 @@ export function TodayScreen() {
         <h3>{boundaryCheckpoint?.title ?? (snapshot.planningWindow.nextInflowDate ? t('today.planningTarget.nextIncome') : t('today.planningTarget.fallback'))}</h3>
         <p>{t('today.planningTarget.windowEnds', { date: formatDateForDisplay(snapshot.planningWindow.endDate, intlLocale) })}</p>
         {snapshot.activeTargetReserve ? (
-          <p>{t('today.planningTarget.protectedReserve', { amount: formatCurrency(snapshot.activeTargetReserve.amount, currency, intlLocale) })}</p>
+          <p>{t('today.planningTarget.protectedReserve', { amount: formatAmount(snapshot.activeTargetReserve.amount, intlLocale) })}</p>
         ) : null}
       </article>
 
@@ -420,7 +419,7 @@ export function TodayScreen() {
               <li key={occurrence.id}>
                 <strong>{occurrence.title}</strong>
                 <span>{t('today.overdue.amountLine', {
-                  amount: formatCurrency(occurrence.amount, currency, intlLocale),
+                  amount: formatAmount(occurrence.amount, intlLocale),
                   date: formatDateForDisplay(occurrence.date, intlLocale),
                 })}</span>
                 <div className="action-row">
@@ -473,7 +472,7 @@ export function TodayScreen() {
             <div className="segmented-actions">
               {[5, 10, 25, 50].map((amount) => (
                 <button className="ghost-button" key={amount} type="button" onClick={() => setCheckInDelta(String(amount))}>
-                  {formatCurrency(amount, currency, intlLocale)}
+                  {formatAmount(amount, intlLocale)}
                 </button>
               ))}
             </div>
@@ -500,7 +499,7 @@ export function TodayScreen() {
           <div className={`notice notice--${affordabilityResult.isTechnicallyAffordable ? 'safe' : 'danger'}`}>
             <strong>{affordabilityResult.isTechnicallyAffordable ? t('today.affordability.technicallyAffordable') : t('today.affordability.notAffordable')}</strong>
             <p>{localizeMessage(affordabilityResult.message)}</p>
-            <p>{t('today.affordability.newLimit', { amount: formatCurrency(affordabilityResult.dailyLimitAfterPurchase, currency, intlLocale) })}</p>
+            <p>{t('today.affordability.newLimit', { amount: formatAmount(affordabilityResult.dailyLimitAfterPurchase, intlLocale) })}</p>
             {affordabilityResult.isPracticallyDangerous ? <p>{t('today.affordability.practicalWarning')}</p> : null}
             <button className="ghost-button" onClick={handleSavePurchase} type="button">{t('today.affordability.saveAsExpense')}</button>
           </div>
@@ -575,7 +574,7 @@ export function TodayScreen() {
               <li key={checkpoint.id}>
                 <strong>{checkpoint.title}</strong>
                 <span>{describeCheckpointDate(checkpoint, t, intlLocale)}</span>
-                <span>{formatCurrency(checkpoint.amount, currency, intlLocale)}</span>
+                <span>{formatAmount(checkpoint.amount, intlLocale)}</span>
               </li>
             ))}
           </ul>

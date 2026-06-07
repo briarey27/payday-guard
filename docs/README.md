@@ -8,7 +8,7 @@ The product direction is now **check-in-first**, not expense-tracking-first.
 
 The app answers one question:
 
-> How much can the user safely spend today to reach the next important financial checkpoint?
+> How much can the user safely spend today without breaking mandatory outflows and protected reserves in the current calculation horizon?
 
 A checkpoint can be:
 - next payday,
@@ -17,6 +17,9 @@ A checkpoint can be:
 - mandatory bill,
 - savings goal,
 - custom financial date.
+
+The next payday is an important checkpoint for orientation, but it does not stop the calculation horizon.
+The safe daily limit must still account for mandatory outflows and active reserves later in the current month and forecast horizon.
 
 ## Product model
 
@@ -28,6 +31,8 @@ Primary interaction:
 3. user does a short daily check-in,
 4. user occasionally corrects real balance,
 5. user can test a purchase through "Can I afford it?".
+
+All money amounts are plain numbers. The app does not ask for or display money symbols or money codes; users enter amounts in the unit they already use in daily life.
 
 ## Documentation priority
 

@@ -28,6 +28,8 @@ Before changing business logic, read:
 - Before finishing each stage, check `git status` for untracked files.
 - If a created or changed file belongs in the repository, add it to git instead of leaving it untracked.
 - If a file should stay local-only, say that explicitly in the report.
+- Do not run e2e tests as part of the normal end-of-task verification.
+- Run e2e tests only when the user explicitly asks for them.
 
 ## Semantic search workflow
 - Before reading a large number of files, use grepai first.
@@ -50,3 +52,6 @@ A task is complete only if:
 - relevant tests pass,
 - types are valid,
 - docs are updated when behavior changes.
+
+Default verification should use simple checks such as lint, typecheck, unit tests, and build when relevant.
+E2E tests are outside the default verification path and require an explicit user command.

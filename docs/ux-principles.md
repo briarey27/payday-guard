@@ -74,6 +74,8 @@ The user needs clear numbers:
 - next checkpoint,
 - new limit after purchase.
 
+Amounts must appear as plain numbers. Do not show money symbols or money codes in labels, settings, summaries, forecast rows, or action buttons.
+
 ## 9. Privacy is a feature
 
 The product should clearly communicate:

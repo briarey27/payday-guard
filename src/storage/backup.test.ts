@@ -24,6 +24,7 @@ describe('storage backup JSON utilities', () => {
 
     expect(parsed.version).toBe(3)
     expect(parsed.settings[0]?.id).toBe('default')
+    expect(parsed.settings[0]).not.toHaveProperty('currency')
     expect(parsed.categories).toHaveLength(SYSTEM_CATEGORIES.length)
   })
 

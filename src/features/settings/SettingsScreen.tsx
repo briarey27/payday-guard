@@ -7,13 +7,12 @@ import type { AppLocale, FinancialCheckpoint, Settings } from '@/domain/types'
 import { Screen } from '@/shared/ui/Screen'
 import { createTranslator } from '@/shared/i18n/messages'
 import { useI18n } from '@/shared/i18n/useI18n'
-import { formatCurrency } from '@/shared/lib/format'
+import { formatAmount } from '@/shared/lib/format'
 import { addDays, formatDateForDisplay, todayKey } from '@/shared/lib/date'
 
 function toSettingsDraft(settings: Settings) {
   return {
     locale: settings.locale,
-    currency: settings.currency,
     reserveBuffer: String(settings.reserveBuffer),
     lowDailyThreshold: String(settings.lowDailyThreshold),
     forecastHorizonDays: String(settings.forecastHorizonDays),
@@ -78,7 +77,6 @@ export function SettingsScreen() {
     await updateSettings({
       locale: effectiveDraft.locale,
       theme: readySettings.theme,
-      currency: effectiveDraft.currency,
       activePlanningTargetId: effectiveDraft.activePlanningTargetId || undefined,
       roundingMode: effectiveDraft.roundingMode,
       reserveBuffer: readNumber(effectiveDraft.reserveBuffer),
@@ -133,7 +131,6 @@ export function SettingsScreen() {
       await updateSettings({
         locale: readySettings.locale,
         theme: readySettings.theme,
-        currency: readySettings.currency,
         activePlanningTargetId: undefined,
         roundingMode: readySettings.roundingMode,
         reserveBuffer: readySettings.reserveBuffer,
@@ -180,7 +177,7 @@ export function SettingsScreen() {
         <div className="card">
           <p className="eyebrow">{t('settings.optionalExpenses')}</p>
           <h3>{optionalExpenses.length}</h3>
-          <p>{formatCurrency(optionalExpenses.reduce((sum, item) => sum + item.amount, 0), readySettings.currency, intlLocale)}</p>
+          <p>{formatAmount(optionalExpenses.reduce((sum, item) => sum + item.amount, 0), intlLocale)}</p>
         </div>
       </article>
 
@@ -193,10 +190,6 @@ export function SettingsScreen() {
             <option value="en">{t('language.en')}</option>
             <option value="ru">{t('language.ru')}</option>
           </select>
-        </label>
-        <label>
-          {t('settings.currency')}
-          <input value={effectiveDraft.currency} onChange={(event) => setDraft({ ...effectiveDraft, currency: event.target.value })} />
         </label>
         <label>
           {t('settings.activeTarget')}
@@ -253,7 +246,7 @@ export function SettingsScreen() {
                   {t(`enum.status.${checkpoint.status}`)}
                   {readySettings.activePlanningTargetId === checkpoint.id ? ` · ${t('settings.activeTargetSuffix')}` : ''}
                 </span>
-                <span>{formatCurrency(checkpoint.amount, readySettings.currency, intlLocale)}</span>
+                <span>{formatAmount(checkpoint.amount, intlLocale)}</span>
                 {checkpoint.status === 'planned' ? (
                   <div className="action-row">
                     <button className="ghost-button" type="button" onClick={() => void handleResolveCheckpoint(checkpoint, 'completed')}>{t('common.completed')}</button>
@@ -292,7 +285,7 @@ export function SettingsScreen() {
               <li key={checkpoint.id}>
                 <strong>{checkpoint.title}</strong>
                 <span>{checkpoint.date ? formatDateForDisplay(checkpoint.date, intlLocale) : t('common.noDate')}</span>
-                <span>{formatCurrency(checkpoint.amount, readySettings.currency, intlLocale)}</span>
+                <span>{formatAmount(checkpoint.amount, intlLocale)}</span>
                 <button className="ghost-button" type="button" onClick={() => void handleResolveCheckpoint(checkpoint, 'completed')}>{t('common.completed')}</button>
                 <button className="ghost-button" type="button" onClick={() => void handleResolveCheckpoint(checkpoint, 'skipped')}>{t('common.skipped')}</button>
                 <button className="ghost-button" type="button" onClick={() => void handleResolveCheckpoint(checkpoint, 'archived')}>{t('common.archived')}</button>

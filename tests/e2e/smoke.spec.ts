@@ -36,6 +36,7 @@ async function completeFirstSetup(
   await page.getByRole('button', { name: 'Save setup' }).click()
 
   await expect(page.getByText('Safe to spend today')).toBeVisible()
+  await expect(page.locator('.hero-card__value')).toHaveText(/^[\d.,\s]+$/)
 }
 
 async function waitForServiceWorker(page: Page) {
@@ -61,6 +62,7 @@ test('completes first setup and persists the nearest active planning target', as
 
   await openPrimaryNav(page, 'Settings')
   await expect(page.getByRole('heading', { exact: true, name: 'Settings' })).toBeVisible()
+  await expect(page.getByLabel('Currency')).toHaveCount(0)
   await expect(cardByText(page, 'Records')).toContainText('2 checkpoints')
   await expect(cardByText(page, 'Records')).toContainText('1 corrections, 0 check-ins')
 })
@@ -167,6 +169,7 @@ test('exports a backup with the check-in-first tables', async ({ page }) => {
   expect(payload.dailyCheckIns).toHaveLength(0)
   expect(payload.optionalExpenses).toHaveLength(0)
   expect(payload.settings[0]?.activePlanningTargetId).toBeTruthy()
+  expect(payload.settings[0]).not.toHaveProperty('currency')
 
   await backupTextarea.fill('{')
   await page.getByRole('button', { name: 'Import backup' }).click()

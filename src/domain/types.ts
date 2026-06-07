@@ -100,7 +100,6 @@ export interface Settings {
   id: 'default'
   locale: AppLocale
   theme: AppTheme
-  currency: string
   activePlanningTargetId?: string
   reserveBuffer: number
   lowDailyThreshold: number

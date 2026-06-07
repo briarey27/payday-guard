@@ -98,7 +98,6 @@ const settingsSchema = z.object({
   id: z.literal('default'),
   locale: z.enum(['en', 'ru', 'es']).default('en'),
   theme: z.enum(['light', 'dark']).default('light'),
-  currency: z.string(),
   activePlanningTargetId: z.string().optional(),
   reserveBuffer: z.number(),
   lowDailyThreshold: z.number(),

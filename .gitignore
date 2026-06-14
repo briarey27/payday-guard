@@ -30,6 +30,7 @@ yarn-error.log*
 .eslintcache
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+.grepai/
 
 # Editor files
 .idea/
@@ -42,5 +43,3 @@ vite.config.ts.timestamp-*
 # OS files
 .DS_Store
 Thumbs.db
-.grepai/*
-!.grepai/config.yaml

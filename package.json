@@ -5,8 +5,13 @@
   "type": "module",
   "packageManager": "pnpm@10.33.0",
   "scripts": {
+    "ai:grepai:start": "bash ./scripts/dev/start-grepai.sh",
+    "ai:grepai:status": "grepai watch --status",
+    "ai:grepai:stop": "grepai watch --stop",
     "ai:ollama:start": "bash ./scripts/dev/start-ollama.sh",
     "dev": "vite",
+    "dev:ai": "pnpm run ai:ollama:start && pnpm run ai:grepai:start && vite",
+    "dev:ai:status": "pnpm run ai:grepai:status",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",

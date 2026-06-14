@@ -21,9 +21,10 @@ import { DEFAULT_SETTINGS } from '@/domain/constants'
 import {
   exportBackupJson as exportLocalBackupJson,
   importBackupJson as importLocalBackupJson,
+  resetAppData as resetLocalAppData,
 } from '@/storage/backup'
 import type { AppDataSnapshot } from '@/storage/contracts'
-import { ensureBootstrapData } from '@/storage/bootstrap'
+import { clearBootstrapResetMarker, ensureBootstrapData } from '@/storage/bootstrap'
 import { repositories } from '@/storage/repositories'
 import { detectPreferredLocale } from '@/shared/i18n/locales'
 import { compareDateKeys, toDateKey, todayKey } from '@/shared/lib/date'
@@ -498,4 +499,13 @@ export async function importAppBackupJson(
   referenceDate = todayKey(),
 ): Promise<AppDataWithPlan> {
   return writeAndReload(() => importLocalBackupJson(json), referenceDate)
+}
+
+export async function resetAppDataAndRecalculate(
+  referenceDate = todayKey(),
+): Promise<AppDataWithPlan> {
+  clearBootstrapResetMarker()
+  await resetLocalAppData()
+
+  return reloadWithPlan(referenceDate)
 }

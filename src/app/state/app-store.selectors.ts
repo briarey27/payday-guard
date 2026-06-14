@@ -37,6 +37,7 @@ export const appStoreSelectors = {
   isSaving: createStateSelector('isSaving'),
   optionalExpenses: createStateSelector('optionalExpenses'),
   refresh: createActionSelector('refresh'),
+  resetAppData: createActionSelector('resetAppData'),
   saveDailyCheckIn: createActionSelector('saveDailyCheckIn'),
   settings: createStateSelector('settings'),
   simulatePurchase: createActionSelector('simulatePurchase'),

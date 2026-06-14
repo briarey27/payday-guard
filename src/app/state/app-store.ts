@@ -14,6 +14,7 @@ import {
   exportAppBackupJson,
   importAppBackupJson,
   loadAppDataWithPlan,
+  resetAppDataAndRecalculate,
   saveDailyCheckInAndRecalculate,
   simulatePurchaseWithPlan,
   type AppDataWithPlan,
@@ -192,6 +193,14 @@ export const useAppStore = create<AppStore>((set) => {
       await runMutation(() => importAppBackupJson(json), {
         errorFallbackMessage: 'Unknown backup import error',
         onSuccess: { affordabilityResult: null },
+      })
+    },
+    resetAppData: async () => {
+      await runMutation(() => resetAppDataAndRecalculate(), {
+        before: { isSaving: true },
+        errorFallbackMessage: 'Unable to reset local app data.',
+        onError: { isSaving: false },
+        onSuccess: { affordabilityResult: null, isSaving: false },
       })
     },
     simulatePurchase: async (input) => {

@@ -110,6 +110,14 @@ export interface RiskState {
   firstRiskyDate: ISODateString | null
 }
 
+export interface RecurringMonthlySummary {
+  incomeTotal: number
+  outflowTotal: number
+  targetReserveTotal: number
+  net: number
+  shortfall: number
+}
+
 export interface CalculationSnapshot {
   today: ISODateString
   setupIncomplete: boolean
@@ -130,6 +138,7 @@ export interface CalculationSnapshot {
   firstNegativeDate: ISODateString | null
   firstRiskyDate: ISODateString | null
   minProjectedSurplus: number
+  recurringMonthly: RecurringMonthlySummary
   forecast: DailyForecastItem[]
 }
 
@@ -867,6 +876,36 @@ function getOneTimeCheckpointsInMonthlyPool(input: FinancialPlanInput, today: IS
   )
 }
 
+function getRecurringMonthlySummary(input: FinancialPlanInput, settings: Settings): RecurringMonthlySummary {
+  const monthlyCheckpoints = getMonthlyCheckpoints(input)
+  const incomeTotal = sumAmounts(
+    monthlyCheckpoints.filter((checkpoint) => checkpoint.effect === 'inflow'),
+    (checkpoint) => checkpoint.amount,
+  )
+  const outflowTotal = sumAmounts(
+    monthlyCheckpoints.filter((checkpoint) => checkpoint.effect === 'outflow'),
+    (checkpoint) => checkpoint.amount,
+  )
+  const targetReserveTotal = sumAmounts(
+    monthlyCheckpoints.filter(
+      (checkpoint) =>
+        checkpoint.id === settings.activePlanningTargetId &&
+        checkpoint.effect === 'target_reserve' &&
+        checkpoint.status === 'planned',
+    ),
+    (checkpoint) => checkpoint.amount,
+  )
+  const net = incomeTotal - outflowTotal - targetReserveTotal
+
+  return {
+    incomeTotal,
+    outflowTotal,
+    targetReserveTotal,
+    net,
+    shortfall: Math.max(0, Math.round(Math.abs(Math.min(0, net)) * 100) / 100),
+  }
+}
+
 function getRecurringPeriodCap(
   input: FinancialPlanInput,
   settings: Settings,
@@ -884,25 +923,13 @@ function getRecurringPeriodCap(
   const oneTimeCheckpoints = getOneTimeCheckpointsInMonthlyPool(input, today)
   const oneTimeInflows = oneTimeCheckpoints.filter((checkpoint) => checkpoint.effect === 'inflow')
   const oneTimeOutflows = oneTimeCheckpoints.filter((checkpoint) => checkpoint.effect === 'outflow')
-  const monthlyActiveReserve = monthlyCheckpoints.find(
-    (checkpoint) =>
-      checkpoint.id === settings.activePlanningTargetId &&
-      checkpoint.effect === 'target_reserve' &&
-      checkpoint.status === 'planned',
-  )
   const oneTimeActiveReserve = oneTimeCheckpoints.find(
     (checkpoint) =>
       checkpoint.id === settings.activePlanningTargetId &&
       checkpoint.effect === 'target_reserve' &&
       checkpoint.status === 'planned',
   )
-  const monthlyNet =
-    sumAmounts(monthlyInflows, (checkpoint) => checkpoint.amount) -
-    sumAmounts(
-      monthlyCheckpoints.filter((checkpoint) => checkpoint.effect === 'outflow'),
-      (checkpoint) => checkpoint.amount,
-    ) -
-    (monthlyActiveReserve?.amount ?? 0)
+  const monthlyNet = getRecurringMonthlySummary(input, settings).net
   const currentMonthOneTimeNet =
     sumAmounts(oneTimeInflows, (checkpoint) => checkpoint.amount) -
     sumAmounts(oneTimeOutflows, (checkpoint) => checkpoint.amount) -
@@ -1160,9 +1187,17 @@ export function getRiskState(input: FinancialPlanInput): RiskState {
   const warningReasons: string[] = []
   const dangerReasons: string[] = []
   const dailyLimit = calculateSafeDailyLimit(input)
+  const hasRecurringIncome = hasMonthlyRecurringIncome(input)
+  const recurringMonthly = getRecurringMonthlySummary(input, settings)
 
   if (balance.setupIncomplete) {
     dangerReasons.push('Current balance is missing.')
+  }
+
+  if (hasRecurringIncome && recurringMonthly.shortfall > 0) {
+    dangerReasons.push(
+      `Monthly recurring checkpoints spend ${recurringMonthly.shortfall} more than monthly recurring income.`,
+    )
   }
 
   if (firstNegativeDate) {
@@ -1207,6 +1242,7 @@ export function createFinancialPlan(input: FinancialPlanInput): CalculationSnaps
   const dailyLimit = calculateSafeDailyLimit(input)
   const forecast = buildDailyForecast(input)
   const riskState = getRiskState(input)
+  const recurringMonthly = getRecurringMonthlySummary(input, settings)
   const protectedAmount =
     settings.reserveBuffer +
     sumAmounts(overduePlannedOutflows, (occurrence) => occurrence.amount) +
@@ -1232,6 +1268,7 @@ export function createFinancialPlan(input: FinancialPlanInput): CalculationSnaps
     firstNegativeDate: riskState.firstNegativeDate,
     firstRiskyDate: riskState.firstRiskyDate,
     minProjectedSurplus: getMinProjectedSurplus(forecast),
+    recurringMonthly,
     forecast,
   }
 }

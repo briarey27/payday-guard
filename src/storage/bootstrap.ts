@@ -14,6 +14,16 @@ function getResetStorage() {
   }
 }
 
+export function clearBootstrapResetMarker() {
+  const storage = getResetStorage()
+
+  if (!storage) {
+    return
+  }
+
+  storage.removeItem(RESET_STORAGE_KEY)
+}
+
 async function resetLegacyDataOnce() {
   const storage = getResetStorage()
 

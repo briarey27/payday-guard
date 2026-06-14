@@ -122,6 +122,22 @@ const backupPayloadSchema: z.ZodType<BackupPayload> = z.object({
   settings: z.array(settingsSchema),
 })
 
+function getAppTables() {
+  return [
+    appDatabase.financialCheckpoints,
+    appDatabase.dailyCheckIns,
+    appDatabase.balanceCorrections,
+    appDatabase.optionalExpenses,
+    appDatabase.affordabilityChecks,
+    appDatabase.categories,
+    appDatabase.settings,
+  ]
+}
+
+async function clearAppTables(tables: ReturnType<typeof getAppTables>) {
+  await Promise.all(tables.map((table) => table.clear()))
+}
+
 export async function exportBackup(): Promise<BackupPayload> {
   const [
     financialCheckpoints,
@@ -185,28 +201,22 @@ export function snapshotToBackupPayload(snapshot: AppDataSnapshot): BackupPayloa
   }
 }
 
+export async function resetAppData() {
+  const tables = getAppTables()
+
+  await appDatabase.transaction('rw', tables, async () => {
+    await clearAppTables(tables)
+  })
+}
+
 export async function importBackup(payload: BackupPayload) {
+  const tables = getAppTables()
+
   await appDatabase.transaction(
     'rw',
-    [
-      appDatabase.financialCheckpoints,
-      appDatabase.dailyCheckIns,
-      appDatabase.balanceCorrections,
-      appDatabase.optionalExpenses,
-      appDatabase.affordabilityChecks,
-      appDatabase.categories,
-      appDatabase.settings,
-    ],
+    tables,
     async () => {
-      await Promise.all([
-        appDatabase.financialCheckpoints.clear(),
-        appDatabase.dailyCheckIns.clear(),
-        appDatabase.balanceCorrections.clear(),
-        appDatabase.optionalExpenses.clear(),
-        appDatabase.affordabilityChecks.clear(),
-        appDatabase.categories.clear(),
-        appDatabase.settings.clear(),
-      ])
+      await clearAppTables(tables)
 
       await Promise.all([
         appDatabase.financialCheckpoints.bulkPut(payload.financialCheckpoints),

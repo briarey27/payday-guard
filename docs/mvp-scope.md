@@ -15,6 +15,7 @@ The MVP must prove or disprove this behavioral hypothesis:
 - Enter current balance.
 - Add next income/payday.
 - Add mandatory payments.
+- Treat first setup income/payday and first protected payment as monthly by default, using the selected dates as the next occurrence and day-of-month template.
 - Add optional savings goal.
 - Select one active planning target when using goal mode.
 - Choose daily low-limit threshold.

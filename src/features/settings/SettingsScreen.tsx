@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react'
+import { type ChangeEvent, type FormEvent, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useAppStore } from '@/app/state/app-store'
@@ -29,6 +29,20 @@ function readNumber(value: string) {
   return Number.isFinite(parsed) ? parsed : 0
 }
 
+function readTextFile(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+
+    reader.addEventListener('load', () => {
+      resolve(typeof reader.result === 'string' ? reader.result : '')
+    })
+    reader.addEventListener('error', () => {
+      reject(reader.error ?? new Error('Unable to read backup file.'))
+    })
+    reader.readAsText(file)
+  })
+}
+
 export function SettingsScreen() {
   const { intlLocale, localizeMessage, t } = useI18n()
   const settings = useAppStore(appStoreSelectors.settings)
@@ -41,12 +55,14 @@ export function SettingsScreen() {
   const deleteCheckpoint = useAppStore(appStoreSelectors.deleteCheckpoint)
   const exportBackupJson = useAppStore(appStoreSelectors.exportBackupJson)
   const importBackupJson = useAppStore(appStoreSelectors.importBackupJson)
+  const resetAppData = useAppStore(appStoreSelectors.resetAppData)
   const actionErrorMessage = useAppStore(appStoreSelectors.actionErrorMessage)
+  const isSaving = useAppStore(appStoreSelectors.isSaving)
 
   const [draft, setDraft] = useState(() => settings ? toSettingsDraft(settings) : null)
-  const [backupJson, setBackupJson] = useState('')
   const [rescheduleDates, setRescheduleDates] = useState<Record<string, string>>({})
   const [notice, setNotice] = useState<string | null>(null)
+  const backupFileInputRef = useRef<HTMLInputElement>(null)
 
   if (!settings) {
     return <div className="card">{t('message.settingsNotLoaded')}</div>
@@ -148,15 +164,44 @@ export function SettingsScreen() {
 
   async function handleExport() {
     const json = await exportBackupJson()
-    setBackupJson(json)
+    const url = globalThis.URL.createObjectURL(new Blob([json], { type: 'application/json' }))
+    const link = document.createElement('a')
+
+    link.href = url
+    link.download = `payday-guard-backup-${new Date().toISOString().slice(0, 10)}.json`
+    document.body.append(link)
+    link.click()
+    link.remove()
+    globalThis.URL.revokeObjectURL(url)
     setNotice(t('message.backupExported'))
   }
 
-  async function handleImport(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  async function handleImportFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+
+    if (!file) {
+      return
+    }
+
     try {
-      await importBackupJson(backupJson)
+      await importBackupJson(await readTextFile(file))
       setNotice(t('message.backupImported'))
+    } catch {
+      setNotice(null)
+    }
+  }
+
+  async function handleResetAppData() {
+    if (!globalThis.confirm(t('settings.reset.confirm'))) {
+      return
+    }
+
+    try {
+      await resetAppData()
+      setDraft(null)
+      setRescheduleDates({})
+      setNotice(t('message.appReset'))
     } catch {
       setNotice(null)
     }
@@ -307,16 +352,36 @@ export function SettingsScreen() {
         )}
       </article>
 
-      <form className="card form-grid" onSubmit={handleImport}>
+      <article className="card form-grid">
         <p className="eyebrow">{t('settings.backup.eyebrow')}</p>
         <h3>{t('settings.backup.title')}</h3>
-        <button className="ghost-button" type="button" onClick={() => void handleExport()}>{t('settings.backup.export')}</button>
-        <label>
-          {t('settings.backup.json')}
-          <textarea value={backupJson} rows={8} onChange={(event) => setBackupJson(event.target.value)} />
-        </label>
-        <button className="action-button" type="submit">{t('settings.backup.import')}</button>
-      </form>
+        <div className="settings-inline-actions">
+          <button className="ghost-button" type="button" onClick={() => void handleExport()}>{t('settings.backup.export')}</button>
+          <button className="action-button" type="button" onClick={() => backupFileInputRef.current?.click()}>{t('settings.backup.import')}</button>
+        </div>
+        <input
+          ref={backupFileInputRef}
+          aria-label={t('settings.backup.file')}
+          className="sr-only"
+          type="file"
+          accept=".json,application/json"
+          onChange={(event) => void handleImportFile(event)}
+        />
+      </article>
+
+      <article className="card form-grid">
+        <p className="eyebrow">{t('settings.reset.eyebrow')}</p>
+        <h3>{t('settings.reset.title')}</h3>
+        <p className="muted-copy">{t('settings.reset.description')}</p>
+        <button
+          className="action-button action-button--danger"
+          disabled={isSaving}
+          type="button"
+          onClick={() => void handleResetAppData()}
+        >
+          {t('settings.reset.button')}
+        </button>
+      </article>
 
       {notice ? <p className="notice notice--safe">{notice}</p> : null}
       {actionErrorMessage ? <p className="notice notice--danger">{localizeMessage(actionErrorMessage)}</p> : null}

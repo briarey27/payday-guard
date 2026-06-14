@@ -492,6 +492,61 @@ describe('check-in-first calculation engine', () => {
     expect(snapshot.planningWindow.nextInflowDate).toBe('2026-05-15')
   })
 
+  it('marks structurally negative monthly recurring plans as danger', () => {
+    const snapshot = calculateFinancialSnapshot(makeInput({
+      today: '2026-06-07',
+      balanceCorrections: [makeCorrection({ amount: 140, dateTime: '2026-06-07T09:00:00.000Z' })],
+      checkpoints: [
+        makeCheckpoint({
+          id: 'salary',
+          kind: 'income',
+          effect: 'inflow',
+          amount: 120,
+          recurrence: 'monthly',
+          dayOfMonth: 10,
+          createdAt: '2026-06-07T09:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'rent',
+          kind: 'rent',
+          effect: 'outflow',
+          amount: 120,
+          recurrence: 'monthly',
+          dayOfMonth: 12,
+          priority: 'critical',
+          createdAt: '2026-06-07T09:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'credit-a',
+          kind: 'debt_payment',
+          effect: 'outflow',
+          amount: 80,
+          recurrence: 'monthly',
+          dayOfMonth: 18,
+          priority: 'critical',
+          createdAt: '2026-06-07T09:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'credit-b',
+          kind: 'bill',
+          effect: 'outflow',
+          amount: 51,
+          recurrence: 'monthly',
+          dayOfMonth: 25,
+          priority: 'high',
+          createdAt: '2026-06-07T09:00:00.000Z',
+        }),
+      ],
+    }))
+
+    expect(snapshot.dailySafeLimit).toBe(0)
+    expect(snapshot.riskLevel).toBe('danger')
+    expect(snapshot.recurringMonthly.incomeTotal).toBe(120)
+    expect(snapshot.recurringMonthly.outflowTotal).toBe(251)
+    expect(snapshot.recurringMonthly.shortfall).toBe(131)
+    expect(snapshot.dangerReasons).toContain('Monthly recurring checkpoints spend 131 more than monthly recurring income.')
+  })
+
   it('reserves first-half surplus for known second-half monthly shortfalls', () => {
     const snapshot = calculateFinancialSnapshot(makeInput({
       today: '2026-06-05',

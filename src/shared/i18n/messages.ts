@@ -76,6 +76,8 @@ const messages: Record<AppLocale, Record<string, string>> = {
     'message.addTitleAmount': 'Add a title and amount above 0.',
     'message.backupExported': 'Backup exported.',
     'message.backupImported': 'Backup imported.',
+    'message.appReset': 'App reset.',
+    'message.appResetFailed': 'Unable to reset local app data.',
     'message.balanceUpdated': 'Balance updated.',
     'message.categoryDuplicate': 'A category with this name already exists.',
     'message.categoryInUse': 'This category is already used by saved expenses.',
@@ -106,10 +108,10 @@ const messages: Record<AppLocale, Record<string, string>> = {
     'settings.activeTarget': 'Active planning target',
     'settings.activeTargetSuffix': 'active target',
     'settings.backup.eyebrow': 'Backup',
-    'settings.backup.import': 'Import backup',
-    'settings.backup.json': 'Backup JSON',
+    'settings.backup.file': 'Backup JSON file',
+    'settings.backup.import': 'Import',
     'settings.backup.title': 'Export or import JSON',
-    'settings.backup.export': 'Export backup',
+    'settings.backup.export': 'Export',
     'settings.checkpointMeta': '{date} · {effect} · {status}',
     'settings.forecastHorizonDays': 'Forecast horizon days',
     'settings.includeTodayAsSpendDay': 'Include today as spend day',
@@ -124,6 +126,11 @@ const messages: Record<AppLocale, Record<string, string>> = {
     'settings.recordsCount': '{count} checkpoints',
     'settings.recordsSummary': '{corrections} corrections, {checkIns} check-ins',
     'settings.reserveBuffer': 'Reserve buffer',
+    'settings.reset.button': 'Reset app',
+    'settings.reset.confirm': 'Reset Payday Guard? This will permanently delete all local data, settings, and history. This cannot be undone.',
+    'settings.reset.description': 'Delete every local record and return Payday Guard to a fresh install state.',
+    'settings.reset.eyebrow': 'Reset',
+    'settings.reset.title': 'Start over',
     'settings.rules': 'Rules',
     'settings.rulesTitle': 'Daily limit settings',
     'settings.saveSettings': 'Save settings',
@@ -168,6 +175,11 @@ const messages: Record<AppLocale, Record<string, string>> = {
     'today.hero.noFutureIncome': 'No future income or active target is scheduled.',
     'today.hero.spendDays': '{count} spend days',
     'today.hero.until': 'Until {date}',
+    'today.monthlyShortfall.body': 'Your current balance may cover nearby dates, but the repeating plan loses money each month. Keep today’s safe limit at 0 until income, payments, or dates change.',
+    'today.monthlyShortfall.eyebrow': 'Monthly gap',
+    'today.monthlyShortfall.income': 'Monthly income',
+    'today.monthlyShortfall.payments': 'Monthly payments',
+    'today.monthlyShortfall.title': 'Recurring plan is short by {amount}/month',
     'today.overdue.amountLine': '{date} · {amount}',
     'today.overdue.eyebrow': 'Resolve overdue payment',
     'today.overdue.title': 'These amounts stay protected',
@@ -180,14 +192,15 @@ const messages: Record<AppLocale, Record<string, string>> = {
     'today.protected.minimumSurplus': 'Minimum surplus: {amount}',
     'today.risk.currentBalanceMissing': 'Current balance is missing.',
     'today.risk.lowDailyLimit': 'Daily safe limit is below the configured low threshold.',
+    'today.risk.monthlyRecurringShortfall': 'Monthly recurring payments are higher than monthly recurring income by {amount}.',
     'today.risk.overduePayment': 'An overdue planned payment needs resolution.',
     'today.risk.projectedNegative': 'Projected balance turns negative on {date}.',
     'today.risk.protectedUnavailable': 'Protected money is not available on {date}.',
     'today.setup.currentBalance': 'Current balance',
-    'today.setup.incomeAmount': 'Next income amount',
-    'today.setup.incomeDate': 'Next income date',
-    'today.setup.paymentAmount': 'Payment amount',
-    'today.setup.paymentDate': 'Payment date',
+    'today.setup.incomeAmount': 'Next monthly income amount',
+    'today.setup.incomeDate': 'Next monthly income date',
+    'today.setup.paymentAmount': 'Monthly payment amount',
+    'today.setup.paymentDate': 'Next monthly payment date',
     'today.setup.paymentTitle': 'First protected payment',
     'today.setup.reserveAmount': 'Reserve amount',
     'today.setup.reserveDate': 'Reserve date',
@@ -267,6 +280,8 @@ const messages: Record<AppLocale, Record<string, string>> = {
     'message.addTitleAmount': 'Добавьте название и сумму больше 0.',
     'message.backupExported': 'Резервная копия экспортирована.',
     'message.backupImported': 'Резервная копия импортирована.',
+    'message.appReset': 'Приложение сброшено.',
+    'message.appResetFailed': 'Не удалось сбросить локальные данные приложения.',
     'message.balanceUpdated': 'Баланс обновлён.',
     'message.categoryDuplicate': 'Категория с таким названием уже существует.',
     'message.categoryInUse': 'Эта категория уже используется в сохранённых расходах.',
@@ -297,9 +312,9 @@ const messages: Record<AppLocale, Record<string, string>> = {
     'settings.activeTarget': 'Активная цель планирования',
     'settings.activeTargetSuffix': 'активная цель',
     'settings.backup.eyebrow': 'Резервная копия',
-    'settings.backup.export': 'Экспортировать копию',
-    'settings.backup.import': 'Импортировать копию',
-    'settings.backup.json': 'JSON резервной копии',
+    'settings.backup.export': 'Экспорт',
+    'settings.backup.file': 'Файл JSON резервной копии',
+    'settings.backup.import': 'Импорт',
     'settings.backup.title': 'Экспорт или импорт JSON',
     'settings.checkpointMeta': '{date} · {effect} · {status}',
     'settings.forecastHorizonDays': 'Горизонт прогноза в днях',
@@ -315,6 +330,11 @@ const messages: Record<AppLocale, Record<string, string>> = {
     'settings.recordsCount': 'Чекпоинтов: {count}',
     'settings.recordsSummary': 'Коррекций: {corrections}, чек-инов: {checkIns}',
     'settings.reserveBuffer': 'Резервный буфер',
+    'settings.reset.button': 'Сбросить приложение',
+    'settings.reset.confirm': 'Сбросить Payday Guard? Все локальные данные, настройки и история будут удалены навсегда. Это действие нельзя отменить.',
+    'settings.reset.description': 'Удаляет все локальные записи и возвращает Payday Guard к состоянию новой установки.',
+    'settings.reset.eyebrow': 'Сброс',
+    'settings.reset.title': 'Начать заново',
     'settings.rules': 'Правила',
     'settings.rulesTitle': 'Настройки дневного лимита',
     'settings.saveSettings': 'Сохранить настройки',
@@ -359,6 +379,11 @@ const messages: Record<AppLocale, Record<string, string>> = {
     'today.hero.noFutureIncome': 'Нет будущего дохода или активной цели планирования.',
     'today.hero.spendDays': 'Дней трат: {count}',
     'today.hero.until': 'До {date}',
+    'today.monthlyShortfall.body': 'Текущий баланс может временно закрыть ближайшие даты, но повторяющийся план теряет деньги каждый месяц. Безопасный лимит остаётся 0, пока не изменятся доход, платежи или даты.',
+    'today.monthlyShortfall.eyebrow': 'Месячный разрыв',
+    'today.monthlyShortfall.income': 'Ежемесячный доход',
+    'today.monthlyShortfall.payments': 'Ежемесячные платежи',
+    'today.monthlyShortfall.title': 'Повторяющийся план не сходится на {amount} в месяц',
     'today.overdue.amountLine': '{date} · {amount}',
     'today.overdue.eyebrow': 'Разобрать просроченный платёж',
     'today.overdue.title': 'Эта сумма остаётся защищённой',
@@ -371,14 +396,15 @@ const messages: Record<AppLocale, Record<string, string>> = {
     'today.protected.minimumSurplus': 'Минимальный запас: {amount}',
     'today.risk.currentBalanceMissing': 'Не указан текущий баланс.',
     'today.risk.lowDailyLimit': 'Дневной безопасный лимит ниже заданного порога.',
+    'today.risk.monthlyRecurringShortfall': 'Ежемесячные платежи больше ежемесячного дохода на {amount}.',
     'today.risk.overduePayment': 'Просроченный плановый платёж требует решения.',
     'today.risk.projectedNegative': 'Прогнозный баланс станет отрицательным к {date}.',
     'today.risk.protectedUnavailable': 'Защищённых денег не хватает к {date}.',
     'today.setup.currentBalance': 'Текущий баланс',
-    'today.setup.incomeAmount': 'Сумма следующего дохода',
-    'today.setup.incomeDate': 'Дата следующего дохода',
-    'today.setup.paymentAmount': 'Сумма платежа',
-    'today.setup.paymentDate': 'Дата платежа',
+    'today.setup.incomeAmount': 'Сумма ежемесячного дохода',
+    'today.setup.incomeDate': 'Ближайшая дата ежемесячного дохода',
+    'today.setup.paymentAmount': 'Сумма ежемесячного платежа',
+    'today.setup.paymentDate': 'Ближайшая дата ежемесячного платежа',
     'today.setup.paymentTitle': 'Первый защищённый платёж',
     'today.setup.reserveAmount': 'Сумма резерва',
     'today.setup.reserveDate': 'Дата резерва',
@@ -420,6 +446,19 @@ function localizeDate(date: string, locale: AppLocale) {
   return formatDateForDisplay(date, resolveIntlLocale(locale))
 }
 
+function localizeAmount(amount: string, locale: AppLocale) {
+  const parsed = Number(amount)
+
+  if (!Number.isFinite(parsed)) {
+    return amount
+  }
+
+  return new Intl.NumberFormat(resolveIntlLocale(locale), {
+    maximumFractionDigits: 2,
+    minimumFractionDigits: Number.isInteger(parsed) ? 0 : 2,
+  }).format(parsed)
+}
+
 export function localizeAppMessage(message: string, locale: AppLocale, t: TranslateFn) {
   if (message === 'Unknown startup error' || message === 'Unknown refresh error') {
     return t('status.loadError')
@@ -431,6 +470,15 @@ export function localizeAppMessage(message: string, locale: AppLocale, t: Transl
 
   if (message === 'Daily safe limit is below the configured low threshold.') {
     return t('today.risk.lowDailyLimit')
+  }
+
+  const monthlyRecurringShortfallMatch = message.match(
+    /^Monthly recurring checkpoints spend (.+) more than monthly recurring income\.$/,
+  )
+  if (monthlyRecurringShortfallMatch) {
+    return t('today.risk.monthlyRecurringShortfall', {
+      amount: localizeAmount(monthlyRecurringShortfallMatch[1] ?? '', locale),
+    })
   }
 
   if (message === 'No future income or active target is scheduled.') {
@@ -471,6 +519,10 @@ export function localizeAppMessage(message: string, locale: AppLocale, t: Transl
 
   if (message === 'Settings are not loaded yet.') {
     return t('message.settingsNotLoaded')
+  }
+
+  if (message === 'Unable to reset local app data.') {
+    return t('message.appResetFailed')
   }
 
   const projectedNegativeMatch = message.match(/^Projected balance turns negative on (.+)\.$/)

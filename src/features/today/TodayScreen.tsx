@@ -15,11 +15,15 @@ import { Screen } from '@/shared/ui/Screen'
 import type { TranslateFn } from '@/shared/i18n/messages'
 import { useI18n } from '@/shared/i18n/useI18n'
 import { formatAmount } from '@/shared/lib/format'
-import { addDays, formatDateForDisplay, todayKey } from '@/shared/lib/date'
+import { addDays, formatDateForDisplay, parseDateKey, todayKey } from '@/shared/lib/date'
 
 function readNumber(value: string) {
   const parsed = Number(value)
   return Number.isFinite(parsed) ? parsed : 0
+}
+
+function getDayOfMonth(date: string) {
+  return parseDateKey(date).getUTCDate()
 }
 
 function getCheckpointKind(effect: CheckpointEffect, priority: CheckpointPriority): CheckpointKind {
@@ -128,8 +132,8 @@ export function TodayScreen() {
         kind: 'income',
         effect: 'inflow',
         amount: incomeAmount,
-        date: setupIncomeDate,
-        recurrence: 'none',
+        dayOfMonth: getDayOfMonth(setupIncomeDate),
+        recurrence: 'monthly',
         priority: 'critical',
       },
       {
@@ -137,8 +141,8 @@ export function TodayScreen() {
         kind: 'mandatory_payment',
         effect: 'outflow',
         amount: paymentAmount,
-        date: setupPaymentDate,
-        recurrence: 'none',
+        dayOfMonth: getDayOfMonth(setupPaymentDate),
+        recurrence: 'monthly',
         priority: 'critical',
       },
     ]
@@ -378,6 +382,26 @@ export function TodayScreen() {
         </div>
         <span className={`risk-pill risk-pill--${snapshot.riskLevel}`}>{t(`enum.riskLevel.${snapshot.riskLevel}`)}</span>
       </article>
+
+      {snapshot.recurringMonthly.shortfall > 0 ? (
+        <article className="monthly-shortfall-alert">
+          <p className="eyebrow">{t('today.monthlyShortfall.eyebrow')}</p>
+          <h3>{t('today.monthlyShortfall.title', {
+            amount: formatAmount(snapshot.recurringMonthly.shortfall, intlLocale),
+          })}</h3>
+          <p>{t('today.monthlyShortfall.body')}</p>
+          <dl className="monthly-shortfall-alert__numbers">
+            <div>
+              <dt>{t('today.monthlyShortfall.income')}</dt>
+              <dd>{formatAmount(snapshot.recurringMonthly.incomeTotal, intlLocale)}</dd>
+            </div>
+            <div>
+              <dt>{t('today.monthlyShortfall.payments')}</dt>
+              <dd>{formatAmount(snapshot.recurringMonthly.outflowTotal + snapshot.recurringMonthly.targetReserveTotal, intlLocale)}</dd>
+            </div>
+          </dl>
+        </article>
+      ) : null}
 
       <section className="card-grid">
         <article className="card">

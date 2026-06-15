@@ -1,6 +1,3 @@
-import { Link } from 'react-router-dom'
-
-import { Screen } from '@/shared/ui/Screen'
 import { SettingsBackupPanel } from '@/features/settings/components/SettingsBackupPanel'
 import { SettingsCheckpointsCard } from '@/features/settings/components/SettingsCheckpointsCard'
 import { SettingsFeedback } from '@/features/settings/components/SettingsFeedback'
@@ -19,11 +16,7 @@ export function SettingsScreen() {
   }
 
   return (
-    <Screen
-      title={t('screen.settings.title')}
-      subtitle={t('screen.settings.subtitle')}
-      aside={<Link className="ghost-button" to="/">{t('nav.today')}</Link>}
-    >
+    <>
       <SettingsSummaryCards i18n={controller.i18n} records={controller.records} />
       <SettingsRulesForm i18n={controller.i18n} settingsForm={controller.settingsForm} />
       <SettingsCheckpointsCard
@@ -39,6 +32,6 @@ export function SettingsScreen() {
         i18n={controller.i18n}
         notice={controller.notice}
       />
-    </Screen>
+    </>
   )
 }

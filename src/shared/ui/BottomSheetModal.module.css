@@ -12,6 +12,8 @@
   border: 0;
   background: var(--color-overlay);
   cursor: pointer;
+  opacity: 1;
+  transition: opacity 240ms ease;
 }
 
 .sheet {
@@ -28,11 +30,25 @@
   background: var(--color-bg-soft);
   box-shadow: 0 -18px 50px var(--color-shadow);
   transform: translateY(var(--sheet-drag-offset, 0));
-  transition: transform 180ms ease;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .sheetDragging {
   transition: none;
+}
+
+.sheet[data-state='opening'],
+.sheet[data-state='closing'] {
+  transform: translateY(calc(100% + 1.5rem));
+}
+
+.sheet[data-state='open'] {
+  transform: translateY(var(--sheet-drag-offset, 0));
+}
+
+.root[data-state='opening'] .backdrop,
+.root[data-state='closing'] .backdrop {
+  opacity: 0;
 }
 
 .header {

@@ -18,7 +18,7 @@ A checkpoint can be:
 - savings goal,
 - custom financial date.
 
-The next payday is an important checkpoint for orientation, but it does not stop the calculation horizon.
+The next payday is an orientation checkpoint, but it does not stop the calculation horizon.
 The safe daily limit must still account for mandatory outflows and active reserves later in the current month and forecast horizon.
 
 ## Product model
@@ -26,7 +26,7 @@ The safe daily limit must still account for mandatory outflows and active reserv
 The MVP should not require the user to log every purchase.
 
 Primary interaction:
-1. user sets balance and important financial checkpoints,
+1. user sets balance and financial checkpoints,
 2. app calculates a daily safe limit,
 3. user does a short daily check-in,
 4. user occasionally corrects real balance,

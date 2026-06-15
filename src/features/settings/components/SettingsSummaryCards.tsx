@@ -1,5 +1,6 @@
 import type { SettingsScreenController } from '@/features/settings/hooks/useSettingsScreenController'
 import { formatAmount } from '@/shared/lib/format'
+import { Eyebrow } from '@/shared/ui/Typography'
 
 import styles from '../SettingsScreen.module.css'
 
@@ -14,7 +15,7 @@ export function SettingsSummaryCards({ i18n, records }: SettingsSummaryCardsProp
   return (
     <article className={styles.cardGrid}>
       <div className="card">
-        <p className="eyebrow">{t('settings.records')}</p>
+        <Eyebrow>{t('settings.records')}</Eyebrow>
         <h3>{t('settings.recordsCount', { count: records.checkpointsCount })}</h3>
         <p>{t('settings.recordsSummary', {
           checkIns: records.dailyCheckInsCount,
@@ -22,7 +23,7 @@ export function SettingsSummaryCards({ i18n, records }: SettingsSummaryCardsProp
         })}</p>
       </div>
       <div className="card">
-        <p className="eyebrow">{t('settings.optionalExpenses')}</p>
+        <Eyebrow>{t('settings.optionalExpenses')}</Eyebrow>
         <h3>{records.optionalExpensesCount}</h3>
         <p>{formatAmount(records.optionalExpensesTotal, intlLocale)}</p>
       </div>

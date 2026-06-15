@@ -22,14 +22,14 @@ describe('storage backup JSON utilities', () => {
     const json = serializeBackup(payload)
     const parsed = parseBackupJson(json)
 
-    expect(parsed.version).toBe(3)
+    expect(parsed.version).toBe(4)
     expect(parsed.settings[0]?.id).toBe('default')
     expect(parsed.settings[0]).not.toHaveProperty('currency')
     expect(parsed.categories).toHaveLength(SYSTEM_CATEGORIES.length)
   })
 
   it('rejects invalid backup JSON structures', () => {
-    expect(() => parseBackupJson('{"version":3}')).toThrow('Invalid backup JSON.')
+    expect(() => parseBackupJson('{"version":4}')).toThrow('Invalid backup JSON.')
     expect(() => parseBackupJson('{')).toThrow('Invalid backup JSON.')
   })
 })

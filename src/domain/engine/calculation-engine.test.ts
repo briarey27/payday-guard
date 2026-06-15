@@ -35,7 +35,6 @@ function makeCheckpoint(overrides: Partial<FinancialCheckpoint>): FinancialCheck
     date: overrides.date,
     dayOfMonth: overrides.dayOfMonth,
     recurrence: overrides.recurrence ?? 'none',
-    priority: overrides.priority ?? 'normal',
     status: overrides.status ?? 'planned',
     createdAt: overrides.createdAt ?? '2026-01-01T00:00:00.000Z',
     updatedAt: overrides.updatedAt ?? overrides.createdAt ?? '2026-01-01T00:00:00.000Z',
@@ -118,8 +117,8 @@ describe('check-in-first calculation engine', () => {
       balanceCorrections: [makeCorrection({ amount: 3000, dateTime: '2026-02-01T09:00:00.000Z' })],
       checkpoints: [
         makeCheckpoint({ title: 'Payday', kind: 'income', effect: 'inflow', amount: 3000, date: '2026-02-15' }),
-        makeCheckpoint({ title: 'Rent', kind: 'rent', effect: 'outflow', amount: 1000, date: '2026-02-05', priority: 'critical' }),
-        makeCheckpoint({ title: 'Debt', kind: 'debt_payment', effect: 'outflow', amount: 1000, date: '2026-02-12', priority: 'high' }),
+        makeCheckpoint({ title: 'Rent', kind: 'rent', effect: 'outflow', amount: 1000, date: '2026-02-05' }),
+        makeCheckpoint({ title: 'Debt', kind: 'debt_payment', effect: 'outflow', amount: 1000, date: '2026-02-12' }),
       ],
     }))
 
@@ -237,7 +236,7 @@ describe('check-in-first calculation engine', () => {
       today: '2026-05-03',
       balanceCorrections: [makeCorrection({ amount: 1000, dateTime: '2026-05-03T09:00:00.000Z' })],
       checkpoints: [
-        makeCheckpoint({ id: 'late-rent', title: 'Late rent', kind: 'rent', effect: 'outflow', amount: 200, date: '2026-05-01', priority: 'critical' }),
+        makeCheckpoint({ id: 'late-rent', title: 'Late rent', kind: 'rent', effect: 'outflow', amount: 200, date: '2026-05-01' }),
       ],
     }))
 
@@ -251,7 +250,7 @@ describe('check-in-first calculation engine', () => {
       today: '2026-06-15',
       balanceCorrections: [makeCorrection({ amount: 1000, dateTime: '2026-06-15T09:00:00.000Z' })],
       checkpoints: [
-        makeCheckpoint({ id: 'old-late-bill', title: 'Old late bill', kind: 'bill', effect: 'outflow', amount: 300, date: '2026-03-01', priority: 'critical' }),
+        makeCheckpoint({ id: 'old-late-bill', title: 'Old late bill', kind: 'bill', effect: 'outflow', amount: 300, date: '2026-03-01' }),
       ],
     }))
 
@@ -291,7 +290,6 @@ describe('check-in-first calculation engine', () => {
           amount: 500,
           recurrence: 'monthly',
           dayOfMonth: 1,
-          priority: 'critical',
           createdAt: '2026-01-01T00:00:00.000Z',
         }),
       ],
@@ -332,7 +330,7 @@ describe('check-in-first calculation engine', () => {
       balanceCorrections: [makeCorrection({ amount: 100, dateTime: '2026-06-01T09:00:00.000Z' })],
       settings: { ...TEST_SETTINGS, lowDailyThreshold: 0 },
       checkpoints: [
-        makeCheckpoint({ kind: 'bill', effect: 'outflow', amount: 100, date: '2026-06-01', priority: 'critical' }),
+        makeCheckpoint({ kind: 'bill', effect: 'outflow', amount: 100, date: '2026-06-01' }),
       ],
     }))
 
@@ -346,8 +344,8 @@ describe('check-in-first calculation engine', () => {
       balanceCorrections: [makeCorrection({ amount: 500, dateTime: '2026-06-01T09:00:00.000Z' })],
       checkpoints: [
         makeCheckpoint({ id: 'income', kind: 'income', effect: 'inflow', amount: 1000, date: '2026-06-10' }),
-        makeCheckpoint({ id: 'bill-a', kind: 'bill', effect: 'outflow', amount: 100, date: '2026-06-05', priority: 'critical' }),
-        makeCheckpoint({ id: 'bill-b', kind: 'debt_payment', effect: 'outflow', amount: 150, date: '2026-06-05', priority: 'high' }),
+        makeCheckpoint({ id: 'bill-a', kind: 'bill', effect: 'outflow', amount: 100, date: '2026-06-05' }),
+        makeCheckpoint({ id: 'bill-b', kind: 'debt_payment', effect: 'outflow', amount: 150, date: '2026-06-05' }),
       ],
     }))
 
@@ -397,7 +395,7 @@ describe('check-in-first calculation engine', () => {
       settings: { ...TEST_SETTINGS, lowDailyThreshold: 10, reserveBuffer: 0 },
       checkpoints: [
         makeCheckpoint({ kind: 'income', effect: 'inflow', amount: 1000, date: '2026-06-15' }),
-        makeCheckpoint({ kind: 'rent', effect: 'outflow', amount: 800, date: '2026-06-10', priority: 'critical' }),
+        makeCheckpoint({ kind: 'rent', effect: 'outflow', amount: 800, date: '2026-06-10' }),
       ],
     })
 
@@ -455,7 +453,7 @@ describe('check-in-first calculation engine', () => {
       balanceCorrections: [makeCorrection({ amount: 100, dateTime: '2026-08-01T09:00:00.000Z' })],
       checkpoints: [
         makeCheckpoint({ kind: 'income', effect: 'inflow', amount: 500, date: '2026-08-01' }),
-        makeCheckpoint({ kind: 'rent', effect: 'outflow', amount: 300, date: '2026-08-01', priority: 'critical' }),
+        makeCheckpoint({ kind: 'rent', effect: 'outflow', amount: 300, date: '2026-08-01' }),
       ],
     }), { amount: 250 })
 
@@ -513,7 +511,6 @@ describe('check-in-first calculation engine', () => {
           amount: 120,
           recurrence: 'monthly',
           dayOfMonth: 12,
-          priority: 'critical',
           createdAt: '2026-06-07T09:00:00.000Z',
         }),
         makeCheckpoint({
@@ -523,7 +520,6 @@ describe('check-in-first calculation engine', () => {
           amount: 80,
           recurrence: 'monthly',
           dayOfMonth: 18,
-          priority: 'critical',
           createdAt: '2026-06-07T09:00:00.000Z',
         }),
         makeCheckpoint({
@@ -533,7 +529,6 @@ describe('check-in-first calculation engine', () => {
           amount: 51,
           recurrence: 'monthly',
           dayOfMonth: 25,
-          priority: 'high',
           createdAt: '2026-06-07T09:00:00.000Z',
         }),
       ],
@@ -579,7 +574,6 @@ describe('check-in-first calculation engine', () => {
           amount: 100,
           recurrence: 'monthly',
           dayOfMonth: 19,
-          priority: 'critical',
           createdAt: '2026-06-06T00:00:00.000Z',
         }),
         makeCheckpoint({
@@ -589,7 +583,6 @@ describe('check-in-first calculation engine', () => {
           amount: 1100,
           recurrence: 'monthly',
           dayOfMonth: 25,
-          priority: 'critical',
           createdAt: '2026-06-06T00:00:00.000Z',
         }),
         makeCheckpoint({
@@ -599,7 +592,6 @@ describe('check-in-first calculation engine', () => {
           amount: 200,
           recurrence: 'monthly',
           dayOfMonth: 27,
-          priority: 'critical',
           createdAt: '2026-06-06T00:00:00.000Z',
         }),
       ],
@@ -642,7 +634,6 @@ describe('check-in-first calculation engine', () => {
           amount: 100,
           recurrence: 'monthly',
           dayOfMonth: 19,
-          priority: 'critical',
           createdAt: '2026-06-11T00:00:00.000Z',
         }),
         makeCheckpoint({
@@ -652,7 +643,6 @@ describe('check-in-first calculation engine', () => {
           amount: 1100,
           recurrence: 'monthly',
           dayOfMonth: 25,
-          priority: 'critical',
           createdAt: '2026-06-11T00:00:00.000Z',
         }),
         makeCheckpoint({
@@ -662,7 +652,6 @@ describe('check-in-first calculation engine', () => {
           amount: 200,
           recurrence: 'monthly',
           dayOfMonth: 27,
-          priority: 'critical',
           createdAt: '2026-06-11T00:00:00.000Z',
         }),
       ],
@@ -704,7 +693,6 @@ describe('check-in-first calculation engine', () => {
           amount: 100,
           recurrence: 'monthly',
           dayOfMonth: 19,
-          priority: 'critical',
           createdAt: '2026-06-20T00:00:00.000Z',
         }),
         makeCheckpoint({
@@ -714,7 +702,6 @@ describe('check-in-first calculation engine', () => {
           amount: 1100,
           recurrence: 'monthly',
           dayOfMonth: 25,
-          priority: 'critical',
           createdAt: '2026-06-06T00:00:00.000Z',
         }),
         makeCheckpoint({
@@ -724,7 +711,6 @@ describe('check-in-first calculation engine', () => {
           amount: 200,
           recurrence: 'monthly',
           dayOfMonth: 27,
-          priority: 'critical',
           createdAt: '2026-06-06T00:00:00.000Z',
         }),
       ],
@@ -766,7 +752,6 @@ describe('check-in-first calculation engine', () => {
           amount: 30,
           date: '2026-06-03',
           recurrence: 'none',
-          priority: 'critical',
         }),
         makeCheckpoint({
           id: 'bill-19',
@@ -775,7 +760,6 @@ describe('check-in-first calculation engine', () => {
           amount: 100,
           recurrence: 'monthly',
           dayOfMonth: 19,
-          priority: 'critical',
           createdAt: '2026-06-01T00:00:00.000Z',
         }),
         makeCheckpoint({
@@ -785,7 +769,6 @@ describe('check-in-first calculation engine', () => {
           amount: 1100,
           recurrence: 'monthly',
           dayOfMonth: 25,
-          priority: 'critical',
           createdAt: '2026-06-01T00:00:00.000Z',
         }),
         makeCheckpoint({
@@ -795,7 +778,6 @@ describe('check-in-first calculation engine', () => {
           amount: 200,
           recurrence: 'monthly',
           dayOfMonth: 27,
-          priority: 'critical',
           createdAt: '2026-06-01T00:00:00.000Z',
         }),
       ],
@@ -845,7 +827,6 @@ describe('check-in-first calculation engine', () => {
           amount: 100,
           recurrence: 'monthly',
           dayOfMonth: 19,
-          priority: 'critical',
           createdAt: '2026-06-06T00:00:00.000Z',
         }),
         makeCheckpoint({
@@ -855,7 +836,6 @@ describe('check-in-first calculation engine', () => {
           amount: 1100,
           recurrence: 'monthly',
           dayOfMonth: 25,
-          priority: 'critical',
           createdAt: '2026-06-06T00:00:00.000Z',
         }),
         makeCheckpoint({
@@ -865,7 +845,6 @@ describe('check-in-first calculation engine', () => {
           amount: 200,
           recurrence: 'monthly',
           dayOfMonth: 27,
-          priority: 'critical',
           createdAt: '2026-06-06T00:00:00.000Z',
         }),
       ],
@@ -917,7 +896,6 @@ describe('check-in-first calculation engine', () => {
           amount: 100,
           recurrence: 'monthly',
           dayOfMonth: 19,
-          priority: 'critical',
           createdAt: '2026-06-06T00:00:00.000Z',
         }),
         makeCheckpoint({
@@ -927,7 +905,6 @@ describe('check-in-first calculation engine', () => {
           amount: 1100,
           recurrence: 'monthly',
           dayOfMonth: 25,
-          priority: 'critical',
           createdAt: '2026-06-06T00:00:00.000Z',
         }),
         makeCheckpoint({
@@ -937,7 +914,6 @@ describe('check-in-first calculation engine', () => {
           amount: 200,
           recurrence: 'monthly',
           dayOfMonth: 27,
-          priority: 'critical',
           createdAt: '2026-06-06T00:00:00.000Z',
         }),
       ],
@@ -986,7 +962,6 @@ describe('check-in-first calculation engine', () => {
           amount: 10,
           date: '2026-06-08',
           recurrence: 'none',
-          priority: 'critical',
         }),
         makeCheckpoint({
           id: 'bill-19',
@@ -995,7 +970,6 @@ describe('check-in-first calculation engine', () => {
           amount: 100,
           recurrence: 'monthly',
           dayOfMonth: 19,
-          priority: 'critical',
           createdAt: '2026-06-06T00:00:00.000Z',
         }),
         makeCheckpoint({
@@ -1005,7 +979,6 @@ describe('check-in-first calculation engine', () => {
           amount: 1100,
           recurrence: 'monthly',
           dayOfMonth: 25,
-          priority: 'critical',
           createdAt: '2026-06-06T00:00:00.000Z',
         }),
         makeCheckpoint({
@@ -1015,7 +988,6 @@ describe('check-in-first calculation engine', () => {
           amount: 200,
           recurrence: 'monthly',
           dayOfMonth: 27,
-          priority: 'critical',
           createdAt: '2026-06-06T00:00:00.000Z',
         }),
       ],
@@ -1064,7 +1036,6 @@ describe('check-in-first calculation engine', () => {
           amount: 100,
           recurrence: 'monthly',
           dayOfMonth: 19,
-          priority: 'critical',
           createdAt: '2026-06-06T00:00:00.000Z',
         }),
         makeCheckpoint({
@@ -1074,7 +1045,6 @@ describe('check-in-first calculation engine', () => {
           amount: 1100,
           recurrence: 'monthly',
           dayOfMonth: 25,
-          priority: 'critical',
           createdAt: '2026-06-06T00:00:00.000Z',
         }),
         makeCheckpoint({
@@ -1084,7 +1054,6 @@ describe('check-in-first calculation engine', () => {
           amount: 200,
           recurrence: 'monthly',
           dayOfMonth: 27,
-          priority: 'critical',
           createdAt: '2026-06-06T00:00:00.000Z',
         }),
       ],
@@ -1100,7 +1069,7 @@ describe('check-in-first calculation engine', () => {
       balanceCorrections: [makeCorrection({ amount: 500, dateTime: '2026-06-01T09:00:00.000Z' })],
       checkpoints: [
         makeCheckpoint({ kind: 'income', effect: 'inflow', amount: 1000, date: '2026-06-15' }),
-        makeCheckpoint({ kind: 'rent', effect: 'outflow', amount: 400, date: '2026-06-10', priority: 'critical' }),
+        makeCheckpoint({ kind: 'rent', effect: 'outflow', amount: 400, date: '2026-06-10' }),
       ],
     }), { amount: 200 })
 
@@ -1122,12 +1091,12 @@ describe('check-in-first calculation engine', () => {
     expect(window.endDate).toBe('2026-05-12')
   })
 
-  it('uses important non-reserve checkpoints as explicit planning targets', () => {
+  it('uses explicit non-reserve planning targets when settings reference them', () => {
     const window = getActivePlanningWindow(makeInput({
       today: '2026-05-01',
       settings: { ...TEST_SETTINGS, activePlanningTargetId: 'rent' },
       checkpoints: [
-        makeCheckpoint({ id: 'rent', effect: 'outflow', kind: 'rent', amount: 700, date: '2026-05-05', priority: 'critical' }),
+        makeCheckpoint({ id: 'rent', effect: 'outflow', kind: 'rent', amount: 700, date: '2026-05-05' }),
         makeCheckpoint({ effect: 'inflow', kind: 'income', amount: 2000, date: '2026-05-20' }),
       ],
     }))

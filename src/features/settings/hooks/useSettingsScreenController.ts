@@ -84,7 +84,6 @@ export function useSettingsScreenController() {
       date: checkpoint.date,
       dayOfMonth: checkpoint.dayOfMonth,
       recurrence: checkpoint.recurrence,
-      priority: checkpoint.priority,
       status,
       id: checkpoint.id,
     })
@@ -102,7 +101,6 @@ export function useSettingsScreenController() {
       date: nextDate,
       dayOfMonth: undefined,
       recurrence: 'none',
-      priority: checkpoint.priority,
       status: 'planned',
       id: checkpoint.id,
     })

@@ -7,6 +7,7 @@ import { Screen } from '@/shared/ui/Screen'
 import { useI18n } from '@/shared/i18n/useI18n'
 import { formatAmount } from '@/shared/lib/format'
 import { formatDateForDisplay } from '@/shared/lib/date'
+import { Eyebrow } from '@/shared/ui/Typography'
 
 interface HistoryItem {
   id: string
@@ -77,19 +78,19 @@ export function ForecastScreen() {
     >
       <section className="card-grid">
         <article className="card">
-          <p className="eyebrow">{t('forecast.windowEnd')}</p>
+          <Eyebrow>{t('forecast.windowEnd')}</Eyebrow>
           <h3>{formatDateForDisplay(snapshot.planningWindow.endDate, intlLocale)}</h3>
           <p>{snapshot.planningWindow.mode}</p>
         </article>
         <article className="card">
-          <p className="eyebrow">{t('forecast.firstRiskyDay')}</p>
+          <Eyebrow>{t('forecast.firstRiskyDay')}</Eyebrow>
           <h3>{snapshot.firstRiskyDate ? formatDateForDisplay(snapshot.firstRiskyDate, intlLocale) : t('common.none')}</h3>
           <p>{t(`enum.riskLevel.${snapshot.riskLevel}`)}</p>
         </article>
       </section>
 
       <article className="card">
-        <p className="eyebrow">{t('forecast.projection')}</p>
+        <Eyebrow>{t('forecast.projection')}</Eyebrow>
         <ul className="plain-list">
           {visibleDays.map((day) => (
             <li className={day.isRisky ? 'timeline-row timeline-row--danger' : 'timeline-row'} key={day.date}>
@@ -114,7 +115,7 @@ export function ForecastScreen() {
       </article>
 
       <article className="card">
-        <p className="eyebrow">{t('forecast.history.title')}</p>
+        <Eyebrow>{t('forecast.history.title')}</Eyebrow>
         {recentHistory.length === 0 ? (
           <p>{t('forecast.history.none')}</p>
         ) : (

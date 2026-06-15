@@ -55,7 +55,7 @@ Use this checklist before calling the check-in-first MVP done.
 - Add two target reserve checkpoints.
 - Select one as the active planning target.
 - Confirm only the selected target reserve affects today's limit.
-- Confirm first-run fallback can select the nearest future target or important checkpoint when no active target is saved.
+- Confirm first-run fallback can select the nearest future target reserve when no active target is saved.
 - Confirm the fallback selection is persisted and does not silently change later.
 - Move the active target date into the past without resolving it.
 - Confirm the reserve remains protected until resolved.

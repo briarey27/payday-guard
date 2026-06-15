@@ -1,5 +1,7 @@
 import type { PropsWithChildren, ReactNode } from 'react'
 
+import { Eyebrow } from '@/shared/ui/Typography'
+
 interface ScreenProps extends PropsWithChildren {
   title: string
   subtitle: string
@@ -11,7 +13,7 @@ export function Screen({ title, subtitle, aside, children }: ScreenProps) {
     <section className="screen">
       <header className="screen__header">
         <div>
-          <p className="eyebrow">{subtitle}</p>
+          <Eyebrow>{subtitle}</Eyebrow>
           <h2>{title}</h2>
         </div>
         {aside}

@@ -41,7 +41,7 @@ export function getPlanningTargetOptions(checkpoints: FinancialCheckpoint[]) {
   return checkpoints.filter(
     (checkpoint) =>
       checkpoint.status === 'planned' &&
-      (checkpoint.effect === 'target_reserve' || checkpoint.priority === 'critical' || checkpoint.priority === 'high'),
+      checkpoint.effect === 'target_reserve',
   )
 }
 

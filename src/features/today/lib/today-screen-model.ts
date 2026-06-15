@@ -1,7 +1,6 @@
 import type {
   CheckpointEffect,
   CheckpointKind,
-  CheckpointPriority,
   FinancialCheckpoint,
 } from '@/domain/types'
 import type { TranslateFn } from '@/shared/i18n/messages'
@@ -16,7 +15,7 @@ export function getDayOfMonth(date: string) {
   return parseDateKey(date).getUTCDate()
 }
 
-export function getCheckpointKind(effect: CheckpointEffect, priority: CheckpointPriority): CheckpointKind {
+export function getCheckpointKind(effect: CheckpointEffect): CheckpointKind {
   if (effect === 'inflow') {
     return 'income'
   }
@@ -25,7 +24,7 @@ export function getCheckpointKind(effect: CheckpointEffect, priority: Checkpoint
     return 'saving_goal'
   }
 
-  return priority === 'critical' ? 'mandatory_payment' : 'bill'
+  return 'bill'
 }
 
 export function describeCheckpointDate(checkpoint: FinancialCheckpoint, t: TranslateFn, locale?: string) {

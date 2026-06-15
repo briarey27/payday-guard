@@ -65,7 +65,7 @@ vi.mock('@/storage/repositories', () => ({
   },
 }))
 
-import { resetAppDataAndRecalculate } from '@/storage/app-data-service'
+import { loadAppData, resetAppDataAndRecalculate } from '@/storage/app-data-service'
 
 describe('app data reset service', () => {
   beforeEach(() => {
@@ -112,7 +112,6 @@ describe('app data reset service', () => {
       amount: 1000,
       date: '2026-06-10',
       recurrence: 'none',
-      priority: 'critical',
       status: 'planned',
       createdAt: '2026-06-07T08:00:00.000Z',
       updatedAt: '2026-06-07T08:00:00.000Z',
@@ -180,5 +179,31 @@ describe('app data reset service', () => {
     expect(result.settings.locale).toBe('en')
     expect(result.settings.theme).toBe('light')
     expect(result.settings.activePlanningTargetId).toBeUndefined()
+  })
+
+  it('does not auto-select a planned outflow as the first-run planning target', async () => {
+    repositoryData.settings = {
+      ...DEFAULT_SETTINGS,
+      activePlanningTargetId: undefined,
+      createdAt: '2026-06-07T08:00:00.000Z',
+      updatedAt: '2026-06-07T08:00:00.000Z',
+    }
+    repositoryData.financialCheckpoints = [{
+      id: 'rent-1',
+      title: 'Rent',
+      kind: 'rent',
+      effect: 'outflow',
+      amount: 500,
+      date: '2026-06-10',
+      recurrence: 'none',
+      status: 'planned',
+      createdAt: '2026-06-07T08:00:00.000Z',
+      updatedAt: '2026-06-07T08:00:00.000Z',
+    }]
+
+    const result = await loadAppData('2026-06-07')
+
+    expect(result.settings.activePlanningTargetId).toBeUndefined()
+    expect(repositoryData.settings.activePlanningTargetId).toBeUndefined()
   })
 })

@@ -14,7 +14,7 @@ import type { AppDataSnapshot } from '@/storage/contracts'
 import { repositories } from '@/storage/repositories'
 
 export interface BackupPayload {
-  version: 3
+  version: 4
   exportedAt: string
   financialCheckpoints: FinancialCheckpoint[]
   dailyCheckIns: DailyCheckIn[]
@@ -34,7 +34,6 @@ const checkpointSchema = z.object({
   date: z.string().optional(),
   dayOfMonth: z.number().int().min(1).max(31).optional(),
   recurrence: z.enum(['none', 'monthly']),
-  priority: z.enum(['critical', 'high', 'normal']),
   status: z.enum(['planned', 'completed', 'skipped', 'archived']),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -110,17 +109,22 @@ const settingsSchema = z.object({
   updatedAt: z.string(),
 })
 
-const backupPayloadSchema: z.ZodType<BackupPayload> = z.object({
-  version: z.literal(3),
-  exportedAt: z.string(),
-  financialCheckpoints: z.array(checkpointSchema),
-  dailyCheckIns: z.array(dailyCheckInSchema),
-  balanceCorrections: z.array(balanceCorrectionSchema),
-  optionalExpenses: z.array(optionalExpenseSchema),
-  affordabilityChecks: z.array(affordabilityCheckSchema),
-  categories: z.array(categorySchema),
-  settings: z.array(settingsSchema),
-})
+const backupPayloadSchema: z.ZodType<BackupPayload> = z
+  .object({
+    version: z.union([z.literal(3), z.literal(4)]),
+    exportedAt: z.string(),
+    financialCheckpoints: z.array(checkpointSchema),
+    dailyCheckIns: z.array(dailyCheckInSchema),
+    balanceCorrections: z.array(balanceCorrectionSchema),
+    optionalExpenses: z.array(optionalExpenseSchema),
+    affordabilityChecks: z.array(affordabilityCheckSchema),
+    categories: z.array(categorySchema),
+    settings: z.array(settingsSchema),
+  })
+  .transform((payload) => ({
+    ...payload,
+    version: 4,
+  }))
 
 function getAppTables() {
   return [
@@ -158,7 +162,7 @@ export async function exportBackup(): Promise<BackupPayload> {
   ])
 
   return {
-    version: 3,
+    version: 4,
     exportedAt: new Date().toISOString(),
     financialCheckpoints,
     dailyCheckIns,
@@ -189,7 +193,7 @@ export async function exportBackupJson() {
 
 export function snapshotToBackupPayload(snapshot: AppDataSnapshot): BackupPayload {
   return {
-    version: 3,
+    version: 4,
     exportedAt: new Date().toISOString(),
     financialCheckpoints: snapshot.financialCheckpoints,
     dailyCheckIns: snapshot.dailyCheckIns,

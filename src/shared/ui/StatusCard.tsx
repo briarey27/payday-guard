@@ -1,3 +1,5 @@
+import { Text } from '@/shared/ui/Typography'
+
 interface StatusCardProps {
   message: string
 }
@@ -5,7 +7,7 @@ interface StatusCardProps {
 export function StatusCard({ message }: StatusCardProps) {
   return (
     <article className="card">
-      <p>{message}</p>
+      <Text>{message}</Text>
     </article>
   )
 }

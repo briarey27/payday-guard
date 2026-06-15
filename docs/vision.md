@@ -6,7 +6,7 @@ Working name: **Payday Guard**.
 
 ## New direction
 
-Payday Guard is a local-first PWA that gives the user a safe daily spending limit until the next important financial checkpoint.
+Payday Guard is a local-first PWA that gives the user a safe daily spending limit across upcoming financial checkpoints.
 
 It is not a generic budgeting app.
 It is not an expense tracker.
@@ -23,7 +23,7 @@ The app does not primarily answer:
 
 It answers:
 
-> How much can I safely spend today and still reach the next important financial date?
+> How much can I safely spend today and still reach the next financial date?
 
 ## Problem
 

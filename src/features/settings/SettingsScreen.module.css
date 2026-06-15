@@ -80,6 +80,10 @@
   padding: 0.65rem 0.75rem;
 }
 
+.inlineControls > div {
+  flex: 1 1 9rem;
+}
+
 .inlineActions {
   display: flex;
   justify-content: center;

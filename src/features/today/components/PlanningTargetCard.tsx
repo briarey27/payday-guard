@@ -1,6 +1,7 @@
 import type { TodayScreenController } from '@/features/today/hooks/useTodayScreenController'
 import { formatDateForDisplay } from '@/shared/lib/date'
 import { formatAmount } from '@/shared/lib/format'
+import { Eyebrow } from '@/shared/ui/Typography'
 
 type Snapshot = NonNullable<TodayScreenController['snapshot']>
 
@@ -15,7 +16,7 @@ export function PlanningTargetCard({ boundaryCheckpoint, i18n, snapshot }: Plann
 
   return (
     <article className="card">
-      <p className="eyebrow">{t('today.planningTarget.eyebrow')}</p>
+      <Eyebrow>{t('today.planningTarget.eyebrow')}</Eyebrow>
       <h3>{boundaryCheckpoint?.title ?? (snapshot.planningWindow.nextInflowDate ? t('today.planningTarget.nextIncome') : t('today.planningTarget.fallback'))}</h3>
       <p>{t('today.planningTarget.windowEnds', { date: formatDateForDisplay(snapshot.planningWindow.endDate, intlLocale) })}</p>
       {snapshot.activeTargetReserve ? (

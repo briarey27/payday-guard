@@ -4,7 +4,6 @@ import { useAppStore } from '@/app/state/app-store'
 import { appStoreSelectors } from '@/app/state/app-store.selectors'
 import type {
   CheckpointEffect,
-  CheckpointPriority,
   CheckpointStatus,
   FinancialCheckpoint,
   Recurrence,
@@ -54,7 +53,6 @@ export function useTodayScreenController() {
   const [checkpointDate, setCheckpointDate] = useState(addDays(todayKey(), 7))
   const [checkpointDayOfMonth, setCheckpointDayOfMonth] = useState('1')
   const [checkpointEffect, setCheckpointEffect] = useState<CheckpointEffect>('outflow')
-  const [checkpointPriority, setCheckpointPriority] = useState<CheckpointPriority>('critical')
   const [checkpointRecurrence, setCheckpointRecurrence] = useState<Recurrence>('none')
   const [checkInStatus, setCheckInStatus] = useState<DeltaCheckInStatus>(null)
   const [checkInDelta, setCheckInDelta] = useState('0')
@@ -103,7 +101,6 @@ export function useTodayScreenController() {
         amount: incomeAmount,
         dayOfMonth: getDayOfMonth(setupIncomeDate),
         recurrence: 'monthly',
-        priority: 'critical',
       },
       {
         title: setupPaymentTitle,
@@ -112,7 +109,6 @@ export function useTodayScreenController() {
         amount: paymentAmount,
         dayOfMonth: getDayOfMonth(setupPaymentDate),
         recurrence: 'monthly',
-        priority: 'critical',
       },
     ]
 
@@ -124,7 +120,6 @@ export function useTodayScreenController() {
         amount: reserveAmount,
         date: setupReserveDate,
         recurrence: 'none',
-        priority: 'high',
       })
     }
 
@@ -168,13 +163,12 @@ export function useTodayScreenController() {
 
     await addCheckpoint({
       title: checkpointTitle,
-      kind: getCheckpointKind(checkpointEffect, checkpointPriority),
+      kind: getCheckpointKind(checkpointEffect),
       effect: checkpointEffect,
       amount,
       date: recurrence === 'none' ? checkpointDate : undefined,
       dayOfMonth: recurrence === 'monthly' ? dayOfMonth : undefined,
       recurrence,
-      priority: checkpointPriority,
     })
     setCheckpointAmount('0')
     setNotice(t('message.checkpointSaved'))
@@ -216,7 +210,6 @@ export function useTodayScreenController() {
       date: checkpoint.date,
       dayOfMonth: checkpoint.dayOfMonth,
       recurrence: checkpoint.recurrence,
-      priority: checkpoint.priority,
       status,
     })
     setNotice(t('message.checkpointMarked', { status: t(`enum.status.${status}`) }))
@@ -238,7 +231,6 @@ export function useTodayScreenController() {
       date: nextDate,
       dayOfMonth: undefined,
       recurrence: 'none',
-      priority: checkpoint.priority,
       status: 'planned',
     })
     setRescheduleDates((current) => ({ ...current, [checkpoint.id]: '' }))
@@ -298,13 +290,11 @@ export function useTodayScreenController() {
       date: checkpointDate,
       dayOfMonth: checkpointDayOfMonth,
       effect: checkpointEffect,
-      priority: checkpointPriority,
       recurrence: checkpointRecurrence,
       setAmount: setCheckpointAmount,
       setDate: setCheckpointDate,
       setDayOfMonth: setCheckpointDayOfMonth,
       setEffect: setCheckpointEffect,
-      setPriority: setCheckpointPriority,
       setRecurrence: setCheckpointRecurrence,
       setTitle: setCheckpointTitle,
       submit: handleCheckpointSubmit,

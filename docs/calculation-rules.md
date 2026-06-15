@@ -92,7 +92,7 @@ Past generated monthly occurrences must not automatically become overdue just be
 
 Survival mode is the default mode.
 
-Survival mode shows the next payday as an important checkpoint, but the calculation horizon must still include all mandatory outflows and reserves inside the current month and forecast horizon.
+Survival mode shows the next payday as an orientation checkpoint, but the calculation horizon must still include all mandatory outflows and reserves inside the current month and forecast horizon.
 
 The next payday is useful for UI copy and short-term liquidity checks. It is not the end of the safe-spend calculation when monthly recurring income exists.
 
@@ -107,9 +107,8 @@ The active target reserve is protected by its date and remains protected after t
 Selection rules:
 
 - Goal mode must use `settings.activePlanningTargetId`,
-- on first run only, if no active target is persisted, the app may auto-select the nearest future `target_reserve` or important checkpoint and immediately persist that id,
-- after the first-run fallback, do not silently change the active target,
-- an important checkpoint means a future checkpoint with `priority = "critical"` or `priority = "high"`.
+- on first run only, if no active target is persisted, the app may auto-select the nearest future `target_reserve` and immediately persist that id,
+- after the first-run fallback, do not silently change the active target.
 
 ### Fallback Mode
 

@@ -6,7 +6,6 @@ import type {
   CategoryKind,
   CheckpointEffect,
   CheckpointKind,
-  CheckpointPriority,
   CheckpointStatus,
   DailyCheckIn,
   DailyCheckInStatus,
@@ -41,7 +40,6 @@ export interface CreateCheckpointInput {
   date?: ISODateString
   dayOfMonth?: number
   recurrence: Recurrence
-  priority: CheckpointPriority
   status?: CheckpointStatus
 }
 
@@ -123,7 +121,6 @@ function buildCheckpointRecord(input: CreateCheckpointInput): FinancialCheckpoin
     date: input.date ? toDateKey(input.date) : undefined,
     dayOfMonth: input.dayOfMonth,
     recurrence: input.recurrence,
-    priority: input.priority,
     status: input.status ?? 'planned',
     createdAt: timestamp,
     updatedAt: timestamp,
@@ -140,7 +137,6 @@ function buildUpdatedCheckpointRecord(current: FinancialCheckpoint, input: Updat
     date: input.date ? toDateKey(input.date) : undefined,
     dayOfMonth: input.dayOfMonth,
     recurrence: input.recurrence,
-    priority: input.priority,
     status: input.status,
     updatedAt: makeTimestamp(),
   }
@@ -245,10 +241,7 @@ function selectFirstRunPlanningTarget(data: AppDataSnapshot, referenceDate: ISOD
         return false
       }
 
-      const isTarget = checkpoint.effect === 'target_reserve'
-      const isImportant = checkpoint.priority === 'critical' || checkpoint.priority === 'high'
-
-      return (isTarget || isImportant) && compareDateKeys(toDateKey(checkpoint.date), referenceDate) >= 0
+      return checkpoint.effect === 'target_reserve' && compareDateKeys(toDateKey(checkpoint.date), referenceDate) >= 0
     })
     .sort((left, right) => compareDateKeys(left.date ?? referenceDate, right.date ?? referenceDate))[0] ?? null
 }

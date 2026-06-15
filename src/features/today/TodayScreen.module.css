@@ -169,6 +169,10 @@
   padding: 0.65rem 0.75rem;
 }
 
+.inlineControls > div {
+  flex: 1 1 9rem;
+}
+
 @media (max-width: 520px) {
   .cardGrid,
   .monthlyShortfallNumbers {

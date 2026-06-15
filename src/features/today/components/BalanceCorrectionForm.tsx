@@ -1,4 +1,7 @@
 import type { TodayScreenController } from '@/features/today/hooks/useTodayScreenController'
+import { Button } from '@/shared/ui/Button'
+import { TextInput } from '@/shared/ui/TextInput'
+import { Eyebrow } from '@/shared/ui/Typography'
 
 import styles from '../TodayScreen.module.css'
 
@@ -13,10 +16,10 @@ export function BalanceCorrectionForm({ correctionForm, i18n, isSaving }: Balanc
 
   return (
     <form className={`card ${styles.formGrid}`} onSubmit={correctionForm.submit}>
-      <p className="eyebrow">{t('today.correction.eyebrow')}</p>
+      <Eyebrow>{t('today.correction.eyebrow')}</Eyebrow>
       <h3>{t('today.correction.title')}</h3>
-      <input placeholder={t('today.correction.placeholder')} value={correctionForm.amount} inputMode="decimal" onChange={(event) => correctionForm.setAmount(event.target.value)} />
-      <button className="action-button" disabled={isSaving} type="submit">{t('today.correction.update')}</button>
+      <TextInput placeholder={t('today.correction.placeholder')} value={correctionForm.amount} inputMode="decimal" onChange={(event) => correctionForm.setAmount(event.target.value)} />
+      <Button disabled={isSaving} type="submit">{t('today.correction.update')}</Button>
     </form>
   )
 }

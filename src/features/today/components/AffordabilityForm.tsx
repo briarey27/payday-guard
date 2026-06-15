@@ -1,5 +1,8 @@
 import type { TodayScreenController } from '@/features/today/hooks/useTodayScreenController'
 import { formatAmount } from '@/shared/lib/format'
+import { Button } from '@/shared/ui/Button'
+import { TextInput } from '@/shared/ui/TextInput'
+import { Eyebrow } from '@/shared/ui/Typography'
 
 import styles from '../TodayScreen.module.css'
 
@@ -20,19 +23,19 @@ export function AffordabilityForm({
 
   return (
     <form className={`card ${styles.formGrid}`} onSubmit={purchaseForm.submit}>
-      <p className="eyebrow">{t('today.affordability.eyebrow')}</p>
+      <Eyebrow>{t('today.affordability.eyebrow')}</Eyebrow>
       <h3>{t('today.affordability.title')}</h3>
-      <input value={purchaseForm.amount} inputMode="decimal" onChange={(event) => purchaseForm.setAmount(event.target.value)} />
-      <button className="action-button" disabled={isCheckingAffordability} type="submit">
+      <TextInput value={purchaseForm.amount} inputMode="decimal" onChange={(event) => purchaseForm.setAmount(event.target.value)} />
+      <Button disabled={isCheckingAffordability} type="submit">
         {isCheckingAffordability ? t('common.checking') : t('form.runCheck')}
-      </button>
+      </Button>
       {affordabilityResult ? (
         <div className={`notice notice--${affordabilityResult.isTechnicallyAffordable ? 'safe' : 'danger'}`}>
           <strong>{affordabilityResult.isTechnicallyAffordable ? t('today.affordability.technicallyAffordable') : t('today.affordability.notAffordable')}</strong>
           <p>{localizeMessage(affordabilityResult.message)}</p>
           <p>{t('today.affordability.newLimit', { amount: formatAmount(affordabilityResult.dailyLimitAfterPurchase, intlLocale) })}</p>
           {affordabilityResult.isPracticallyDangerous ? <p>{t('today.affordability.practicalWarning')}</p> : null}
-          <button className="ghost-button" onClick={() => void purchaseForm.savePurchase()} type="button">{t('today.affordability.saveAsExpense')}</button>
+          <Button variant="ghost" onClick={() => void purchaseForm.savePurchase()}>{t('today.affordability.saveAsExpense')}</Button>
         </div>
       ) : null}
     </form>

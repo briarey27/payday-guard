@@ -28,8 +28,6 @@ type CheckpointEffect =
   | "outflow"
   | "target_reserve";
 
-type CheckpointPriority = "critical" | "high" | "normal";
-
 type CheckpointStatus = "planned" | "completed" | "skipped" | "archived";
 
 type Recurrence = "none" | "monthly";
@@ -47,7 +45,6 @@ interface FinancialCheckpoint {
   date?: string;
   dayOfMonth?: number;
   recurrence: Recurrence;
-  priority: CheckpointPriority;
   status: CheckpointStatus;
   createdAt: string;
   updatedAt: string;

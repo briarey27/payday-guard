@@ -1,6 +1,9 @@
 import type { TodayScreenController } from '@/features/today/hooks/useTodayScreenController'
 import { addDays, formatDateForDisplay } from '@/shared/lib/date'
 import { formatAmount } from '@/shared/lib/format'
+import { Button } from '@/shared/ui/Button'
+import { TextInput } from '@/shared/ui/TextInput'
+import { Eyebrow } from '@/shared/ui/Typography'
 
 import styles from '../TodayScreen.module.css'
 
@@ -22,7 +25,7 @@ export function OverdueOutflowsCard({ i18n, reschedule, snapshot, today }: Overd
 
   return (
     <article className="card">
-      <p className="eyebrow">{t('today.overdue.eyebrow')}</p>
+      <Eyebrow>{t('today.overdue.eyebrow')}</Eyebrow>
       <h3>{t('today.overdue.title')}</h3>
       <ul className={styles.plainList}>
         {snapshot.overduePlannedOutflows.map((occurrence) => (
@@ -33,20 +36,20 @@ export function OverdueOutflowsCard({ i18n, reschedule, snapshot, today }: Overd
               date: formatDateForDisplay(occurrence.date, intlLocale),
             })}</span>
             <div className={styles.actionRow}>
-              <button className="ghost-button" type="button" onClick={() => void reschedule.resolveCheckpoint(occurrence.source, 'completed')}>{t('common.completed')}</button>
-              <button className="ghost-button" type="button" onClick={() => void reschedule.resolveCheckpoint(occurrence.source, 'skipped')}>{t('common.skipped')}</button>
-              <button className="ghost-button" type="button" onClick={() => void reschedule.resolveCheckpoint(occurrence.source, 'archived')}>{t('common.archived')}</button>
+              <Button variant="ghost" onClick={() => void reschedule.resolveCheckpoint(occurrence.source, 'completed')}>{t('common.completed')}</Button>
+              <Button variant="ghost" onClick={() => void reschedule.resolveCheckpoint(occurrence.source, 'skipped')}>{t('common.skipped')}</Button>
+              <Button variant="ghost" onClick={() => void reschedule.resolveCheckpoint(occurrence.source, 'archived')}>{t('common.archived')}</Button>
             </div>
             <div className={styles.inlineControls}>
-              <input
+              <TextInput
                 aria-label={`New date for ${occurrence.title}`}
                 type="date"
                 value={reschedule.dates[occurrence.checkpointId] ?? addDays(today, 1)}
                 onChange={(event) => reschedule.setDate(occurrence.checkpointId, event.target.value)}
               />
-              <button className="ghost-button" type="button" onClick={() => void reschedule.rescheduleCheckpoint(occurrence.source)}>
+              <Button variant="ghost" onClick={() => void reschedule.rescheduleCheckpoint(occurrence.source)}>
                 {t('common.reschedule')}
-              </button>
+              </Button>
             </div>
           </li>
         ))}

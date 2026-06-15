@@ -1,6 +1,8 @@
 import { useRef } from 'react'
 
 import type { SettingsScreenController } from '@/features/settings/hooks/useSettingsScreenController'
+import { Button } from '@/shared/ui/Button'
+import { Eyebrow } from '@/shared/ui/Typography'
 
 import styles from '../SettingsScreen.module.css'
 
@@ -15,11 +17,11 @@ export function SettingsBackupPanel({ backup, i18n }: SettingsBackupPanelProps) 
 
   return (
     <article className={`card ${styles.formGrid}`}>
-      <p className="eyebrow">{t('settings.backup.eyebrow')}</p>
+      <Eyebrow>{t('settings.backup.eyebrow')}</Eyebrow>
       <h3>{t('settings.backup.title')}</h3>
       <div className={styles.inlineActions}>
-        <button className="ghost-button" type="button" onClick={() => void backup.exportBackup()}>{t('settings.backup.export')}</button>
-        <button className="action-button" type="button" onClick={() => backupFileInputRef.current?.click()}>{t('settings.backup.import')}</button>
+        <Button variant="ghost" onClick={() => void backup.exportBackup()}>{t('settings.backup.export')}</Button>
+        <Button onClick={() => backupFileInputRef.current?.click()}>{t('settings.backup.import')}</Button>
       </div>
       <input
         ref={backupFileInputRef}

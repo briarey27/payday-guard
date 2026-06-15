@@ -24,7 +24,7 @@ export class PaydayGuardDatabase extends Dexie {
 
     this.version(1).stores({
       incomes: 'id, date, status',
-      obligations: 'id, dueDate, priority',
+      obligations: 'id, dueDate',
       expenses: 'id, date, categoryId',
       categories: 'id, kind, isSystem',
       settings: 'id',
@@ -32,14 +32,24 @@ export class PaydayGuardDatabase extends Dexie {
 
     this.version(2).stores({
       incomes: 'id, date, status, dayOfMonth',
-      obligations: 'id, dueDate, priority, dayOfMonth, type',
+      obligations: 'id, dueDate, dayOfMonth, type',
       expenses: 'id, date, categoryId',
       categories: 'id, kind, isSystem',
       settings: 'id',
     })
 
     this.version(3).stores({
-      financialCheckpoints: 'id, date, dayOfMonth, effect, status, priority',
+      financialCheckpoints: 'id, date, dayOfMonth, effect, status',
+      dailyCheckIns: 'id, date, recordedAt',
+      balanceCorrections: 'id, dateTime, reason',
+      optionalExpenses: 'id, dateTime, categoryId, necessity',
+      affordabilityChecks: 'id, dateTime',
+      categories: 'id, kind, isSystem',
+      settings: 'id',
+    })
+
+    this.version(4).stores({
+      financialCheckpoints: 'id, date, dayOfMonth, effect, status',
       dailyCheckIns: 'id, date, recordedAt',
       balanceCorrections: 'id, dateTime, reason',
       optionalExpenses: 'id, dateTime, categoryId, necessity',

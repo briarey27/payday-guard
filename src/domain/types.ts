@@ -14,7 +14,6 @@ export type CheckpointKind =
   | 'custom'
 
 export type CheckpointEffect = 'inflow' | 'outflow' | 'target_reserve'
-export type CheckpointPriority = 'critical' | 'high' | 'normal'
 export type CheckpointStatus = 'planned' | 'completed' | 'skipped' | 'archived'
 export type Recurrence = 'none' | 'monthly'
 
@@ -27,7 +26,6 @@ export interface FinancialCheckpoint {
   date?: ISODateString
   dayOfMonth?: number
   recurrence: Recurrence
-  priority: CheckpointPriority
   status: CheckpointStatus
   createdAt: ISODateTimeString
   updatedAt: ISODateTimeString

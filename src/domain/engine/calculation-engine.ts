@@ -51,7 +51,6 @@ export interface CheckpointOccurrence {
   effect: FinancialCheckpoint['effect']
   amount: number
   date: ISODateString
-  priority: FinancialCheckpoint['priority']
   status: FinancialCheckpoint['status']
   source: FinancialCheckpoint
 }
@@ -362,7 +361,6 @@ export function buildCheckpointOccurrences(
         effect: checkpoint.effect,
         amount: checkpoint.amount,
         date,
-        priority: checkpoint.priority,
         status: checkpoint.status,
         source: checkpoint,
       })
@@ -710,7 +708,6 @@ function checkpointToOccurrence(checkpoint: FinancialCheckpoint, date: ISODateSt
     effect: checkpoint.effect,
     amount: checkpoint.amount,
     date,
-    priority: checkpoint.priority,
     status: checkpoint.status,
     source: checkpoint,
   }

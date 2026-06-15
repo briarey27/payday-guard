@@ -1,5 +1,9 @@
-import type { CheckpointEffect, CheckpointPriority, Recurrence } from '@/domain/types'
+import type { CheckpointEffect, Recurrence } from '@/domain/types'
 import type { TodayScreenController } from '@/features/today/hooks/useTodayScreenController'
+import { Button } from '@/shared/ui/Button'
+import { Select } from '@/shared/ui/Select'
+import { TextInput } from '@/shared/ui/TextInput'
+import { Eyebrow } from '@/shared/ui/Typography'
 
 import styles from '../TodayScreen.module.css'
 
@@ -14,61 +18,43 @@ export function CheckpointForm({ checkpointForm, i18n, isSaving }: CheckpointFor
 
   return (
     <form className={`card ${styles.formGrid}`} onSubmit={checkpointForm.submit}>
-      <p className="eyebrow">{t('today.checkpoint.eyebrow')}</p>
+      <Eyebrow>{t('today.checkpoint.eyebrow')}</Eyebrow>
       <h3>{t('today.checkpoint.title')}</h3>
-      <label>
-        {t('today.checkpoint.titleField')}
-        <input value={checkpointForm.title} onChange={(event) => checkpointForm.setTitle(event.target.value)} />
-      </label>
-      <label>
-        {t('today.checkpoint.amount')}
-        <input value={checkpointForm.amount} inputMode="decimal" onChange={(event) => checkpointForm.setAmount(event.target.value)} />
-      </label>
-      <label>
-        {t('today.checkpoint.type')}
-        <select value={checkpointForm.effect} onChange={(event) => checkpointForm.setEffect(event.target.value as CheckpointEffect)}>
-          <option value="outflow">{t('enum.effect.outflow')}</option>
-          <option value="inflow">{t('enum.effect.inflow')}</option>
-          <option value="target_reserve">{t('enum.effect.target_reserve')}</option>
-        </select>
-      </label>
-      <label>
-        {t('today.checkpoint.recurrence')}
-        <select
-          disabled={checkpointForm.effect === 'target_reserve'}
-          value={checkpointForm.effect === 'target_reserve' ? 'none' : checkpointForm.recurrence}
-          onChange={(event) => checkpointForm.setRecurrence(event.target.value as Recurrence)}
-        >
-          <option value="none">{t('enum.recurrence.none')}</option>
-          <option value="monthly">{t('enum.recurrence.monthly')}</option>
-        </select>
-      </label>
+      <TextInput label={t('today.checkpoint.titleField')} value={checkpointForm.title} onChange={(event) => checkpointForm.setTitle(event.target.value)} />
+      <TextInput label={t('today.checkpoint.amount')} value={checkpointForm.amount} inputMode="decimal" onChange={(event) => checkpointForm.setAmount(event.target.value)} />
+      <Select
+        label={t('today.checkpoint.type')}
+        value={checkpointForm.effect}
+        onChange={(event) => checkpointForm.setEffect(event.target.value as CheckpointEffect)}
+        options={[
+          { label: t('enum.effect.outflow'), value: 'outflow' },
+          { label: t('enum.effect.inflow'), value: 'inflow' },
+          { label: t('enum.effect.target_reserve'), value: 'target_reserve' },
+        ]}
+      />
+      <Select
+        disabled={checkpointForm.effect === 'target_reserve'}
+        label={t('today.checkpoint.recurrence')}
+        value={checkpointForm.effect === 'target_reserve' ? 'none' : checkpointForm.recurrence}
+        onChange={(event) => checkpointForm.setRecurrence(event.target.value as Recurrence)}
+        options={[
+          { label: t('enum.recurrence.none'), value: 'none' },
+          { label: t('enum.recurrence.monthly'), value: 'monthly' },
+        ]}
+      />
       {checkpointForm.recurrence === 'monthly' && checkpointForm.effect !== 'target_reserve' ? (
-        <label>
-          {t('today.checkpoint.dayOfMonth')}
-          <input
-            max={31}
-            min={1}
-            type="number"
-            value={checkpointForm.dayOfMonth}
-            onChange={(event) => checkpointForm.setDayOfMonth(event.target.value)}
-          />
-        </label>
+        <TextInput
+          label={t('today.checkpoint.dayOfMonth')}
+          max={31}
+          min={1}
+          type="number"
+          value={checkpointForm.dayOfMonth}
+          onChange={(event) => checkpointForm.setDayOfMonth(event.target.value)}
+        />
       ) : (
-        <label>
-          {t('today.checkpoint.date')}
-          <input type="date" value={checkpointForm.date} onChange={(event) => checkpointForm.setDate(event.target.value)} />
-        </label>
+        <TextInput label={t('today.checkpoint.date')} type="date" value={checkpointForm.date} onChange={(event) => checkpointForm.setDate(event.target.value)} />
       )}
-      <label>
-        {t('today.checkpoint.priority')}
-        <select value={checkpointForm.priority} onChange={(event) => checkpointForm.setPriority(event.target.value as CheckpointPriority)}>
-          <option value="critical">{t('enum.priority.critical')}</option>
-          <option value="high">{t('enum.priority.high')}</option>
-          <option value="normal">{t('enum.priority.normal')}</option>
-        </select>
-      </label>
-      <button className="action-button" disabled={isSaving} type="submit">{t('today.checkpoint.save')}</button>
+      <Button disabled={isSaving} type="submit">{t('today.checkpoint.save')}</Button>
     </form>
   )
 }

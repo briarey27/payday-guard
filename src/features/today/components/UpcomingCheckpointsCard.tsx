@@ -1,6 +1,7 @@
 import type { TodayScreenController } from '@/features/today/hooks/useTodayScreenController'
 import { describeCheckpointDate } from '@/features/today/lib/today-screen-model'
 import { formatAmount } from '@/shared/lib/format'
+import { Eyebrow } from '@/shared/ui/Typography'
 
 import styles from '../TodayScreen.module.css'
 
@@ -14,7 +15,7 @@ export function UpcomingCheckpointsCard({ i18n, upcomingCheckpoints }: UpcomingC
 
   return (
     <article className="card">
-      <p className="eyebrow">{t('today.upcoming.eyebrow')}</p>
+      <Eyebrow>{t('today.upcoming.eyebrow')}</Eyebrow>
       {upcomingCheckpoints.length === 0 ? (
         <p>{t('today.upcoming.empty')}</p>
       ) : (

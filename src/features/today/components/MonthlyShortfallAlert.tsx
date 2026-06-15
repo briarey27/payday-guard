@@ -1,5 +1,6 @@
 import type { TodayScreenController } from '@/features/today/hooks/useTodayScreenController'
 import { formatAmount } from '@/shared/lib/format'
+import { Eyebrow } from '@/shared/ui/Typography'
 
 import styles from '../TodayScreen.module.css'
 
@@ -19,7 +20,7 @@ export function MonthlyShortfallAlert({ i18n, summary }: MonthlyShortfallAlertPr
 
   return (
     <article className={styles.monthlyShortfallAlert}>
-      <p className="eyebrow">{t('today.monthlyShortfall.eyebrow')}</p>
+      <Eyebrow>{t('today.monthlyShortfall.eyebrow')}</Eyebrow>
       <h3>{t('today.monthlyShortfall.title', {
         amount: formatAmount(summary.shortfall, intlLocale),
       })}</h3>

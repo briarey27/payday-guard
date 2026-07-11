@@ -52,8 +52,3 @@ pnpm exec playwright install chromium
 - [ux principles](docs/ux-principles.md)
 - [technical decisions](docs/technical-decisions.md)
 - [manual QA checklist](docs/manual-qa.md)
-
-## Local AI setup
-- Do not run `ollama serve` in the same interactive Codex terminal session.
-- Start Ollama in the background with `pnpm ai:ollama:start`.
-- After Ollama is up, use `grepai` from the normal terminal session.

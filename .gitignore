@@ -30,7 +30,6 @@ yarn-error.log*
 .eslintcache
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
-.grepai/
 
 # Editor files
 .idea/

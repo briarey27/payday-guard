@@ -31,13 +31,6 @@ Before changing business logic, read:
 - Do not run e2e tests as part of the normal end-of-task verification.
 - Run e2e tests only when the user explicitly asks for them.
 
-## Semantic search workflow
-- Before reading a large number of files, use grepai first.
-- Use `grepai search` to find logic by intent before opening files.
-- Use `grepai trace callers` and `grepai trace callees` to analyze change impact before editing.
-- Do not read the repository blindly without a prior semantic search when grepai is available.
-- If grepai or Ollama is unavailable, say that explicitly in the report.
-
 ## Commands
 - Install: pnpm install
 - Dev: pnpm dev

@@ -18,6 +18,10 @@ import type {
 } from '@/domain/types'
 import { DEFAULT_SETTINGS } from '@/domain/constants'
 import {
+  getDailyCheckInId,
+  getDailyCheckInSpendAmount,
+} from '@/domain/daily-check-ins'
+import {
   exportBackupJson as exportLocalBackupJson,
   importBackupJson as importLocalBackupJson,
   resetAppData as resetLocalAppData,
@@ -155,31 +159,24 @@ function buildBalanceCorrectionRecord(input: CreateBalanceCorrectionInput): Bala
   }
 }
 
-function getEstimatedSpendAmount(input: SaveDailyCheckInInput) {
-  const deltaAmount = input.deltaAmount ?? 0
-
-  if (input.status === 'under_limit') {
-    return Math.max(0, input.dailyLimitSnapshot - deltaAmount)
-  }
-
-  if (input.status === 'over_limit') {
-    return input.dailyLimitSnapshot + deltaAmount
-  }
-
-  return input.dailyLimitSnapshot
-}
-
 function buildDailyCheckInRecord(input: SaveDailyCheckInInput, existing?: DailyCheckIn): DailyCheckIn {
   const timestamp = input.recordedAt ?? makeTimestamp()
+  const date = toDateKey(input.date ?? todayKey())
+  const dailyLimitSnapshot = existing?.dailyLimitSnapshot ?? input.dailyLimitSnapshot
+  const nextCheckIn = {
+    status: input.status,
+    dailyLimitSnapshot,
+    deltaAmount: input.deltaAmount,
+  }
 
   return {
-    id: existing?.id ?? crypto.randomUUID(),
-    date: toDateKey(input.date ?? todayKey()),
+    id: getDailyCheckInId(date),
+    date,
     recordedAt: timestamp,
     status: input.status,
-    dailyLimitSnapshot: input.dailyLimitSnapshot,
+    dailyLimitSnapshot,
     deltaAmount: input.deltaAmount,
-    estimatedSpendAmount: getEstimatedSpendAmount(input),
+    estimatedSpendAmount: getDailyCheckInSpendAmount(nextCheckIn),
     note: input.note?.trim() || undefined,
     createdAt: existing?.createdAt ?? timestamp,
     updatedAt: timestamp,

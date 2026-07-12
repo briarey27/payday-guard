@@ -9,6 +9,7 @@ import type {
   OptionalExpense,
   Settings,
 } from '@/domain/types'
+import { normalizeDailyCheckIns } from '@/domain/daily-check-ins'
 
 export class PaydayGuardDatabase extends Dexie {
   financialCheckpoints!: EntityTable<FinancialCheckpoint, 'id'>
@@ -56,6 +57,26 @@ export class PaydayGuardDatabase extends Dexie {
       affordabilityChecks: 'id, dateTime',
       categories: 'id, kind, isSystem',
       settings: 'id',
+    })
+
+    this.version(5).stores({
+      financialCheckpoints: 'id, date, dayOfMonth, effect, status',
+      dailyCheckIns: 'id, date, recordedAt',
+      balanceCorrections: 'id, dateTime, reason',
+      optionalExpenses: 'id, dateTime, categoryId, necessity',
+      affordabilityChecks: 'id, dateTime',
+      categories: 'id, kind, isSystem',
+      settings: 'id',
+    }).upgrade(async (transaction) => {
+      const table = transaction.table<DailyCheckIn, string>('dailyCheckIns')
+      const checkIns = await table.toArray()
+
+      if (checkIns.length === 0) {
+        return
+      }
+
+      await table.clear()
+      await table.bulkPut(normalizeDailyCheckIns(checkIns))
     })
   }
 }

@@ -8,9 +8,11 @@ import { DEFAULT_SETTINGS } from '@/domain/constants'
 import type { CalculationSnapshot } from '@/domain/engine/calculation-engine'
 import { TodayScreen } from '@/features/today/TodayScreen'
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider'
+import { todayKey } from '@/shared/lib/date'
 
 const addBalanceCorrection = vi.fn()
 const addCheckpoint = vi.fn()
+const saveDailyCheckIn = vi.fn()
 
 const setupSnapshot = {
   activeTargetReserve: null,
@@ -48,7 +50,7 @@ const setupSnapshot = {
   warningReasons: [],
 } satisfies CalculationSnapshot
 
-const store = {
+const store: AppStore = {
   actionErrorMessage: null,
   addBalanceCorrection,
   addCategory: vi.fn(),
@@ -72,7 +74,7 @@ const store = {
   optionalExpenses: [],
   refresh: vi.fn(),
   resetAppData: vi.fn(),
-  saveDailyCheckIn: vi.fn(),
+  saveDailyCheckIn,
   settings: DEFAULT_SETTINGS,
   simulatePurchase: vi.fn(),
   snapshot: setupSnapshot,
@@ -80,7 +82,7 @@ const store = {
   updateCategory: vi.fn(),
   updateCheckpoint: vi.fn(),
   updateSettings: vi.fn(),
-} satisfies AppStore
+}
 
 vi.mock('@/app/state/app-store', () => ({
   useAppStore: vi.fn((selector: (state: AppStore) => unknown) => selector(store)),
@@ -99,6 +101,8 @@ function renderTodayScreen() {
 describe('TodayScreen setup', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    store.dailyCheckIns = []
+    store.snapshot = setupSnapshot
     addBalanceCorrection.mockResolvedValue(undefined)
     addCheckpoint.mockResolvedValue(undefined)
   })
@@ -140,5 +144,55 @@ describe('TodayScreen setup', () => {
       effect: 'outflow',
       recurrence: 'monthly',
     }))
+  })
+})
+
+describe('TodayScreen daily check-in', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    saveDailyCheckIn.mockResolvedValue(undefined)
+    store.snapshot = {
+      ...setupSnapshot,
+      currentBalance: 500,
+      dailySafeLimit: 20,
+      dailySafeToSpend: 20,
+      dangerReasons: [],
+      riskLevel: 'safe',
+      setupIncomplete: false,
+    }
+    store.dailyCheckIns = [{
+      id: `daily-check-in:${todayKey()}`,
+      date: todayKey(),
+      recordedAt: `${todayKey()}T20:00:00.000Z`,
+      status: 'over_limit',
+      dailyLimitSnapshot: 20,
+      deltaAmount: 5,
+      estimatedSpendAmount: 25,
+      createdAt: `${todayKey()}T20:00:00.000Z`,
+      updatedAt: `${todayKey()}T20:00:00.000Z`,
+    }]
+  })
+
+  it('shows a saved check-in and edits it instead of offering another new one', async () => {
+    const user = userEvent.setup()
+
+    renderTodayScreen()
+
+    expect(screen.getByText("Today's check-in is saved")).toBeInTheDocument()
+    expect(screen.getByText('Overspent by 5.')).toBeInTheDocument()
+    expect(screen.queryByText('How did today go?')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Edit check-in' }))
+    const deltaInput = screen.getByLabelText('Roughly how much over?')
+    await user.clear(deltaInput)
+    await user.type(deltaInput, '10')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    expect(saveDailyCheckIn).toHaveBeenCalledWith({
+      date: todayKey(),
+      status: 'over_limit',
+      dailyLimitSnapshot: 20,
+      deltaAmount: 10,
+    })
   })
 })

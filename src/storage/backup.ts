@@ -9,6 +9,7 @@ import type {
   OptionalExpense,
   Settings,
 } from '@/domain/types'
+import { normalizeDailyCheckIns } from '@/domain/daily-check-ins'
 import { appDatabase } from '@/storage/app-database'
 import type { AppDataSnapshot } from '@/storage/contracts'
 import { repositories } from '@/storage/repositories'
@@ -181,7 +182,12 @@ export function serializeBackup(payload: BackupPayload) {
 export function parseBackupJson(json: string): BackupPayload {
   try {
     const parsed = JSON.parse(json) as unknown
-    return backupPayloadSchema.parse(parsed)
+    const payload = backupPayloadSchema.parse(parsed)
+
+    return {
+      ...payload,
+      dailyCheckIns: normalizeDailyCheckIns(payload.dailyCheckIns),
+    }
   } catch {
     throw new Error('Invalid backup JSON.')
   }
@@ -215,6 +221,7 @@ export async function resetAppData() {
 
 export async function importBackup(payload: BackupPayload) {
   const tables = getAppTables()
+  const dailyCheckIns = normalizeDailyCheckIns(payload.dailyCheckIns)
 
   await appDatabase.transaction(
     'rw',
@@ -224,7 +231,7 @@ export async function importBackup(payload: BackupPayload) {
 
       await Promise.all([
         appDatabase.financialCheckpoints.bulkPut(payload.financialCheckpoints),
-        appDatabase.dailyCheckIns.bulkPut(payload.dailyCheckIns),
+        appDatabase.dailyCheckIns.bulkPut(dailyCheckIns),
         appDatabase.balanceCorrections.bulkPut(payload.balanceCorrections),
         appDatabase.optionalExpenses.bulkPut(payload.optionalExpenses),
         appDatabase.affordabilityChecks.bulkPut(payload.affordabilityChecks),

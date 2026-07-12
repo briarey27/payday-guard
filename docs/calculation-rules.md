@@ -352,6 +352,11 @@ When user saves today's check-in:
 4. Recalculate future daily limit.
 5. Show the user how tomorrow's limit changed.
 
+Only one check-in estimate may affect a business date. Editing today's check-in
+replaces its status and delta, preserves the original daily limit snapshot, and
+must not add another spend estimate. If duplicate records reach the engine from
+legacy or imported data, use the latest answer for that date.
+
 Examples:
 
 ```text

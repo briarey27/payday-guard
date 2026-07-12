@@ -32,4 +32,50 @@ describe('storage backup JSON utilities', () => {
     expect(() => parseBackupJson('{"version":4}')).toThrow('Invalid backup JSON.')
     expect(() => parseBackupJson('{')).toThrow('Invalid backup JSON.')
   })
+
+  it('normalizes duplicate daily check-ins while parsing a backup', () => {
+    const payload = snapshotToBackupPayload({
+      categories: SYSTEM_CATEGORIES,
+      financialCheckpoints: [],
+      dailyCheckIns: [],
+      balanceCorrections: [],
+      optionalExpenses: [],
+      affordabilityChecks: [],
+      settings: DEFAULT_SETTINGS,
+    })
+    payload.dailyCheckIns = [
+      {
+        id: 'old',
+        date: '2026-06-07',
+        recordedAt: '2026-06-07T20:00:00.000Z',
+        status: 'within_limit',
+        dailyLimitSnapshot: 20,
+        estimatedSpendAmount: 20,
+        createdAt: '2026-06-07T20:00:00.000Z',
+        updatedAt: '2026-06-07T20:00:00.000Z',
+      },
+      {
+        id: 'latest',
+        date: '2026-06-07',
+        recordedAt: '2026-06-07T21:00:00.000Z',
+        status: 'over_limit',
+        dailyLimitSnapshot: 15,
+        deltaAmount: 5,
+        estimatedSpendAmount: 20,
+        createdAt: '2026-06-07T21:00:00.000Z',
+        updatedAt: '2026-06-07T21:00:00.000Z',
+      },
+    ]
+
+    const parsed = parseBackupJson(serializeBackup(payload))
+
+    expect(parsed.dailyCheckIns).toEqual([
+      expect.objectContaining({
+        id: 'daily-check-in:2026-06-07',
+        status: 'over_limit',
+        dailyLimitSnapshot: 20,
+        estimatedSpendAmount: 25,
+      }),
+    ])
+  })
 })

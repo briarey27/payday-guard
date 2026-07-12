@@ -47,7 +47,15 @@ vi.mock('@/storage/repositories', () => ({
       list: vi.fn(async () => repositoryData.categories),
     },
     dailyCheckIns: {
+      get: vi.fn(async (id: string) => repositoryData.dailyCheckIns.find((checkIn) => checkIn.id === id)),
       list: vi.fn(async () => repositoryData.dailyCheckIns),
+      put: vi.fn(async (value: DailyCheckIn) => {
+        repositoryData.dailyCheckIns = [
+          ...repositoryData.dailyCheckIns.filter((checkIn) => checkIn.id !== value.id),
+          value,
+        ]
+        return value.id
+      }),
     },
     financialCheckpoints: {
       list: vi.fn(async () => repositoryData.financialCheckpoints),
@@ -65,7 +73,11 @@ vi.mock('@/storage/repositories', () => ({
   },
 }))
 
-import { loadAppData, resetAppDataAndRecalculate } from '@/storage/app-data-service'
+import {
+  loadAppData,
+  resetAppDataAndRecalculate,
+  saveDailyCheckInAndRecalculate,
+} from '@/storage/app-data-service'
 
 describe('app data reset service', () => {
   beforeEach(() => {
@@ -205,5 +217,55 @@ describe('app data reset service', () => {
 
     expect(result.settings.activePlanningTargetId).toBeUndefined()
     expect(repositoryData.settings.activePlanningTargetId).toBeUndefined()
+  })
+
+  it('replaces the daily check-in while preserving the original limit snapshot', async () => {
+    repositoryData.dailyCheckIns = []
+
+    await saveDailyCheckInAndRecalculate({
+      date: '2026-06-07',
+      status: 'over_limit',
+      dailyLimitSnapshot: 20,
+      deltaAmount: 5,
+      recordedAt: '2026-06-07T20:00:00.000Z',
+    }, '2026-06-07')
+    await saveDailyCheckInAndRecalculate({
+      date: '2026-06-07',
+      status: 'over_limit',
+      dailyLimitSnapshot: 15,
+      deltaAmount: 10,
+      recordedAt: '2026-06-07T21:00:00.000Z',
+    }, '2026-06-07')
+
+    expect(repositoryData.dailyCheckIns).toHaveLength(1)
+    expect(repositoryData.dailyCheckIns[0]).toMatchObject({
+      id: 'daily-check-in:2026-06-07',
+      dailyLimitSnapshot: 20,
+      deltaAmount: 10,
+      estimatedSpendAmount: 30,
+    })
+  })
+
+  it('keeps one record when two check-in saves run concurrently', async () => {
+    repositoryData.dailyCheckIns = []
+
+    await Promise.all([
+      saveDailyCheckInAndRecalculate({
+        date: '2026-06-07',
+        status: 'within_limit',
+        dailyLimitSnapshot: 20,
+        recordedAt: '2026-06-07T20:00:00.000Z',
+      }, '2026-06-07'),
+      saveDailyCheckInAndRecalculate({
+        date: '2026-06-07',
+        status: 'over_limit',
+        dailyLimitSnapshot: 20,
+        deltaAmount: 5,
+        recordedAt: '2026-06-07T20:00:01.000Z',
+      }, '2026-06-07'),
+    ])
+
+    expect(repositoryData.dailyCheckIns).toHaveLength(1)
+    expect(repositoryData.dailyCheckIns[0]?.id).toBe('daily-check-in:2026-06-07')
   })
 })

@@ -1,4 +1,9 @@
 import { DEFAULT_SETTINGS } from '@/domain/constants'
+import {
+  getDailyCheckInId,
+  getDailyCheckInSpendAmount,
+  normalizeDailyCheckIns,
+} from '@/domain/daily-check-ins'
 import type {
   BalanceConfidence,
   BalanceCorrection,
@@ -370,20 +375,6 @@ export function buildCheckpointOccurrences(
   return sortByDate(occurrences, (occurrence) => occurrence.date)
 }
 
-function getCheckInSpendAmount(checkIn: Pick<DailyCheckIn, 'status' | 'dailyLimitSnapshot' | 'deltaAmount'>) {
-  const deltaAmount = checkIn.deltaAmount ?? 0
-
-  if (checkIn.status === 'under_limit') {
-    return Math.max(0, checkIn.dailyLimitSnapshot - deltaAmount)
-  }
-
-  if (checkIn.status === 'over_limit') {
-    return checkIn.dailyLimitSnapshot + deltaAmount
-  }
-
-  return checkIn.dailyLimitSnapshot
-}
-
 function isExpenseAfterAnchor(expense: OptionalExpense, anchor: BalanceCorrection) {
   const expenseDate = toDateKey(expense.dateTime)
   const anchorDate = toDateKey(anchor.dateTime)
@@ -526,6 +517,7 @@ export function getCurrentBalanceEstimate(input: FinancialPlanInput): BalanceEst
   const settings = getSettings(input.settings)
   const today = toDateKey(input.today)
   const anchor = getLastCorrection(input.balanceCorrections)
+  const dailyCheckIns = normalizeDailyCheckIns(input.dailyCheckIns)
 
   if (!anchor) {
     return {
@@ -542,7 +534,7 @@ export function getCurrentBalanceEstimate(input: FinancialPlanInput): BalanceEst
     (expense) => compareDateKeys(toDateKey(expense.dateTime), today) <= 0 && isExpenseAfterAnchor(expense, anchor),
   )
   const eligibleCheckIns = getEligibleCheckIns(
-    input.dailyCheckIns,
+    dailyCheckIns,
     exactExpensesAfterAnchor,
     anchor,
     today,
@@ -555,8 +547,8 @@ export function getCurrentBalanceEstimate(input: FinancialPlanInput): BalanceEst
   const completedOccurrences = getCompletedOccurrencesAfterAnchor(occurrences, anchor, today)
   const completedInflows = completedOccurrences.filter((occurrence) => occurrence.effect === 'inflow')
   const completedOutflows = completedOccurrences.filter((occurrence) => occurrence.effect === 'outflow')
-  const missedCheckInDates = getMissedCheckInDates(anchor, input.dailyCheckIns, exactExpensesAfterAnchor, today)
-  const confidence = getBalanceConfidence(anchor, input.dailyCheckIns, missedCheckInDates, today, settings)
+  const missedCheckInDates = getMissedCheckInDates(anchor, dailyCheckIns, exactExpensesAfterAnchor, today)
+  const confidence = getBalanceConfidence(anchor, dailyCheckIns, missedCheckInDates, today, settings)
 
   const amount =
     anchor.amount +
@@ -1276,10 +1268,11 @@ export function calculateFinancialSnapshot(input: FinancialSnapshotInput): Calcu
 
 export function applyDailyCheckIn(input: DailyCheckInInput): DailyCheckInResult {
   const timestamp = input.recordedAt ?? new Date().toISOString()
-  const estimatedSpendAmount = getCheckInSpendAmount(input)
+  const date = toDateKey(input.date)
+  const estimatedSpendAmount = getDailyCheckInSpendAmount(input)
   const checkIn: DailyCheckIn = {
-    id: crypto.randomUUID(),
-    date: toDateKey(input.date),
+    id: getDailyCheckInId(date),
+    date,
     recordedAt: timestamp,
     status: input.status,
     dailyLimitSnapshot: input.dailyLimitSnapshot,

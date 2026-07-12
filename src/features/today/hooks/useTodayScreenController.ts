@@ -26,6 +26,7 @@ export function useTodayScreenController() {
   const snapshot = useAppStore(appStoreSelectors.snapshot)
   const settings = useAppStore(appStoreSelectors.settings)
   const checkpoints = useAppStore(appStoreSelectors.financialCheckpoints)
+  const dailyCheckIns = useAppStore(appStoreSelectors.dailyCheckIns)
   const affordabilityResult = useAppStore(appStoreSelectors.affordabilityResult)
   const isSaving = useAppStore(appStoreSelectors.isSaving)
   const isCheckingAffordability = useAppStore(appStoreSelectors.isCheckingAffordability)
@@ -56,11 +57,16 @@ export function useTodayScreenController() {
   const [checkpointRecurrence, setCheckpointRecurrence] = useState<Recurrence>('none')
   const [checkInStatus, setCheckInStatus] = useState<DeltaCheckInStatus>(null)
   const [checkInDelta, setCheckInDelta] = useState('0')
+  const [isEditingCheckIn, setIsEditingCheckIn] = useState(false)
   const [purchaseAmount, setPurchaseAmount] = useState('0')
   const [rescheduleDates, setRescheduleDates] = useState<Record<string, string>>({})
   const [notice, setNotice] = useState<string | null>(null)
 
   const today = todayKey()
+  const todayCheckIn = useMemo(
+    () => dailyCheckIns.find((checkIn) => checkIn.date === today) ?? null,
+    [dailyCheckIns, today],
+  )
   const upcomingCheckpoints = useMemo(
     () => getUpcomingPlannedCheckpoints(checkpoints),
     [checkpoints],
@@ -187,7 +193,24 @@ export function useTodayScreenController() {
     })
     setCheckInStatus(null)
     setCheckInDelta('0')
+    setIsEditingCheckIn(false)
     setNotice(t('message.checkInSaved'))
+  }
+
+  function startEditingCheckIn() {
+    if (!todayCheckIn) {
+      return
+    }
+
+    setCheckInStatus(todayCheckIn.status === 'within_limit' ? null : todayCheckIn.status)
+    setCheckInDelta(String(todayCheckIn.deltaAmount ?? 0))
+    setIsEditingCheckIn(true)
+  }
+
+  function cancelEditingCheckIn() {
+    setCheckInStatus(null)
+    setCheckInDelta('0')
+    setIsEditingCheckIn(false)
   }
 
   async function handleDeltaCheckInSubmit(event: FormEvent<HTMLFormElement>) {
@@ -278,10 +301,14 @@ export function useTodayScreenController() {
     appStatus,
     boundaryCheckpoint,
     checkInForm: {
+      cancelEditing: cancelEditingCheckIn,
       delta: checkInDelta,
+      existing: todayCheckIn,
+      isEditing: isEditingCheckIn,
       saveWithinLimit: () => saveCheckIn('within_limit'),
       setDelta: setCheckInDelta,
       setStatus: setCheckInStatus,
+      startEditing: startEditingCheckIn,
       status: checkInStatus,
       submit: handleDeltaCheckInSubmit,
     },

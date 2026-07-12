@@ -142,6 +142,35 @@ describe('check-in-first calculation engine', () => {
     expect(estimate.confidence).toBe('fresh')
   })
 
+  it('uses only the latest answer when duplicate check-ins exist for one date', () => {
+    const estimate = getCurrentBalanceEstimate(makeInput({
+      today: '2026-05-03',
+      balanceCorrections: [makeCorrection({ amount: 1000, dateTime: '2026-05-01T09:00:00.000Z' })],
+      dailyCheckIns: [
+        makeCheckIn({
+          id: 'duplicate-older',
+          date: '2026-05-02',
+          status: 'over_limit',
+          dailyLimitSnapshot: 40,
+          deltaAmount: 10,
+          recordedAt: '2026-05-02T20:00:00.000Z',
+          updatedAt: '2026-05-02T20:00:00.000Z',
+        }),
+        makeCheckIn({
+          id: 'duplicate-latest',
+          date: '2026-05-02',
+          status: 'over_limit',
+          dailyLimitSnapshot: 35,
+          deltaAmount: 20,
+          recordedAt: '2026-05-02T21:00:00.000Z',
+          updatedAt: '2026-05-02T21:00:00.000Z',
+        }),
+      ],
+    }))
+
+    expect(estimate.amount).toBe(940)
+  })
+
   it('orders same-day balance corrections and check-ins by timestamp', () => {
     const beforeCorrection = getCurrentBalanceEstimate(makeInput({
       today: '2026-05-03',

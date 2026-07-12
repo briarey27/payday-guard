@@ -1,5 +1,3 @@
-import { Link } from 'react-router-dom'
-
 import { Screen } from '@/shared/ui/Screen'
 import { AffordabilityForm } from '@/features/today/components/AffordabilityForm'
 import { AttentionCard } from '@/features/today/components/AttentionCard'
@@ -34,7 +32,7 @@ export function TodayScreen() {
 
   if (controller.snapshot.setupIncomplete) {
     return (
-      <Screen title={t('screen.setup.title')} subtitle={t('screen.setup.subtitle')}>
+      <Screen>
         <TodaySetupForm
           actionErrorMessage={controller.actionErrorMessage}
           i18n={controller.i18n}
@@ -47,11 +45,7 @@ export function TodayScreen() {
   }
 
   return (
-    <Screen
-      title={t('screen.today.title')}
-      subtitle={t('screen.today.subtitle')}
-      aside={<Link className="ghost-button" to="/forecast">{t('nav.forecast')}</Link>}
-    >
+    <Screen>
       <TodayHero i18n={controller.i18n} snapshot={controller.snapshot} />
       <MonthlyShortfallAlert i18n={controller.i18n} summary={controller.snapshot.recurringMonthly} />
       <TodaySummaryCards i18n={controller.i18n} snapshot={controller.snapshot} />

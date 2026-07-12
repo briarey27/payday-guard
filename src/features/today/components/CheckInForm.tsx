@@ -14,19 +14,39 @@ interface CheckInFormProps {
 
 export function CheckInForm({ checkInForm, i18n, isSaving }: CheckInFormProps) {
   const { intlLocale, t } = i18n
+  const existingSummary = checkInForm.existing
+    ? checkInForm.existing.status === 'within_limit'
+      ? t('today.checkIn.savedWithin')
+      : checkInForm.existing.status === 'under_limit'
+        ? t('today.checkIn.savedUnder', { amount: formatAmount(checkInForm.existing.deltaAmount ?? 0, intlLocale) })
+        : t('today.checkIn.savedOver', { amount: formatAmount(checkInForm.existing.deltaAmount ?? 0, intlLocale) })
+    : null
+
+  if (checkInForm.existing && !checkInForm.isEditing) {
+    return (
+      <section className={`card ${styles.formGrid}`}>
+        <Eyebrow>{t('today.checkIn.eyebrow')}</Eyebrow>
+        <h3>{t('today.checkIn.savedTitle')}</h3>
+        <p>{existingSummary}</p>
+        <Button disabled={isSaving} variant="ghost" onClick={checkInForm.startEditing}>
+          {t('today.checkIn.edit')}
+        </Button>
+      </section>
+    )
+  }
 
   return (
     <form className={`card ${styles.formGrid}`} onSubmit={checkInForm.submit}>
       <Eyebrow>{t('today.checkIn.eyebrow')}</Eyebrow>
-      <h3>{t('today.checkIn.title')}</h3>
+      <h3>{checkInForm.isEditing ? t('today.checkIn.editTitle') : t('today.checkIn.title')}</h3>
       <div className={styles.segmentedActions}>
         <Button disabled={isSaving} onClick={() => void checkInForm.saveWithinLimit()}>
           {t('today.checkIn.within')}
         </Button>
-        <Button variant="ghost" onClick={() => checkInForm.setStatus('under_limit')}>
+        <Button disabled={isSaving} variant="ghost" onClick={() => checkInForm.setStatus('under_limit')}>
           {t('today.checkIn.under')}
         </Button>
-        <Button variant="ghost" onClick={() => checkInForm.setStatus('over_limit')}>
+        <Button disabled={isSaving} variant="ghost" onClick={() => checkInForm.setStatus('over_limit')}>
           {t('today.checkIn.over')}
         </Button>
       </div>
@@ -42,13 +62,20 @@ export function CheckInForm({ checkInForm, i18n, isSaving }: CheckInFormProps) {
         <>
           <div className={styles.segmentedActions}>
             {[5, 10, 25, 50].map((amount) => (
-              <Button variant="ghost" key={amount} onClick={() => checkInForm.setDelta(String(amount))}>
+              <Button disabled={isSaving} variant="ghost" key={amount} onClick={() => checkInForm.setDelta(String(amount))}>
                 {formatAmount(amount, intlLocale)}
               </Button>
             ))}
           </div>
-          <Button disabled={isSaving} type="submit">{t('today.checkIn.save')}</Button>
+          <Button disabled={isSaving} type="submit">
+            {checkInForm.isEditing ? t('today.checkIn.saveChanges') : t('today.checkIn.save')}
+          </Button>
         </>
+      ) : null}
+      {checkInForm.isEditing ? (
+        <Button disabled={isSaving} variant="ghost" onClick={checkInForm.cancelEditing}>
+          {t('today.checkIn.cancel')}
+        </Button>
       ) : null}
     </form>
   )

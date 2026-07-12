@@ -1,6 +1,4 @@
 import { useMemo } from 'react'
-import { Link } from 'react-router-dom'
-
 import { useAppStore } from '@/app/state/app-store'
 import { appStoreSelectors } from '@/app/state/app-store.selectors'
 import { Screen } from '@/shared/ui/Screen'
@@ -71,11 +69,7 @@ export function ForecastScreen() {
   const visibleDays = snapshot.forecast.slice(0, 21)
 
   return (
-    <Screen
-      title={t('screen.forecast.title')}
-      subtitle={t('screen.forecast.subtitle')}
-      aside={<Link className="ghost-button" to="/">{t('nav.today')}</Link>}
-    >
+    <Screen>
       <section className="card-grid">
         <article className="card">
           <Eyebrow>{t('forecast.windowEnd')}</Eyebrow>

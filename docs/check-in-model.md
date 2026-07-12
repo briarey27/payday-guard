@@ -92,12 +92,19 @@ Only one active check-in should exist for a date.
 `date` is the business date.
 `recordedAt` is the actual event timestamp.
 
+Storage uses a deterministic record id derived from the business date. Saving the
+same date again replaces the existing record instead of creating another spend
+estimate.
+
 If user changes the answer:
 
 - update the existing check-in,
 - keep `dailyLimitSnapshot` unless explicitly recalculating history is required,
 - update `recordedAt` when the user changes the check-in,
 - recalculate future estimates.
+
+Imported or legacy duplicate records are collapsed by date. The latest answer
+wins, while the original `dailyLimitSnapshot` is preserved.
 
 ## Daily limit snapshot
 

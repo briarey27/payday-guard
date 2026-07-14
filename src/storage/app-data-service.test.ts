@@ -47,6 +47,7 @@ vi.mock('@/storage/app-database', () => ({
     cashMovements: {},
     checkpointOccurrenceResolutions: {},
     dailyCheckIns: {},
+    financialCheckpoints: {},
     historyUndoEntries: {},
     optionalExpenses: {},
     transaction: vi.fn(async (_mode: string, _tables: unknown[], work: () => Promise<unknown>) => work()),
@@ -111,7 +112,18 @@ vi.mock('@/storage/repositories', () => ({
       }),
     },
     financialCheckpoints: {
+      delete: vi.fn(async (id: string) => {
+        repositoryData.financialCheckpoints = repositoryData.financialCheckpoints.filter((item) => item.id !== id)
+      }),
+      get: vi.fn(async (id: string) => repositoryData.financialCheckpoints.find((item) => item.id === id)),
       list: vi.fn(async () => repositoryData.financialCheckpoints),
+      put: vi.fn(async (value: FinancialCheckpoint) => {
+        repositoryData.financialCheckpoints = [
+          ...repositoryData.financialCheckpoints.filter((item) => item.id !== value.id),
+          value,
+        ]
+        return value.id
+      }),
     },
     historyUndoEntries: {
       delete: vi.fn(async (id: string) => {
@@ -384,6 +396,42 @@ describe('app data reset service', () => {
       }),
     ])
     expect(result.snapshot.currentBalance).toBe(-94_500)
+  })
+
+  it('completes a one-time event now and restores it through history undo', async () => {
+    repositoryData.dailyCheckIns = []
+    repositoryData.optionalExpenses = []
+
+    const completed = await resolveCheckpointOccurrenceAndRecalculate({
+      checkpointId: 'payday-1',
+      occurrenceDate: '2026-06-10',
+      status: 'completed',
+      resolvedAt: '2026-06-07T09:00:00.000Z',
+    }, '2026-06-07')
+
+    expect(completed.financialCheckpoints[0]).toMatchObject({
+      id: 'payday-1',
+      status: 'completed',
+      resolvedAt: '2026-06-07T09:00:00.000Z',
+      updatedAt: '2026-06-07T09:00:00.000Z',
+    })
+    expect(completed.checkpointOccurrenceResolutions).toEqual([])
+    expect(completed.snapshot.currentBalance).toBe(1500)
+    expect(completed.historyUndoEntries[0]).toMatchObject({
+      action: 'checkpoint_resolved',
+      entity: 'financialCheckpoints',
+      entityId: 'payday-1',
+    })
+
+    const undone = await undoLastHistoryActionAndRecalculate('2026-06-07')
+
+    expect(undone.financialCheckpoints[0]).toMatchObject({
+      id: 'payday-1',
+      status: 'planned',
+      updatedAt: '2026-06-07T08:00:00.000Z',
+    })
+    expect(undone.financialCheckpoints[0]?.resolvedAt).toBeUndefined()
+    expect(undone.snapshot.currentBalance).toBe(500)
   })
 
   it('undoes only the latest history action and exposes the previous one', async () => {

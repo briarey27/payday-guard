@@ -237,6 +237,24 @@ export class PaydayGuardDatabase extends Dexie {
       categories: 'id, kind, isSystem',
       settings: 'id',
     })
+
+    this.version(10).stores({
+      financialCheckpoints: 'id, date, dayOfMonth, effect, status',
+      checkpointOccurrenceResolutions: 'id, checkpointId, occurrenceDate, status',
+      historyUndoEntries: 'id, sequence, createdAt, action, entity',
+      dailyCheckIns: 'id, date, recordedAt',
+      balanceCorrections: 'id, dateTime, reason',
+      cashMovements: 'id, dateTime, direction',
+      optionalExpenses: 'id, dateTime, categoryId, necessity',
+      affordabilityChecks: 'id, dateTime',
+      categories: 'id, kind, isSystem',
+      settings: 'id',
+    }).upgrade((transaction) => {
+      return transaction.table<Settings, string>('settings').toCollection().modify((settings) => {
+        settings.displayName = settings.displayName?.trim() || undefined
+        settings.calculationMode = 'simple'
+      })
+    })
   }
 }
 

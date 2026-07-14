@@ -1,7 +1,7 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AppStore } from '@/app/state/app-store.types'
 import { DEFAULT_SETTINGS } from '@/domain/constants'
@@ -23,6 +23,34 @@ const rent: FinancialCheckpoint = {
   updatedAt: '2026-06-01T00:00:00.000Z',
 }
 
+const bonus: FinancialCheckpoint = {
+  id: 'bonus-once',
+  title: 'Bonus',
+  kind: 'income',
+  effect: 'inflow',
+  amount: 25_000,
+  date: '2026-07-14',
+  recurrence: 'none',
+  status: 'planned',
+  createdAt: '2026-07-01T00:00:00.000Z',
+  updatedAt: '2026-07-01T00:00:00.000Z',
+}
+
+const bill: FinancialCheckpoint = {
+  id: 'bill-once',
+  title: 'Bill',
+  kind: 'bill',
+  effect: 'outflow',
+  amount: 5_000,
+  date: '2026-07-16',
+  recurrence: 'none',
+  status: 'planned',
+  createdAt: '2026-07-01T00:00:00.000Z',
+  updatedAt: '2026-07-01T00:00:00.000Z',
+}
+
+const checkpoints = [rent, bonus, bill]
+
 const balanceCorrections = [{
   id: 'balance',
   amount: 100_000,
@@ -33,7 +61,7 @@ const balanceCorrections = [{
 
 const snapshot = calculateFinancialSnapshot({
   today: '2026-07-12',
-  checkpoints: [rent],
+  checkpoints,
   checkpointOccurrenceResolutions: [],
   balanceCorrections,
   dailyCheckIns: [],
@@ -63,7 +91,8 @@ const store: AppStore = {
   deleteCheckpoint: vi.fn(),
   errorMessage: null,
   exportBackupJson: vi.fn(),
-  financialCheckpoints: [rent],
+  exportCsv: vi.fn(),
+  financialCheckpoints: checkpoints,
   historyUndoEntries: [],
   importBackupJson: vi.fn(),
   initialize: vi.fn(),
@@ -99,18 +128,50 @@ function renderForecast() {
 }
 
 describe('ForecastScreen', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
   it('shows event dates and completes a recurring occurrence now', async () => {
     const user = userEvent.setup()
     resolveCheckpointOccurrence.mockResolvedValue(undefined)
 
     renderForecast()
 
-    expect(screen.getAllByText('Rent')).not.toHaveLength(0)
-    await user.click(screen.getAllByRole('button', { name: 'Complete now' })[0])
+    const rentRow = screen.getAllByText('Rent')[0]?.closest('li')
+
+    expect(rentRow).not.toBeNull()
+    await user.click(within(rentRow as HTMLElement).getByRole('button', { name: 'Complete now' }))
 
     expect(resolveCheckpointOccurrence).toHaveBeenCalledWith({
       checkpointId: 'rent-monthly',
       occurrenceDate: '2026-07-15',
+      status: 'completed',
+    })
+  })
+
+  it('completes one-time inflow and outflow events now', async () => {
+    const user = userEvent.setup()
+    resolveCheckpointOccurrence.mockResolvedValue(undefined)
+
+    renderForecast()
+
+    const bonusRow = screen.getByText('Bonus').closest('li')
+    const billRow = screen.getByText('Bill').closest('li')
+
+    expect(bonusRow).not.toBeNull()
+    expect(billRow).not.toBeNull()
+    await user.click(within(bonusRow as HTMLElement).getByRole('button', { name: 'Complete now' }))
+    await user.click(within(billRow as HTMLElement).getByRole('button', { name: 'Complete now' }))
+
+    expect(resolveCheckpointOccurrence).toHaveBeenNthCalledWith(1, {
+      checkpointId: 'bonus-once',
+      occurrenceDate: '2026-07-14',
+      status: 'completed',
+    })
+    expect(resolveCheckpointOccurrence).toHaveBeenNthCalledWith(2, {
+      checkpointId: 'bill-once',
+      occurrenceDate: '2026-07-16',
       status: 'completed',
     })
   })

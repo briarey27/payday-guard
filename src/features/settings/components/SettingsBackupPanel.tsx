@@ -23,6 +23,8 @@ export function SettingsBackupPanel({ backup, i18n }: SettingsBackupPanelProps) 
         <Button variant="ghost" onClick={() => void backup.exportBackup()}>{t('settings.backup.export')}</Button>
         <Button onClick={() => backupFileInputRef.current?.click()}>{t('settings.backup.import')}</Button>
       </div>
+      <p className={styles.mutedCopy}>{t('settings.backup.csvDescription')}</p>
+      <Button fullWidth variant="ghost" onClick={() => void backup.exportCsv()}>{t('settings.backup.exportCsv')}</Button>
       <input
         ref={backupFileInputRef}
         aria-label={t('settings.backup.file')}

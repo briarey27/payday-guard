@@ -38,6 +38,7 @@ function makeCheckpoint(overrides: Partial<FinancialCheckpoint>): FinancialCheck
     dayOfMonth: overrides.dayOfMonth,
     recurrence: overrides.recurrence ?? 'none',
     status: overrides.status ?? 'planned',
+    resolvedAt: overrides.resolvedAt,
     createdAt: overrides.createdAt ?? '2026-01-01T00:00:00.000Z',
     updatedAt: overrides.updatedAt ?? overrides.createdAt ?? '2026-01-01T00:00:00.000Z',
   }
@@ -237,6 +238,46 @@ describe('check-in-first calculation engine', () => {
     expect(estimate.amount).toBe(5_000)
     expect(dueDate?.outflowsTotal).toBe(0)
     expect(dueDate?.endingBalance).toBe(5_000)
+  })
+
+  it('applies one-time inflows and outflows when completed early instead of on their due dates', () => {
+    const input = makeInput({
+      today: '2026-07-12',
+      balanceCorrections: [makeCorrection({ amount: 1000, dateTime: '2026-07-12T09:00:00.000Z' })],
+      checkpoints: [
+        makeCheckpoint({
+          id: 'bonus',
+          title: 'Bonus',
+          kind: 'income',
+          effect: 'inflow',
+          amount: 1000,
+          date: '2026-07-15',
+          recurrence: 'none',
+          status: 'completed',
+          resolvedAt: '2026-07-12T10:00:00.000Z',
+          updatedAt: '2026-07-12T10:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'bill',
+          title: 'Bill',
+          kind: 'bill',
+          effect: 'outflow',
+          amount: 300,
+          date: '2026-07-16',
+          recurrence: 'none',
+          status: 'completed',
+          resolvedAt: '2026-07-12T11:00:00.000Z',
+          updatedAt: '2026-07-12T11:00:00.000Z',
+        }),
+      ],
+    })
+
+    const estimate = getCurrentBalanceEstimate(input)
+    const forecast = buildDailyForecast(input)
+
+    expect(estimate.amount).toBe(1700)
+    expect(forecast.find((day) => day.date === '2026-07-15')?.inflowsTotal).toBe(0)
+    expect(forecast.find((day) => day.date === '2026-07-16')?.outflowsTotal).toBe(0)
   })
 
   it('uses daily check-ins as estimated spending after the latest balance correction', () => {

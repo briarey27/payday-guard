@@ -80,6 +80,7 @@ function HistoryIcon() {
 export function AppShell() {
   const initialize = useAppStore(appStoreSelectors.initialize)
   const status = useAppStore(appStoreSelectors.status)
+  const settings = useAppStore(appStoreSelectors.settings)
   const { t } = useI18n()
   const trackRef = useRef<HTMLDivElement>(null)
   const viewportRef = useRef<HTMLElement>(null)
@@ -208,7 +209,7 @@ export function AppShell() {
     <div className={styles.shell}>
       <header className={styles.header}>
         <div>
-          <Eyebrow>{t('app.name')}</Eyebrow>
+          <Eyebrow>{settings?.displayName ? `${t('app.name')} · ${settings.displayName}` : t('app.name')}</Eyebrow>
           <h1>{t(activeScreen.titleKey)}</h1>
         </div>
         <div aria-live="polite" className={styles.screenMarker}>

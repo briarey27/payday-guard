@@ -46,6 +46,7 @@ interface FinancialCheckpoint {
   dayOfMonth?: number;
   recurrence: Recurrence;
   status: CheckpointStatus;
+  resolvedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -65,6 +66,9 @@ Rules:
 - MVP supports only `none` and `monthly` recurrence. A salary paid on the 1st and 15th should be modeled as two monthly checkpoints.
 - Do not implement `semi_monthly` or `custom` recurrence in MVP.
 - Overdue planned outflows are not auto-completed. If an outflow occurrence date is before today and status is `planned`, the engine must keep it protected and surface danger until the user marks it completed, skipped, rescheduled, or archived.
+- Completing a one-time inflow or outflow early sets its status to `completed`
+  and stores the actual completion timestamp in `resolvedAt`. The event affects the
+  current balance at that timestamp and must not run again on its planned date.
 - A recurring checkpoint remains an active template until archived. Completing or
   skipping one monthly occurrence must not change the template status.
 
@@ -130,7 +134,8 @@ Rules:
 - Reverting removes the newest undo entry and exposes the previous one.
 - Undo itself does not create another undo entry or redo state.
 - Supported actions are balance corrections, daily check-ins, exact expenses,
-  cash movements, and recurring occurrence resolutions.
+  cash movements, one-time checkpoint resolutions, and recurring occurrence
+  resolutions.
 - A previous entity value is restored when the action replaced data; otherwise
   the entity created by the action is deleted.
 
@@ -253,12 +258,22 @@ Rules:
 ```ts
 type RoundingMode = "floor" | "nearest";
 
+type AppTheme = "light" | "dark";
+
+type AppLocale = "en" | "ru" | "es";
+
+type CalculationMode = "simple" | "detailed";
+
 type MissedCheckInPolicy =
   | "warn_only"
   | "ask_for_balance_correction";
 
 interface Settings {
   id: "default";
+  displayName?: string;
+  locale: AppLocale;
+  theme: AppTheme;
+  calculationMode: CalculationMode;
   activePlanningTargetId?: string;
   reserveBuffer: number;
   lowDailyThreshold: number;
@@ -276,6 +291,10 @@ Default values:
 
 ```ts
 const defaultSettings = {
+  displayName: undefined,
+  locale: "en",
+  theme: "light",
+  calculationMode: "simple",
   activePlanningTargetId: undefined,
   reserveBuffer: 0,
   lowDailyThreshold: 10,
@@ -286,6 +305,15 @@ const defaultSettings = {
   missedCheckInPolicy: "ask_for_balance_correction"
 };
 ```
+
+Rules:
+
+- `displayName` is optional, local-only, and trimmed before saving.
+- Theme affects presentation only and never changes calculation results.
+- `simple` is the only enabled calculation mode until the detailed algorithm is
+  specified and implemented.
+- `detailed` may be shown as unavailable in Settings but must not be persisted
+  through the current UI.
 
 ## Derived concepts
 

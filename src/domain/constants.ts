@@ -4,8 +4,10 @@ const DEFAULT_TIMESTAMP = '1970-01-01T00:00:00.000Z'
 
 export const DEFAULT_SETTINGS: Settings = {
   id: 'default',
+  displayName: undefined,
   locale: 'en',
   theme: 'light',
+  calculationMode: 'simple',
   activePlanningTargetId: undefined,
   reserveBuffer: 0,
   lowDailyThreshold: 10,

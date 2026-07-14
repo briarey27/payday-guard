@@ -42,10 +42,6 @@ export function ForecastScreen() {
   const visibleDays = getVisibleForecastDays(snapshot.forecast)
 
   async function completeNow(checkpoint: FinancialCheckpoint, occurrenceDate: string) {
-    if (checkpoint.recurrence !== 'monthly') {
-      return
-    }
-
     await resolveCheckpointOccurrence({
       checkpointId: checkpoint.id,
       occurrenceDate,
@@ -114,7 +110,7 @@ export function ForecastScreen() {
                         <span className={`${styles.movementAmount} ${checkpoint.effect === 'inflow' ? styles.inflow : checkpoint.effect === 'outflow' ? styles.outflow : styles.reserveAmount}`}>
                           {checkpoint.effect === 'inflow' ? '+' : checkpoint.effect === 'outflow' ? '−' : ''}{formatAmount(checkpoint.amount, intlLocale)}
                         </span>
-                        {checkpoint.recurrence === 'monthly' && checkpoint.effect !== 'target_reserve' ? (
+                        {checkpoint.effect !== 'target_reserve' ? (
                           <div className={styles.actions}>
                             <Button disabled={isSaving} variant="ghost" onClick={() => void completeNow(checkpoint, day.date)}>
                               {t('forecast.completeNow')}

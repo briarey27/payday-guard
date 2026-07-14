@@ -18,7 +18,7 @@ import type { AppDataSnapshot } from '@/storage/contracts'
 import { repositories } from '@/storage/repositories'
 
 export interface BackupPayload {
-  version: 7
+  version: 9
   exportedAt: string
   financialCheckpoints: FinancialCheckpoint[]
   historyUndoEntries: HistoryUndoEntry[]
@@ -42,6 +42,7 @@ const checkpointSchema = z.object({
   dayOfMonth: z.number().int().min(1).max(31).optional(),
   recurrence: z.enum(['none', 'monthly']),
   status: z.enum(['planned', 'completed', 'skipped', 'archived']),
+  resolvedAt: z.string().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 })
@@ -77,6 +78,7 @@ const historyUndoEntrySchema = z.object({
   action: z.enum([
     'balance_correction_saved',
     'cash_movement_saved',
+    'checkpoint_resolved',
     'daily_check_in_saved',
     'optional_expense_saved',
     'checkpoint_occurrence_resolved',
@@ -84,6 +86,7 @@ const historyUndoEntrySchema = z.object({
   entity: z.enum([
     'balanceCorrections',
     'cashMovements',
+    'financialCheckpoints',
     'dailyCheckIns',
     'optionalExpenses',
     'checkpointOccurrenceResolutions',
@@ -141,8 +144,10 @@ const categorySchema = z.object({
 
 const settingsSchema = z.object({
   id: z.literal('default'),
+  displayName: z.string().optional(),
   locale: z.enum(['en', 'ru', 'es']).default('en'),
   theme: z.enum(['light', 'dark']).default('light'),
+  calculationMode: z.enum(['simple', 'detailed']).default('simple'),
   activePlanningTargetId: z.string().optional(),
   reserveBuffer: z.number(),
   lowDailyThreshold: z.number(),
@@ -157,7 +162,7 @@ const settingsSchema = z.object({
 
 const backupPayloadSchema: z.ZodType<BackupPayload> = z
   .object({
-    version: z.union([z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7)]),
+    version: z.union([z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7), z.literal(8), z.literal(9)]),
     exportedAt: z.string(),
     financialCheckpoints: z.array(checkpointSchema),
     historyUndoEntries: z.array(historyUndoEntrySchema).default([]),
@@ -172,7 +177,7 @@ const backupPayloadSchema: z.ZodType<BackupPayload> = z
   })
   .transform((payload) => ({
     ...payload,
-    version: 7,
+    version: 9,
   }))
 
 function getAppTables() {
@@ -196,7 +201,7 @@ function normalizeRecurringCheckpointTemplates(checkpoints: FinancialCheckpoint[
       checkpoint.recurrence === 'monthly' &&
       (checkpoint.status === 'completed' || checkpoint.status === 'skipped')
     ) {
-      return { ...checkpoint, status: 'planned' as const }
+      return { ...checkpoint, status: 'planned' as const, resolvedAt: undefined }
     }
 
     return checkpoint
@@ -233,7 +238,7 @@ export async function exportBackup(): Promise<BackupPayload> {
   ])
 
   return {
-    version: 7,
+    version: 9,
     exportedAt: new Date().toISOString(),
     financialCheckpoints,
     historyUndoEntries,
@@ -261,6 +266,11 @@ export function parseBackupJson(json: string): BackupPayload {
       ...payload,
       financialCheckpoints: normalizeRecurringCheckpointTemplates(payload.financialCheckpoints),
       dailyCheckIns: normalizeDailyCheckIns(payload.dailyCheckIns),
+      settings: payload.settings.map((settings) => ({
+        ...settings,
+        displayName: settings.displayName?.trim() || undefined,
+        calculationMode: 'simple',
+      })),
     }
   } catch {
     throw new Error('Invalid backup JSON.')
@@ -273,7 +283,7 @@ export async function exportBackupJson() {
 
 export function snapshotToBackupPayload(snapshot: AppDataSnapshot): BackupPayload {
   return {
-    version: 7,
+    version: 9,
     exportedAt: new Date().toISOString(),
     financialCheckpoints: snapshot.financialCheckpoints,
     historyUndoEntries: snapshot.historyUndoEntries,

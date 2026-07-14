@@ -30,6 +30,7 @@ export function useSettingsScreenController() {
   const resolveCheckpointOccurrence = useAppStore(appStoreSelectors.resolveCheckpointOccurrence)
   const deleteCheckpoint = useAppStore(appStoreSelectors.deleteCheckpoint)
   const exportBackupJson = useAppStore(appStoreSelectors.exportBackupJson)
+  const exportCsv = useAppStore(appStoreSelectors.exportCsv)
   const importBackupJson = useAppStore(appStoreSelectors.importBackupJson)
   const resetAppData = useAppStore(appStoreSelectors.resetAppData)
   const actionErrorMessage = useAppStore(appStoreSelectors.actionErrorMessage)
@@ -64,8 +65,10 @@ export function useSettingsScreenController() {
     }
 
     await updateSettings({
+      displayName: effectiveDraft.displayName,
       locale: effectiveDraft.locale,
-      theme: settings.theme,
+      theme: effectiveDraft.theme,
+      calculationMode: 'simple',
       activePlanningTargetId: effectiveDraft.activePlanningTargetId || undefined,
       roundingMode: effectiveDraft.roundingMode,
       reserveBuffer: readNumber(effectiveDraft.reserveBuffer),
@@ -152,8 +155,10 @@ export function useSettingsScreenController() {
 
     if (settings.activePlanningTargetId === checkpoint.id) {
       await updateSettings({
+        displayName: settings.displayName,
         locale: settings.locale,
         theme: settings.theme,
+        calculationMode: 'simple',
         activePlanningTargetId: undefined,
         roundingMode: settings.roundingMode,
         reserveBuffer: settings.reserveBuffer,
@@ -181,6 +186,20 @@ export function useSettingsScreenController() {
     link.remove()
     globalThis.URL.revokeObjectURL(url)
     setNotice(t('message.backupExported'))
+  }
+
+  async function handleCsvExport() {
+    const csv = await exportCsv()
+    const url = globalThis.URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+    const link = document.createElement('a')
+
+    link.href = url
+    link.download = `payday-guard-export-${new Date().toISOString().slice(0, 10)}.csv`
+    document.body.append(link)
+    link.click()
+    link.remove()
+    globalThis.URL.revokeObjectURL(url)
+    setNotice(t('message.csvExported'))
   }
 
   async function handleImportFile(event: ChangeEvent<HTMLInputElement>) {
@@ -218,6 +237,7 @@ export function useSettingsScreenController() {
     actionErrorMessage,
     backup: {
       exportBackup: handleExport,
+      exportCsv: handleCsvExport,
       importFile: handleImportFile,
     },
     checkpointList: {

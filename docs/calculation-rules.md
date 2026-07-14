@@ -77,6 +77,10 @@ When a recurring outflow is completed early, subtract it at the occurrence
 resolution timestamp (`resolvedAt`) if that timestamp is after the latest balance
 correction. Do not subtract it again on the planned occurrence date.
 
+When a one-time inflow or outflow is completed early, apply it at the
+checkpoint's `resolvedAt` timestamp if that timestamp is after the latest balance
+correction. Do not apply it again on the original checkpoint date.
+
 Undoing the latest history action restores or removes the affected source entity
 before recalculating the balance, limit, risk, and forecast. Undo never applies a
 compensating financial event because that would leave drift in the source data.

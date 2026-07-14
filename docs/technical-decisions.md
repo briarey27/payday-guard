@@ -51,6 +51,14 @@ Tables:
 - App must work offline after first load.
 - All financial data is stored locally.
 - Export/import JSON is required.
+- JSON is the complete restorable backup format. CSV is a read-only normalized
+  table for spreadsheets and external analysis; it is not accepted by import.
+- CSV uses localized headers, stable record-type values, ISO dates, UTF-8 with
+  BOM, and quoted fields. Text cells that could be interpreted as spreadsheet
+  formulas are prefixed with an apostrophe.
+- CSV includes user-facing checkpoints, occurrence resolutions, one-time cash
+  movements, check-ins, balance corrections, optional expenses, affordability
+  checks, categories, and settings. It omits the internal undo journal.
 - No network call is required for core usage.
 
 ## Business logic
@@ -119,6 +127,13 @@ Implementation constraints:
 - Support only `none` and `monthly` recurrence in MVP.
 - Model same-day check-in/correction ordering with `DailyCheckIn.recordedAt` and `BalanceCorrection.dateTime`.
 - Treat overdue planned outflows as danger states that require explicit user resolution.
+- Keep presentation preferences in the single local `settings` record. Theme
+  and display name must not branch or duplicate engine calculations.
+- Persist `calculationMode = "simple"`; expose detailed mode only after its
+  calculation rules and migration are implemented.
+- Store `FinancialCheckpoint.resolvedAt` only for completed one-time events.
+  Recurring templates keep per-occurrence completion timestamps in
+  `CheckpointOccurrenceResolution`.
 
 ## Amount handling
 

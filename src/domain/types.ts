@@ -3,6 +3,7 @@ export type ISODateTimeString = string
 
 export type AppLocale = 'en' | 'ru' | 'es'
 export type AppTheme = 'light' | 'dark'
+export type CalculationMode = 'simple' | 'detailed'
 
 export type CheckpointKind =
   | 'income'
@@ -27,6 +28,7 @@ export interface FinancialCheckpoint {
   dayOfMonth?: number
   recurrence: Recurrence
   status: CheckpointStatus
+  resolvedAt?: ISODateTimeString
   createdAt: ISODateTimeString
   updatedAt: ISODateTimeString
 }
@@ -44,6 +46,7 @@ export interface CheckpointOccurrenceResolution {
 export type HistoryUndoAction =
   | 'balance_correction_saved'
   | 'cash_movement_saved'
+  | 'checkpoint_resolved'
   | 'daily_check_in_saved'
   | 'optional_expense_saved'
   | 'checkpoint_occurrence_resolved'
@@ -51,6 +54,7 @@ export type HistoryUndoAction =
 export type HistoryUndoEntity =
   | 'balanceCorrections'
   | 'cashMovements'
+  | 'financialCheckpoints'
   | 'dailyCheckIns'
   | 'optionalExpenses'
   | 'checkpointOccurrenceResolutions'
@@ -141,8 +145,10 @@ export type BalanceConfidence = 'fresh' | 'acceptable' | 'stale' | 'unknown'
 
 export interface Settings {
   id: 'default'
+  displayName?: string
   locale: AppLocale
   theme: AppTheme
+  calculationMode: CalculationMode
   activePlanningTargetId?: string
   reserveBuffer: number
   lowDailyThreshold: number

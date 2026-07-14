@@ -70,6 +70,7 @@ export interface AppStoreActions {
   updateSettings: (input: UpdateSettingsInput) => Promise<void>
   undoLastHistoryAction: () => Promise<void>
   exportBackupJson: () => Promise<string>
+  exportCsv: () => Promise<string>
   importBackupJson: (json: string) => Promise<void>
   resetAppData: () => Promise<void>
   simulatePurchase: (input: PurchaseSimulationInput) => Promise<void>

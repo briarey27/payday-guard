@@ -1,5 +1,6 @@
 import { SettingsBackupPanel } from '@/features/settings/components/SettingsBackupPanel'
 import { SettingsFeedback } from '@/features/settings/components/SettingsFeedback'
+import { SettingsPreferencesForm } from '@/features/settings/components/SettingsPreferencesForm'
 import { SettingsResetPanel } from '@/features/settings/components/SettingsResetPanel'
 import { SettingsRulesForm } from '@/features/settings/components/SettingsRulesForm'
 import { SettingsSummaryCards } from '@/features/settings/components/SettingsSummaryCards'
@@ -16,6 +17,7 @@ export function SettingsScreen() {
   return (
     <>
       <SettingsSummaryCards i18n={controller.i18n} records={controller.records} />
+      <SettingsPreferencesForm i18n={controller.i18n} settingsForm={controller.settingsForm} />
       <SettingsRulesForm i18n={controller.i18n} settingsForm={controller.settingsForm} />
       <SettingsBackupPanel backup={controller.backup} i18n={controller.i18n} />
       <SettingsResetPanel i18n={controller.i18n} isSaving={controller.isSaving} reset={controller.reset} />

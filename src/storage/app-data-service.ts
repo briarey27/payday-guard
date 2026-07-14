@@ -33,6 +33,7 @@ import {
   resetAppData as resetLocalAppData,
 } from '@/storage/backup'
 import type { AppDataSnapshot } from '@/storage/contracts'
+import { serializeAppDataCsv } from '@/storage/csv-export'
 import { clearBootstrapResetMarker, ensureBootstrapData } from '@/storage/bootstrap'
 import { repositories } from '@/storage/repositories'
 import { appDatabase } from '@/storage/app-database'
@@ -107,8 +108,10 @@ export interface UpdateCategoryInput extends CreateCategoryInput {
 }
 
 export interface UpdateSettingsInput {
+  displayName?: string
   locale: Settings['locale']
   theme: Settings['theme']
+  calculationMode: 'simple'
   activePlanningTargetId?: string
   roundingMode: RoundingMode
   reserveBuffer: number
@@ -167,6 +170,7 @@ function normalizeText(value: string) {
 
 function buildCheckpointRecord(input: CreateCheckpointInput): FinancialCheckpoint {
   const timestamp = makeTimestamp()
+  const status = input.status ?? 'planned'
 
   return {
     id: crypto.randomUUID(),
@@ -177,13 +181,16 @@ function buildCheckpointRecord(input: CreateCheckpointInput): FinancialCheckpoin
     date: input.date ? toDateKey(input.date) : undefined,
     dayOfMonth: input.dayOfMonth,
     recurrence: input.recurrence,
-    status: input.status ?? 'planned',
+    status,
+    resolvedAt: input.recurrence === 'none' && status === 'completed' ? timestamp : undefined,
     createdAt: timestamp,
     updatedAt: timestamp,
   }
 }
 
 function buildUpdatedCheckpointRecord(current: FinancialCheckpoint, input: UpdateCheckpointInput): FinancialCheckpoint {
+  const timestamp = makeTimestamp()
+
   return {
     ...current,
     title: normalizeText(input.title),
@@ -194,7 +201,10 @@ function buildUpdatedCheckpointRecord(current: FinancialCheckpoint, input: Updat
     dayOfMonth: input.dayOfMonth,
     recurrence: input.recurrence,
     status: input.status,
-    updatedAt: makeTimestamp(),
+    resolvedAt: input.recurrence === 'none' && input.status === 'completed'
+      ? current.resolvedAt ?? timestamp
+      : undefined,
+    updatedAt: timestamp,
   }
 }
 
@@ -266,8 +276,10 @@ function buildCashMovementRecord(input: CreateCashMovementInput): CashMovement {
 function buildSettingsRecord(current: Settings, input: UpdateSettingsInput): Settings {
   return {
     ...current,
+    displayName: input.displayName?.trim() || undefined,
     locale: input.locale,
     theme: input.theme,
+    calculationMode: input.calculationMode,
     activePlanningTargetId: input.activePlanningTargetId || undefined,
     roundingMode: input.roundingMode,
     reserveBuffer: input.reserveBuffer,
@@ -286,6 +298,7 @@ function normalizeSettingsRecord(settings: Settings): Settings {
   return {
     ...DEFAULT_SETTINGS,
     ...settings,
+    calculationMode: 'simple',
     locale: settings.locale ?? detectPreferredLocale(),
     createdAt: settings.createdAt ?? timestamp,
     updatedAt: settings.updatedAt ?? timestamp,
@@ -464,15 +477,51 @@ export async function resolveCheckpointOccurrenceAndRecalculate(
   referenceDate = todayKey(),
 ): Promise<AppDataWithPlan> {
   const occurrenceDate = toDateKey(input.occurrenceDate)
-  const resolution: CheckpointOccurrenceResolution = {
-    id: `${input.checkpointId}:${occurrenceDate}`,
-    checkpointId: input.checkpointId,
-    occurrenceDate,
-    status: input.status,
-    resolvedAt: input.resolvedAt ?? makeTimestamp(),
-  }
+  const resolvedAt = input.resolvedAt ?? makeTimestamp()
 
-  return writeAndReload(async () => {
+  return withLoadedDataAndReload(async (data) => {
+    const checkpoint = data.financialCheckpoints.find((item) => item.id === input.checkpointId)
+
+    if (!checkpoint) {
+      throw new Error('Checkpoint was not found.')
+    }
+
+    if (checkpoint.recurrence === 'none') {
+      if (!checkpoint.date || toDateKey(checkpoint.date) !== occurrenceDate) {
+        throw new Error('Checkpoint occurrence date does not match.')
+      }
+
+      const updatedCheckpoint: FinancialCheckpoint = {
+        ...checkpoint,
+        status: input.status,
+        resolvedAt: input.status === 'completed' ? resolvedAt : undefined,
+        updatedAt: resolvedAt,
+      }
+
+      await appDatabase.transaction(
+        'rw',
+        [appDatabase.financialCheckpoints, appDatabase.historyUndoEntries],
+        async () => {
+          await repositories.financialCheckpoints.put(updatedCheckpoint)
+          await pushHistoryUndoEntry({
+            action: 'checkpoint_resolved',
+            entity: 'financialCheckpoints',
+            entityId: checkpoint.id,
+            previousValue: checkpoint,
+          })
+        },
+      )
+      return
+    }
+
+    const resolution: CheckpointOccurrenceResolution = {
+      id: `${input.checkpointId}:${occurrenceDate}`,
+      checkpointId: input.checkpointId,
+      occurrenceDate,
+      status: input.status,
+      resolvedAt,
+    }
+
     await appDatabase.transaction(
       'rw',
       [appDatabase.checkpointOccurrenceResolutions, appDatabase.historyUndoEntries],
@@ -695,6 +744,11 @@ export async function simulatePurchaseWithPlan(
 export async function exportAppBackupJson(): Promise<string> {
   await ensureBootstrapData()
   return exportLocalBackupJson()
+}
+
+export async function exportAppDataCsv(referenceDate = todayKey()): Promise<string> {
+  const data = await loadAppData(referenceDate)
+  return serializeAppDataCsv(data, data.settings.locale)
 }
 
 export async function importAppBackupJson(

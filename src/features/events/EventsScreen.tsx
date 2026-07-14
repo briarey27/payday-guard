@@ -179,8 +179,10 @@ export function EventsScreen() {
 
     if (settings?.activePlanningTargetId === checkpoint.id) {
       await updateSettings({
+        displayName: settings.displayName,
         locale: settings.locale,
         theme: settings.theme,
+        calculationMode: 'simple',
         activePlanningTargetId: undefined,
         roundingMode: settings.roundingMode,
         reserveBuffer: settings.reserveBuffer,

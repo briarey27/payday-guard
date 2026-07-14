@@ -71,6 +71,7 @@ const store: AppStore = {
   deleteCheckpoint: vi.fn(),
   errorMessage: null,
   exportBackupJson: vi.fn(),
+  exportCsv: vi.fn(),
   financialCheckpoints: [],
   historyUndoEntries: [],
   importBackupJson: vi.fn(),

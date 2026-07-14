@@ -8,6 +8,8 @@ import {
 export function toSettingsDraft(settings: Settings) {
   return {
     activePlanningTargetId: settings.activePlanningTargetId ?? '',
+    calculationMode: settings.calculationMode,
+    displayName: settings.displayName ?? '',
     forecastHorizonDays: String(settings.forecastHorizonDays),
     includeTodayAsSpendDay: settings.includeTodayAsSpendDay,
     locale: settings.locale,
@@ -16,6 +18,7 @@ export function toSettingsDraft(settings: Settings) {
     missedCheckInPolicy: settings.missedCheckInPolicy,
     reserveBuffer: String(settings.reserveBuffer),
     roundingMode: settings.roundingMode,
+    theme: settings.theme,
   }
 }
 

@@ -13,6 +13,7 @@ import {
   deleteCategoryAndRecalculate,
   deleteCheckpointAndRecalculate,
   exportAppBackupJson,
+  exportAppDataCsv,
   importAppBackupJson,
   loadAppDataWithPlan,
   resetAppDataAndRecalculate,
@@ -207,6 +208,11 @@ export const useAppStore = create<AppStore>((set) => {
     exportBackupJson: async () => {
       return runAction(() => exportAppBackupJson(), {
         errorFallbackMessage: 'Unknown backup export error',
+      })
+    },
+    exportCsv: async () => {
+      return runAction(() => exportAppDataCsv(), {
+        errorFallbackMessage: 'Unknown CSV export error',
       })
     },
     importBackupJson: async (json) => {

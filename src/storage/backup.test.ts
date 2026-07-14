@@ -25,7 +25,7 @@ describe('storage backup JSON utilities', () => {
     const json = serializeBackup(payload)
     const parsed = parseBackupJson(json)
 
-    expect(parsed.version).toBe(7)
+    expect(parsed.version).toBe(9)
     expect(parsed.settings[0]?.id).toBe('default')
     expect(parsed.settings[0]).not.toHaveProperty('currency')
     expect(parsed.categories).toHaveLength(SYSTEM_CATEGORIES.length)
@@ -115,7 +115,41 @@ describe('storage backup JSON utilities', () => {
     expect(parsed.financialCheckpoints[0]?.status).toBe('planned')
   })
 
+  it('preserves undo entries for resolved one-time checkpoints', () => {
+    const payload = snapshotToBackupPayload({
+      categories: SYSTEM_CATEGORIES,
+      financialCheckpoints: [],
+      historyUndoEntries: [{
+        id: 'undo-checkpoint',
+        action: 'checkpoint_resolved',
+        entity: 'financialCheckpoints',
+        entityId: 'bonus-once',
+        previousValueJson: '{}',
+        sequence: 1,
+        createdAt: '2026-07-14T09:00:00.000Z',
+      }],
+      checkpointOccurrenceResolutions: [],
+      dailyCheckIns: [],
+      balanceCorrections: [],
+      cashMovements: [],
+      optionalExpenses: [],
+      affordabilityChecks: [],
+      settings: DEFAULT_SETTINGS,
+    })
+
+    const parsed = parseBackupJson(serializeBackup(payload))
+
+    expect(parsed.historyUndoEntries[0]).toMatchObject({
+      action: 'checkpoint_resolved',
+      entity: 'financialCheckpoints',
+      entityId: 'bonus-once',
+    })
+  })
+
   it('imports version 6 backups without cash movements', () => {
+    const legacySettings: Record<string, unknown> = { ...DEFAULT_SETTINGS }
+    delete legacySettings.calculationMode
+    delete legacySettings.displayName
     const legacyJson = JSON.stringify({
       version: 6,
       exportedAt: '2026-07-14T10:00:00.000Z',
@@ -127,12 +161,17 @@ describe('storage backup JSON utilities', () => {
       optionalExpenses: [],
       affordabilityChecks: [],
       categories: SYSTEM_CATEGORIES,
-      settings: [DEFAULT_SETTINGS],
+      settings: [legacySettings],
     })
 
     const parsed = parseBackupJson(legacyJson)
 
-    expect(parsed.version).toBe(7)
+    expect(parsed.version).toBe(9)
     expect(parsed.cashMovements).toEqual([])
+    expect(parsed.settings[0]).toMatchObject({
+      calculationMode: 'simple',
+      theme: 'light',
+    })
+    expect(parsed.settings[0]?.displayName).toBeUndefined()
   })
 })

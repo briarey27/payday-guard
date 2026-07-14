@@ -32,6 +32,7 @@ export const appStoreSelectors = {
   deleteCheckpoint: createActionSelector('deleteCheckpoint'),
   errorMessage: createStateSelector('errorMessage'),
   exportBackupJson: createActionSelector('exportBackupJson'),
+  exportCsv: createActionSelector('exportCsv'),
   financialCheckpoints: createStateSelector('financialCheckpoints'),
   historyUndoEntries: createStateSelector('historyUndoEntries'),
   checkpointOccurrenceResolutions: createStateSelector('checkpointOccurrenceResolutions'),

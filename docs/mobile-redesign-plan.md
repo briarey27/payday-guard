@@ -141,9 +141,15 @@ the true cost of a loan. Any priority indicator must show its reasoning.
 - Add a unified persisted one-time cash movement model for inflows/outflows.
 - Add quick Dashboard actions. The first Release 2 slice covers persistence,
   calculation, History, undo, backup migration, and the mobile input UI.
-- Add display name, theme UI, and calculation-mode preference.
-- Add CSV export and backup migrations.
-- Generalize "Complete now" to all supported planned occurrence types.
+- Add display name, theme UI, and calculation-mode preference. The second
+  Release 2 slice persists these preferences and keeps detailed mode visible but
+  unavailable until its calculation rules are implemented.
+- Add read-only CSV export as one normalized UTF-8 table. This slice exports
+  user-facing financial records, categories, and settings, while keeping JSON
+  as the only restorable format and omitting the internal undo journal.
+- Generalize "Complete now" to monthly and one-time inflow/outflow occurrences.
+  One-time events store a separate actual completion timestamp;
+  target reserves remain protected goals rather than immediate cash movements.
 
 ### Release 3: advanced recurrence and debt insight
 

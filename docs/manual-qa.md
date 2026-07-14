@@ -37,6 +37,15 @@ Use this checklist before calling the check-in-first MVP done.
 - Confirm the menu respects the phone safe area and does not block the final form action while scrolled to the bottom.
 - Open and close both panels and confirm they animate in and out from the bottom.
 
+## Preferences
+
+- Save an optional display name and confirm it appears in the stationary header.
+- Switch to dark theme, save, close Settings, and confirm every primary screen and bottom sheet uses it.
+- Reload the app and confirm the selected theme and display name persist.
+- Confirm simple calculation mode is selected.
+- Confirm detailed calculation mode is visible as unavailable and cannot be selected.
+- Export and re-import JSON, then confirm the preferences are restored.
+
 ## Events screen
 
 - Create monthly inflow and outflow events.
@@ -130,6 +139,13 @@ Use this checklist before calling the check-in-first MVP done.
 - Confirm the current balance decreases immediately, the due-date outflow disappears from the forecast, and the payment appears in history.
 - Complete a recurring inflow early and confirm the current balance increases immediately.
 - Confirm the following monthly occurrence remains planned.
+- Complete a future one-time inflow and confirm it increases the current balance
+  immediately and disappears from its original forecast date.
+- Complete a future one-time outflow and confirm it decreases the current balance
+  immediately and disappears from its original forecast date.
+- Confirm target reserve rows do not offer an immediate cash-completion action.
+- Open History, undo the one-time completion, and confirm the event returns to
+  its original date with the previous balance and limit.
 - Undo the latest history action and confirm all derived values return to the previous state.
 - Confirm only the newest action can be undone, then undo the newly exposed previous action.
 - Confirm undo icons appear on the five reversible history rows: the newest is enabled and older rows are disabled.
@@ -150,6 +166,14 @@ Use this checklist before calling the check-in-first MVP done.
 - Confirm calculations match.
 - Import invalid JSON.
 - Confirm app shows an error and does not corrupt data.
+- Export CSV and confirm the filename follows `payday-guard-export-YYYY-MM-DD.csv`.
+- Open CSV in a spreadsheet and confirm non-Latin text is readable, headers use
+  the selected app language, and dates remain in ISO format.
+- Confirm CSV contains checkpoints, resolved occurrences, one-time cash
+  movements, check-ins, balance corrections, optional expenses, affordability
+  checks, categories, and settings.
+- Confirm CSV does not contain the internal undo journal and cannot be selected
+  in the JSON import control.
 
 ## PWA and offline
 

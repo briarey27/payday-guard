@@ -29,6 +29,20 @@ const resolution: CheckpointOccurrenceResolution = {
   resolvedAt: '2026-07-12T10:00:00.000Z',
 }
 
+const completedBonus: FinancialCheckpoint = {
+  id: 'bonus-once',
+  title: 'Bonus',
+  kind: 'income',
+  effect: 'inflow',
+  amount: 25_000,
+  date: '2026-07-14',
+  recurrence: 'none',
+  status: 'completed',
+  resolvedAt: '2026-07-12T11:00:00.000Z',
+  createdAt: '2026-07-01T00:00:00.000Z',
+  updatedAt: '2026-07-12T11:00:00.000Z',
+}
+
 const balanceCorrections = [{
   id: 'balance',
   amount: 100_000,
@@ -58,6 +72,7 @@ const store: AppStore = {
   deleteCheckpoint: vi.fn(),
   errorMessage: null,
   exportBackupJson: vi.fn(),
+  exportCsv: vi.fn(),
   financialCheckpoints: [rent],
   historyUndoEntries: [{
     id: 'undo-payment',
@@ -144,6 +159,29 @@ describe('HistoryPanel', () => {
 
     expect(screen.getByText('One-time income')).toBeInTheDocument()
     expect(screen.getByText('Jul 12, 2026 · +25,000 · Refund')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Undo this action' })).toBeEnabled()
+  })
+
+  it('shows a completed one-time planned event and makes it undoable', () => {
+    store.financialCheckpoints = [rent, completedBonus]
+    store.checkpointOccurrenceResolutions = [resolution]
+    store.cashMovements = []
+    store.historyUndoEntries = [{
+      id: 'undo-bonus',
+      action: 'checkpoint_resolved',
+      entity: 'financialCheckpoints',
+      entityId: completedBonus.id,
+      sequence: 3,
+      createdAt: completedBonus.updatedAt,
+    }]
+
+    render(
+      <LocaleProvider locale="en">
+        <HistoryPanel />
+      </LocaleProvider>,
+    )
+
+    expect(screen.getByText('Jul 12, 2026 · Bonus · due Jul 14, 2026 · completed · 25,000')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Undo this action' })).toBeEnabled()
   })
 })

@@ -9,7 +9,9 @@ import { SettingsScreen } from '@/features/settings/SettingsScreen'
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider'
 
 const exportBackupJson = vi.fn()
+const exportCsv = vi.fn()
 const importBackupJson = vi.fn()
+const updateSettings = vi.fn()
 
 const store = {
   actionErrorMessage: null,
@@ -30,6 +32,7 @@ const store = {
   deleteCheckpoint: vi.fn(),
   errorMessage: null,
   exportBackupJson,
+  exportCsv,
   financialCheckpoints: [],
   historyUndoEntries: [],
   importBackupJson,
@@ -47,7 +50,7 @@ const store = {
   status: 'ready',
   updateCategory: vi.fn(),
   updateCheckpoint: vi.fn(),
-  updateSettings: vi.fn(),
+  updateSettings,
   undoLastHistoryAction: vi.fn(),
 } satisfies AppStore
 
@@ -69,7 +72,9 @@ describe('SettingsScreen backup panel', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     exportBackupJson.mockResolvedValue('{"version":3}')
+    exportCsv.mockResolvedValue('\uFEFF"Record type"\r\n')
     importBackupJson.mockResolvedValue(undefined)
+    updateSettings.mockResolvedValue(undefined)
     Object.defineProperty(globalThis.URL, 'createObjectURL', {
       configurable: true,
       value: vi.fn(() => 'blob:backup-json'),
@@ -80,16 +85,18 @@ describe('SettingsScreen backup panel', () => {
     })
   })
 
-  it('renders a compact backup panel with only export and import actions', () => {
+  it('renders JSON backup actions and a separate read-only CSV export', () => {
     renderSettingsScreen()
 
     const panel = screen.getByRole('heading', { name: 'Export or import JSON' }).closest('article')
 
     expect(panel).not.toBeNull()
     expect(within(panel as HTMLElement).queryByRole('textbox')).not.toBeInTheDocument()
-    expect(within(panel as HTMLElement).getAllByRole('button')).toHaveLength(2)
+    expect(within(panel as HTMLElement).getAllByRole('button')).toHaveLength(3)
     expect(within(panel as HTMLElement).getByRole('button', { name: 'Export' })).toBeInTheDocument()
     expect(within(panel as HTMLElement).getByRole('button', { name: 'Import' })).toBeInTheDocument()
+    expect(within(panel as HTMLElement).getByRole('button', { name: 'Export CSV' })).toBeInTheDocument()
+    expect(panel).toHaveTextContent('Use JSON to restore the app')
   })
 
   it('exports backup JSON as a downloaded file', async () => {
@@ -123,6 +130,50 @@ describe('SettingsScreen backup panel', () => {
 
     await waitFor(() => {
       expect(importBackupJson).toHaveBeenCalledWith('{"version":3}')
+    })
+  })
+
+  it('exports CSV data as a downloaded file', async () => {
+    const user = userEvent.setup()
+    let downloadedFileName = ''
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function clickAnchor(this: HTMLAnchorElement) {
+      downloadedFileName = this.download
+    })
+
+    renderSettingsScreen()
+
+    await user.click(screen.getByRole('button', { name: 'Export CSV' }))
+
+    await waitFor(() => {
+      expect(exportCsv).toHaveBeenCalledOnce()
+    })
+    expect(globalThis.URL.createObjectURL).toHaveBeenCalledWith(expect.any(Blob))
+    expect(downloadedFileName).toMatch(/^payday-guard-export-\d{4}-\d{2}-\d{2}\.csv$/)
+    expect(globalThis.URL.revokeObjectURL).toHaveBeenCalledWith('blob:backup-json')
+
+    clickSpy.mockRestore()
+  })
+
+  it('saves the display name and theme while keeping detailed mode unavailable', async () => {
+    const user = userEvent.setup()
+
+    renderSettingsScreen()
+
+    await user.type(screen.getByLabelText('Your name'), 'Alex')
+    await user.click(screen.getByText('Dark'))
+
+    expect(screen.getByRole('radio', { name: /Simple/ })).toBeChecked()
+    expect(screen.getByRole('radio', { name: /Detailed/ })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Save preferences' }))
+
+    await waitFor(() => {
+      expect(updateSettings).toHaveBeenCalledWith(expect.objectContaining({
+        calculationMode: 'simple',
+        displayName: 'Alex',
+        locale: 'en',
+        theme: 'dark',
+      }))
     })
   })
 })

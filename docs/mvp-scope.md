@@ -64,6 +64,7 @@ The MVP must prove or disprove this behavioral hypothesis:
 - IndexedDB storage.
 - Offline-first behavior.
 - Export/import JSON backup.
+- Read-only CSV export for spreadsheets and external analysis.
 - No backend.
 - No login.
 
@@ -102,6 +103,10 @@ After first setup, the phone-first workspace has three primary screens:
 Settings and History are global bottom sheets available from every primary
 screen. All three primary screens stay mounted in one workspace and move inside
 a smooth horizontal pager. Swiping does not change the URL.
+
+Settings may store an optional local display name, light/dark theme, language,
+and calculation-mode preference. Only the simple calculation mode is available
+in the current MVP; detailed mode remains disabled until separately specified.
 
 ## MVP success criteria
 

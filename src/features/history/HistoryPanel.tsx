@@ -73,6 +73,29 @@ export function HistoryPanel() {
           description: `${formatDateForDisplay(expense.dateTime, intlLocale)} · ${formatAmount(expense.amount, intlLocale)}${expense.note ? ` · ${expense.note}` : ''}`,
           timestamp: expense.dateTime,
         })),
+        ...checkpoints.flatMap((checkpoint) => {
+          if (
+            checkpoint.recurrence !== 'none' ||
+            !checkpoint.date ||
+            (checkpoint.status !== 'completed' && checkpoint.status !== 'skipped')
+          ) {
+            return []
+          }
+
+          return [{
+            id: checkpoint.id,
+            undoEntity: 'financialCheckpoints' as const,
+            title: t('forecast.history.checkpointOccurrence'),
+            description: t('forecast.history.checkpointOccurrenceDescription', {
+              amount: formatAmount(checkpoint.amount, intlLocale),
+              occurrenceDate: formatDateForDisplay(checkpoint.date, intlLocale),
+              resolvedDate: formatDateForDisplay(checkpoint.resolvedAt ?? checkpoint.updatedAt, intlLocale),
+              status: t(`enum.status.${checkpoint.status}`),
+              title: checkpoint.title,
+            }),
+            timestamp: checkpoint.resolvedAt ?? checkpoint.updatedAt,
+          }]
+        }),
         ...occurrenceResolutions.flatMap((resolution) => {
           const checkpoint = checkpointLookup.get(resolution.checkpointId)
 
@@ -95,7 +118,7 @@ export function HistoryPanel() {
           }]
         }),
       ].sort((left, right) => toTimestamp(right.timestamp) - toTimestamp(left.timestamp)).slice(0, 10),
-    [balanceCorrections, cashMovements, checkpointLookup, dailyCheckIns, intlLocale, occurrenceResolutions, optionalExpenses, t],
+    [balanceCorrections, cashMovements, checkpointLookup, checkpoints, dailyCheckIns, intlLocale, occurrenceResolutions, optionalExpenses, t],
   )
 
   if (recentHistory.length === 0) {

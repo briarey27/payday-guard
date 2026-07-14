@@ -38,6 +38,7 @@ export const ENGINE_ASSUMPTIONS = [
   'MVP protects only the target reserve referenced by settings.activePlanningTargetId.',
   'Overdue planned outflows stay protected and force riskLevel = danger until resolved.',
   'Completed cash movements after the latest correction immediately affect the balance estimate.',
+  'Completed one-time checkpoints apply at their explicit resolution timestamp.',
 ] as const
 
 export interface FinancialPlanInput {
@@ -385,7 +386,11 @@ export function buildCheckpointOccurrences(
         amount: checkpoint.amount,
         date,
         status,
-        resolvedAt: resolution?.resolvedAt,
+        resolvedAt: checkpoint.recurrence === 'monthly'
+          ? resolution?.resolvedAt
+          : status === 'completed'
+            ? checkpoint.resolvedAt
+            : undefined,
         source: checkpoint,
       })
     }

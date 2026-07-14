@@ -29,6 +29,7 @@ const store = {
   deleteCheckpoint: vi.fn(),
   errorMessage: null,
   exportBackupJson: vi.fn(),
+  exportCsv: vi.fn(),
   financialCheckpoints: [],
   historyUndoEntries: [],
   importBackupJson: vi.fn(),
@@ -74,6 +75,7 @@ function renderAppShell(route = '/kept-location') {
 describe('AppShell mobile navigation', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    store.settings = DEFAULT_SETTINGS
   })
 
   it('opens settings in a bottom sheet from any app screen', async () => {
@@ -140,5 +142,13 @@ describe('AppShell mobile navigation', () => {
 
     expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
     expect(screen.getByText('1 / 3')).toBeInTheDocument()
+  })
+
+  it('shows the optional display name in the stationary header', () => {
+    store.settings = { ...DEFAULT_SETTINGS, displayName: 'Alex' }
+
+    renderAppShell()
+
+    expect(screen.getByText('Payday Guard · Alex')).toBeInTheDocument()
   })
 })

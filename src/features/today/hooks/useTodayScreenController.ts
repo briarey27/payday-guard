@@ -13,6 +13,10 @@ import { getNextUnresolvedMonthlyOccurrenceDate } from '@/domain/checkpoint-occu
 import { useI18n } from '@/shared/i18n/useI18n'
 import { addDays, todayKey } from '@/shared/lib/date'
 import {
+  SETUP_COMPLETED_MILESTONE_ID,
+  SETUP_COMPLETED_MILESTONE_VERSION,
+} from '@/shared/guidance'
+import {
   getCheckpointKind,
   getDayOfMonth,
   getUpcomingPlannedCheckpoints,
@@ -42,6 +46,7 @@ export function useTodayScreenController() {
   const addOptionalExpense = useAppStore(appStoreSelectors.addOptionalExpense)
   const simulatePurchase = useAppStore(appStoreSelectors.simulatePurchase)
   const clearAffordabilityResult = useAppStore(appStoreSelectors.clearAffordabilityResult)
+  const recordGuidanceProgress = useAppStore(appStoreSelectors.recordGuidanceProgress)
   const { intlLocale, localizeMessage, t } = useI18n()
 
   const [setupBalance, setSetupBalance] = useState('1000')
@@ -140,6 +145,12 @@ export function useTodayScreenController() {
     for (const checkpoint of setupCheckpoints.sort((left, right) => (left.date ?? '').localeCompare(right.date ?? ''))) {
       await addCheckpoint(checkpoint)
     }
+
+    await recordGuidanceProgress({
+      campaignId: SETUP_COMPLETED_MILESTONE_ID,
+      version: SETUP_COMPLETED_MILESTONE_VERSION,
+      status: 'completed',
+    })
 
     setNotice(t('message.setupSaved'))
   }

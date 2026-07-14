@@ -113,3 +113,15 @@ Installation guidance is a separate planned onboarding task and is not part of
 the current mobile stabilization work. Before public onboarding is considered
 complete, add clear platform-specific instructions for installing the PWA on a
 home screen. Many users do not know this browser capability exists.
+
+## 13. Onboarding and feature guidance
+
+First-launch animation should be brief, calm, and separate from the required
+financial setup form. Existing users must not receive first-launch onboarding
+after a routine application update.
+
+Feature coachmarks must explain one idea at a time, point to the actual UI
+element, and always provide an explicit Close action. While a coachmark is open,
+the highlighted element is explanatory only: underlying financial actions stay
+blocked to prevent accidental input. Guidance respects reduced-motion settings
+and uses the same plain, non-judgmental language as the rest of the product.

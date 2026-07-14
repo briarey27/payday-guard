@@ -12,6 +12,7 @@ describe('storage backup JSON utilities', () => {
     const payload = snapshotToBackupPayload({
       categories: SYSTEM_CATEGORIES,
       financialCheckpoints: [],
+      guidanceProgress: [],
       historyUndoEntries: [],
       checkpointOccurrenceResolutions: [],
       dailyCheckIns: [],
@@ -40,6 +41,7 @@ describe('storage backup JSON utilities', () => {
     const payload = snapshotToBackupPayload({
       categories: SYSTEM_CATEGORIES,
       financialCheckpoints: [],
+      guidanceProgress: [],
       historyUndoEntries: [],
       checkpointOccurrenceResolutions: [],
       dailyCheckIns: [],
@@ -100,6 +102,7 @@ describe('storage backup JSON utilities', () => {
         createdAt: '2026-06-01T00:00:00.000Z',
         updatedAt: '2026-06-15T00:00:00.000Z',
       }],
+      guidanceProgress: [],
       historyUndoEntries: [],
       checkpointOccurrenceResolutions: [],
       dailyCheckIns: [],
@@ -119,6 +122,7 @@ describe('storage backup JSON utilities', () => {
     const payload = snapshotToBackupPayload({
       categories: SYSTEM_CATEGORIES,
       financialCheckpoints: [],
+      guidanceProgress: [],
       historyUndoEntries: [{
         id: 'undo-checkpoint',
         action: 'checkpoint_resolved',
@@ -166,6 +170,7 @@ describe('storage backup JSON utilities', () => {
         createdAt: '2026-07-01T00:00:00.000Z',
         updatedAt: '2026-07-01T00:00:00.000Z',
       }],
+      guidanceProgress: [],
       historyUndoEntries: [],
       checkpointOccurrenceResolutions: [],
       dailyCheckIns: [],

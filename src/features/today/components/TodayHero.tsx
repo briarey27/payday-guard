@@ -27,7 +27,7 @@ export function TodayHero({ i18n, snapshot }: TodayHeroProps) {
   const { intlLocale, t } = i18n
 
   return (
-    <article className={styles.heroCard}>
+    <article className={styles.heroCard} data-guide-anchor="dashboard.safe-limit">
       <p className={styles.heroCardLabel}>{t('today.hero.label')}</p>
       <p className={styles.heroCardValue}>{formatAmount(snapshot.dailySafeLimit, intlLocale)}</p>
       <div className={styles.heroCardMeta}>

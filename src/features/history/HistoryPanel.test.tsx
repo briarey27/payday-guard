@@ -74,6 +74,7 @@ const store: AppStore = {
   exportBackupJson: vi.fn(),
   exportCsv: vi.fn(),
   financialCheckpoints: [rent],
+  guidanceProgress: [],
   historyUndoEntries: [{
     id: 'undo-payment',
     action: 'checkpoint_occurrence_resolved',
@@ -95,6 +96,7 @@ const store: AppStore = {
   isSaving: false,
   optionalExpenses: [],
   refresh: vi.fn(),
+  recordGuidanceProgress: vi.fn(),
   resetAppData: vi.fn(),
   resolveCheckpointOccurrence: vi.fn(),
   saveDailyCheckIn: vi.fn(),

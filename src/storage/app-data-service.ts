@@ -13,6 +13,8 @@ import type {
   DailyCheckIn,
   DailyCheckInStatus,
   FinancialCheckpoint,
+  GuidanceProgress,
+  GuidanceProgressStatus,
   HistoryUndoAction,
   HistoryUndoEntity,
   HistoryUndoEntry,
@@ -39,9 +41,16 @@ import { repositories } from '@/storage/repositories'
 import { appDatabase } from '@/storage/app-database'
 import { detectPreferredLocale } from '@/shared/i18n/locales'
 import { compareDateKeys, toDateKey, todayKey } from '@/shared/lib/date'
+import { guidanceProgressId } from '@/shared/guidance'
 
 export interface AppDataWithPlan extends AppDataSnapshot {
   snapshot: CalculationSnapshot
+}
+
+export interface RecordGuidanceProgressInput {
+  campaignId: string
+  version: number
+  status: GuidanceProgressStatus
 }
 
 export interface CreateCheckpointInput {
@@ -392,6 +401,7 @@ export async function loadAppData(referenceDate = todayKey()): Promise<AppDataSn
 
   const [
     financialCheckpoints,
+    guidanceProgress,
     historyUndoEntries,
     checkpointOccurrenceResolutions,
     dailyCheckIns,
@@ -403,6 +413,7 @@ export async function loadAppData(referenceDate = todayKey()): Promise<AppDataSn
     settings,
   ] = await Promise.all([
     repositories.financialCheckpoints.list(),
+    repositories.guidanceProgress.list(),
     repositories.historyUndoEntries.list(),
     repositories.checkpointOccurrenceResolutions.list(),
     repositories.dailyCheckIns.list(),
@@ -420,6 +431,7 @@ export async function loadAppData(referenceDate = todayKey()): Promise<AppDataSn
 
   const data = {
     financialCheckpoints,
+    guidanceProgress,
     historyUndoEntries: sortHistoryUndoEntries(historyUndoEntries),
     checkpointOccurrenceResolutions,
     dailyCheckIns,
@@ -432,6 +444,24 @@ export async function loadAppData(referenceDate = todayKey()): Promise<AppDataSn
   }
 
   return persistFirstRunPlanningTarget(data, referenceDate)
+}
+
+export async function recordGuidanceProgress(
+  input: RecordGuidanceProgressInput,
+): Promise<GuidanceProgress[]> {
+  await ensureBootstrapData()
+  const timestamp = new Date().toISOString()
+
+  await repositories.guidanceProgress.put({
+    id: guidanceProgressId(input.campaignId, input.version),
+    campaignId: input.campaignId,
+    version: input.version,
+    status: input.status,
+    shownAt: timestamp,
+    updatedAt: timestamp,
+  })
+
+  return repositories.guidanceProgress.list()
 }
 
 export async function loadAppDataWithPlan(referenceDate = todayKey()): Promise<AppDataWithPlan> {

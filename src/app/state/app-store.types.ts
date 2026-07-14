@@ -10,6 +10,8 @@ import type {
   CheckpointOccurrenceResolution,
   DailyCheckIn,
   FinancialCheckpoint,
+  GuidanceProgress,
+  GuidanceProgressStatus,
   HistoryUndoEntry,
   OptionalExpense,
   Settings,
@@ -32,6 +34,7 @@ export type AppStatus = 'idle' | 'loading' | 'ready' | 'error'
 
 export interface AppStoreDataState {
   financialCheckpoints: FinancialCheckpoint[]
+  guidanceProgress: GuidanceProgress[]
   historyUndoEntries: HistoryUndoEntry[]
   checkpointOccurrenceResolutions: CheckpointOccurrenceResolution[]
   dailyCheckIns: DailyCheckIn[]
@@ -68,6 +71,11 @@ export interface AppStoreActions {
   updateCategory: (input: UpdateCategoryInput) => Promise<void>
   deleteCategory: (id: string) => Promise<void>
   updateSettings: (input: UpdateSettingsInput) => Promise<void>
+  recordGuidanceProgress: (input: {
+    campaignId: string
+    version: number
+    status: GuidanceProgressStatus
+  }) => Promise<void>
   undoLastHistoryAction: () => Promise<void>
   exportBackupJson: () => Promise<string>
   exportCsv: () => Promise<string>

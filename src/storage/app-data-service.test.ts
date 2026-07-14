@@ -9,6 +9,7 @@ import type {
   CheckpointOccurrenceResolution,
   DailyCheckIn,
   FinancialCheckpoint,
+  GuidanceProgress,
   HistoryUndoEntry,
   OptionalExpense,
   Settings,
@@ -25,6 +26,7 @@ const repositoryData = vi.hoisted(() => ({
   checkpointOccurrenceResolutions: [] as CheckpointOccurrenceResolution[],
   dailyCheckIns: [] as DailyCheckIn[],
   financialCheckpoints: [] as FinancialCheckpoint[],
+  guidanceProgress: [] as GuidanceProgress[],
   historyUndoEntries: [] as HistoryUndoEntry[],
   optionalExpenses: [] as OptionalExpense[],
   settings: undefined as Settings | undefined,
@@ -125,6 +127,16 @@ vi.mock('@/storage/repositories', () => ({
         return value.id
       }),
     },
+    guidanceProgress: {
+      list: vi.fn(async () => repositoryData.guidanceProgress),
+      put: vi.fn(async (value: GuidanceProgress) => {
+        repositoryData.guidanceProgress = [
+          ...repositoryData.guidanceProgress.filter((item) => item.id !== value.id),
+          value,
+        ]
+        return value.id
+      }),
+    },
     historyUndoEntries: {
       delete: vi.fn(async (id: string) => {
         repositoryData.historyUndoEntries = repositoryData.historyUndoEntries.filter((item) => item.id !== id)
@@ -159,6 +171,7 @@ import {
   addCheckpointAndRecalculate,
   addCashMovementAndRecalculate,
   loadAppData,
+  recordGuidanceProgress,
   resetAppDataAndRecalculate,
   resolveCheckpointOccurrenceAndRecalculate,
   saveDailyCheckInAndRecalculate,
@@ -216,6 +229,7 @@ describe('app data reset service', () => {
       createdAt: '2026-06-07T08:00:00.000Z',
       updatedAt: '2026-06-07T08:00:00.000Z',
     }]
+    repositoryData.guidanceProgress = []
     repositoryData.historyUndoEntries = []
     repositoryData.optionalExpenses = [{
       id: 'expense-1',
@@ -243,6 +257,7 @@ describe('app data reset service', () => {
       repositoryData.checkpointOccurrenceResolutions = []
       repositoryData.dailyCheckIns = []
       repositoryData.financialCheckpoints = []
+      repositoryData.guidanceProgress = []
       repositoryData.historyUndoEntries = []
       repositoryData.optionalExpenses = []
       repositoryData.settings = undefined
@@ -286,6 +301,23 @@ describe('app data reset service', () => {
     expect(result.settings.locale).toBe('en')
     expect(result.settings.theme).toBe('light')
     expect(result.settings.activePlanningTargetId).toBeUndefined()
+  })
+
+  it('records versioned guidance progress outside calculation state', async () => {
+    const progress = await recordGuidanceProgress({
+      campaignId: 'safe-limit-intro',
+      version: 1,
+      status: 'dismissed',
+    })
+
+    expect(progress).toEqual([
+      expect.objectContaining({
+        id: 'safe-limit-intro@1',
+        campaignId: 'safe-limit-intro',
+        version: 1,
+        status: 'dismissed',
+      }),
+    ])
   })
 
   it('does not auto-select a planned outflow as the first-run planning target', async () => {

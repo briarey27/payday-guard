@@ -20,6 +20,11 @@ through a portal into `document.body`. A fixed overlay must not remain inside
 the translated track because CSS transforms would make that track its
 positioning context and shift the sheet toward another panel.
 
+Onboarding and feature coachmarks follow the same portal rule. Their targets use
+stable `data-guide-anchor` ids rather than stored coordinates. The guidance
+controller owns surface activation, scrolling, target measurement, campaign
+priority, and one-at-a-time presentation. See `docs/guidance-system.md`.
+
 ## Frontend stack
 
 - React
@@ -50,6 +55,7 @@ Tables:
 - `cashMovements`
 - `affordabilityChecks` optional
 - `settings`
+- `guidanceProgress` for device-local onboarding and coachmark state
 
 ## Local-first rules
 

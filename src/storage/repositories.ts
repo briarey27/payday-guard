@@ -8,6 +8,7 @@ import type {
   CheckpointOccurrenceResolution,
   DailyCheckIn,
   FinancialCheckpoint,
+  GuidanceProgress,
   HistoryUndoEntry,
   OptionalExpense,
   Settings,
@@ -34,6 +35,9 @@ function createRepository<T, TKey extends string>(table: Table<T, TKey>): Reposi
 }
 
 export const repositories: RepositoryBundle = {
+  guidanceProgress: createRepository<GuidanceProgress, GuidanceProgress['id']>(
+    appDatabase.guidanceProgress as unknown as Table<GuidanceProgress, GuidanceProgress['id']>,
+  ),
   checkpointOccurrenceResolutions: createRepository<CheckpointOccurrenceResolution, CheckpointOccurrenceResolution['id']>(
     appDatabase.checkpointOccurrenceResolutions as unknown as Table<CheckpointOccurrenceResolution, CheckpointOccurrenceResolution['id']>,
   ),

@@ -6,6 +6,7 @@ import type {
   CheckpointOccurrenceResolution,
   DailyCheckIn,
   FinancialCheckpoint,
+  GuidanceProgress,
   HistoryUndoEntry,
   OptionalExpense,
   Settings,
@@ -23,6 +24,7 @@ export interface Repository<T, TKey extends string> {
 
 export interface RepositoryBundle {
   financialCheckpoints: Repository<FinancialCheckpoint, FinancialCheckpoint['id']>
+  guidanceProgress: Repository<GuidanceProgress, GuidanceProgress['id']>
   historyUndoEntries: Repository<HistoryUndoEntry, HistoryUndoEntry['id']>
   checkpointOccurrenceResolutions: Repository<CheckpointOccurrenceResolution, CheckpointOccurrenceResolution['id']>
   dailyCheckIns: Repository<DailyCheckIn, DailyCheckIn['id']>
@@ -36,6 +38,7 @@ export interface RepositoryBundle {
 
 export interface AppDataSnapshot {
   financialCheckpoints: FinancialCheckpoint[]
+  guidanceProgress: GuidanceProgress[]
   historyUndoEntries: HistoryUndoEntry[]
   checkpointOccurrenceResolutions: CheckpointOccurrenceResolution[]
   dailyCheckIns: DailyCheckIn[]

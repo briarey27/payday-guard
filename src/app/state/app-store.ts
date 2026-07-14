@@ -16,6 +16,7 @@ import {
   exportAppDataCsv,
   importAppBackupJson,
   loadAppDataWithPlan,
+  recordGuidanceProgress,
   resetAppDataAndRecalculate,
   resolveCheckpointOccurrenceAndRecalculate,
   saveDailyCheckInAndRecalculate,
@@ -105,6 +106,7 @@ export const useAppStore = create<AppStore>((set) => {
 
   return {
     financialCheckpoints: [],
+    guidanceProgress: [],
     historyUndoEntries: [],
     checkpointOccurrenceResolutions: [],
     dailyCheckIns: [],
@@ -126,6 +128,19 @@ export const useAppStore = create<AppStore>((set) => {
     },
     refresh: async () => {
       await loadStateIntoStore('Unknown refresh error')
+    },
+    recordGuidanceProgress: async (input) => {
+      set({ actionErrorMessage: null })
+
+      try {
+        const guidanceProgress = await recordGuidanceProgress(input)
+        set({ guidanceProgress })
+      } catch (error) {
+        set({
+          actionErrorMessage: getErrorMessage(error, 'Unable to save onboarding progress.'),
+        })
+        throw error
+      }
     },
     addCheckpoint: async (input) => {
       await runMutation(() => addCheckpointAndRecalculate(input), {

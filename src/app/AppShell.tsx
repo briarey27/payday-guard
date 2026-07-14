@@ -1,7 +1,9 @@
 import {
   type KeyboardEvent,
   type PointerEvent,
+  type TransitionEvent,
   Suspense,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -17,6 +19,8 @@ import {
 import { useAppStore } from '@/app/state/app-store'
 import { appStoreSelectors } from '@/app/state/app-store.selectors'
 import { useI18n } from '@/shared/i18n/useI18n'
+import { GuidanceController } from '@/features/guidance/GuidanceController'
+import type { GuidanceSurface } from '@/features/guidance/guidance-types'
 import { BottomSheetModal } from '@/shared/ui/BottomSheetModal'
 import { Eyebrow } from '@/shared/ui/Typography'
 
@@ -85,7 +89,9 @@ export function AppShell() {
   const trackRef = useRef<HTMLDivElement>(null)
   const viewportRef = useRef<HTMLElement>(null)
   const dragRef = useRef<DragState>(EMPTY_DRAG)
+  const activeScreenIndexRef = useRef(0)
   const [activeScreenIndex, setActiveScreenIndex] = useState(0)
+  const [surfaceSettled, setSurfaceSettled] = useState(true)
   const [openPanel, setOpenPanel] = useState<OpenPanel>(null)
   const activeScreen = PRIMARY_SCREENS[activeScreenIndex] ?? PRIMARY_SCREENS[0]
 
@@ -95,7 +101,7 @@ export function AppShell() {
     }
   }, [initialize, status])
 
-  function positionTrack(index: number, offset = 0, animate = true) {
+  const positionTrack = useCallback((index: number, offset = 0, animate = true) => {
     const track = trackRef.current
 
     if (!track) {
@@ -104,13 +110,31 @@ export function AppShell() {
 
     track.dataset.dragging = animate ? 'false' : 'true'
     track.style.transform = `translate3d(calc(${-index * 100}% + ${offset}px), 0, 0)`
-  }
+  }, [])
 
-  function settleOnScreen(index: number) {
+  const settleOnScreen = useCallback((index: number) => {
     const nextIndex = clampScreenIndex(index)
+    const changedScreen = nextIndex !== activeScreenIndexRef.current
+    activeScreenIndexRef.current = nextIndex
+    setSurfaceSettled(!changedScreen)
     setActiveScreenIndex(nextIndex)
     positionTrack(nextIndex)
-  }
+  }, [positionTrack])
+
+  const requestGuidanceSurface = useCallback((surface: GuidanceSurface) => {
+    const primaryIndex = PRIMARY_SCREENS.findIndex((screen) => screen.id === surface)
+
+    if (primaryIndex >= 0) {
+      setOpenPanel(null)
+      settleOnScreen(primaryIndex)
+      return
+    }
+
+    if (surface === 'settings' || surface === 'history') {
+      setOpenPanel(surface)
+      setSurfaceSettled(true)
+    }
+  }, [settleOnScreen])
 
   function handlePointerDown(event: PointerEvent<HTMLElement>) {
     if (isInteractiveTarget(event.target)) {
@@ -148,6 +172,7 @@ export function AppShell() {
       }
 
       drag.active = true
+      setSurfaceSettled(false)
       event.currentTarget.setPointerCapture?.(event.pointerId)
     }
 
@@ -205,6 +230,14 @@ export function AppShell() {
     }
   }
 
+  function handleTrackTransitionEnd(event: TransitionEvent<HTMLDivElement>) {
+    if (event.target === trackRef.current && event.propertyName === 'transform') {
+      setSurfaceSettled(true)
+    }
+  }
+
+  const activeSurface: GuidanceSurface = openPanel ?? activeScreen.id
+
   return (
     <div className={styles.shell}>
       <header className={styles.header}>
@@ -241,6 +274,7 @@ export function AppShell() {
           className={styles.track}
           data-dragging="false"
           data-testid="screen-track"
+          onTransitionEnd={handleTrackTransitionEnd}
           style={{ transform: `translate3d(${-activeScreenIndex * 100}%, 0, 0)` }}
         >
           {PRIMARY_SCREENS.map(({ id, titleKey, Screen }, index) => (
@@ -292,6 +326,12 @@ export function AppShell() {
           <HistoryPanel />
         </Suspense>
       </BottomSheetModal>
+
+      <GuidanceController
+        activeSurface={activeSurface}
+        surfaceSettled={surfaceSettled}
+        onRequestSurface={requestGuidanceSurface}
+      />
     </div>
   )
 }

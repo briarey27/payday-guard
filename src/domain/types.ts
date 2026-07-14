@@ -175,6 +175,17 @@ export interface Settings {
   updatedAt: ISODateTimeString
 }
 
+export type GuidanceProgressStatus = 'completed' | 'dismissed'
+
+export interface GuidanceProgress {
+  id: string
+  campaignId: string
+  version: number
+  status: GuidanceProgressStatus
+  shownAt: ISODateTimeString
+  updatedAt: ISODateTimeString
+}
+
 export interface Category {
   id: string
   name: string

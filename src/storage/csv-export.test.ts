@@ -25,6 +25,7 @@ function createSnapshot(): AppDataSnapshot {
       createdAt: timestamp,
       updatedAt: timestamp,
     }],
+    guidanceProgress: [],
     historyUndoEntries: [{
       id: 'internal-undo-must-not-export',
       action: 'cash_movement_saved',

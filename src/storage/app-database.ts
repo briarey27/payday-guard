@@ -8,14 +8,25 @@ import type {
   CheckpointOccurrenceResolution,
   DailyCheckIn,
   FinancialCheckpoint,
+  GuidanceProgress,
   HistoryUndoEntry,
   OptionalExpense,
   Settings,
 } from '@/domain/types'
 import { normalizeDailyCheckIns } from '@/domain/daily-check-ins'
+import {
+  guidanceProgressId,
+  SAFE_LIMIT_CAMPAIGN_ID,
+  SAFE_LIMIT_CAMPAIGN_VERSION,
+  SETUP_COMPLETED_MILESTONE_ID,
+  SETUP_COMPLETED_MILESTONE_VERSION,
+  WELCOME_CAMPAIGN_ID,
+  WELCOME_CAMPAIGN_VERSION,
+} from '@/shared/guidance'
 
 export class PaydayGuardDatabase extends Dexie {
   financialCheckpoints!: EntityTable<FinancialCheckpoint, 'id'>
+  guidanceProgress!: EntityTable<GuidanceProgress, 'id'>
   historyUndoEntries!: EntityTable<HistoryUndoEntry, 'id'>
   checkpointOccurrenceResolutions!: EntityTable<CheckpointOccurrenceResolution, 'id'>
   dailyCheckIns!: EntityTable<DailyCheckIn, 'id'>
@@ -254,6 +265,56 @@ export class PaydayGuardDatabase extends Dexie {
         settings.displayName = settings.displayName?.trim() || undefined
         settings.calculationMode = 'simple'
       })
+    })
+
+    this.version(11).stores({
+      financialCheckpoints: 'id, date, dayOfMonth, effect, status',
+      checkpointOccurrenceResolutions: 'id, checkpointId, occurrenceDate, status',
+      historyUndoEntries: 'id, sequence, createdAt, action, entity',
+      dailyCheckIns: 'id, date, recordedAt',
+      balanceCorrections: 'id, dateTime, reason',
+      cashMovements: 'id, dateTime, direction',
+      optionalExpenses: 'id, dateTime, categoryId, necessity',
+      affordabilityChecks: 'id, dateTime',
+      categories: 'id, kind, isSystem',
+      settings: 'id',
+      guidanceProgress: 'id, campaignId, status, updatedAt',
+    }).upgrade(async (transaction) => {
+      const existingUser = await transaction
+        .table<BalanceCorrection, string>('balanceCorrections')
+        .count() > 0
+
+      if (!existingUser) {
+        return
+      }
+
+      const timestamp = new Date().toISOString()
+      await transaction.table<GuidanceProgress, string>('guidanceProgress').bulkPut([
+        {
+          id: guidanceProgressId(WELCOME_CAMPAIGN_ID, WELCOME_CAMPAIGN_VERSION),
+          campaignId: WELCOME_CAMPAIGN_ID,
+          version: WELCOME_CAMPAIGN_VERSION,
+          status: 'completed',
+          shownAt: timestamp,
+          updatedAt: timestamp,
+        },
+        {
+          id: guidanceProgressId(SAFE_LIMIT_CAMPAIGN_ID, SAFE_LIMIT_CAMPAIGN_VERSION),
+          campaignId: SAFE_LIMIT_CAMPAIGN_ID,
+          version: SAFE_LIMIT_CAMPAIGN_VERSION,
+          status: 'dismissed',
+          shownAt: timestamp,
+          updatedAt: timestamp,
+        },
+        {
+          id: guidanceProgressId(SETUP_COMPLETED_MILESTONE_ID, SETUP_COMPLETED_MILESTONE_VERSION),
+          campaignId: SETUP_COMPLETED_MILESTONE_ID,
+          version: SETUP_COMPLETED_MILESTONE_VERSION,
+          status: 'completed',
+          shownAt: timestamp,
+          updatedAt: timestamp,
+        },
+      ])
     })
   }
 }

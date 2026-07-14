@@ -307,10 +307,10 @@ export function snapshotToBackupPayload(snapshot: AppDataSnapshot): BackupPayloa
 }
 
 export async function resetAppData() {
-  const tables = getAppTables()
+  const tables = [...getAppTables(), appDatabase.guidanceProgress]
 
   await appDatabase.transaction('rw', tables, async () => {
-    await clearAppTables(tables)
+    await Promise.all(tables.map((table) => table.clear()))
   })
 }
 

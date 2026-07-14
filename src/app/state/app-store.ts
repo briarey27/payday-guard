@@ -15,12 +15,14 @@ import {
   importAppBackupJson,
   loadAppDataWithPlan,
   resetAppDataAndRecalculate,
+  resolveCheckpointOccurrenceAndRecalculate,
   saveDailyCheckInAndRecalculate,
   simulatePurchaseWithPlan,
   type AppDataWithPlan,
   updateCategoryAndRecalculate,
   updateCheckpointAndRecalculate,
   updateSettingsAndRecalculate,
+  undoLastHistoryActionAndRecalculate,
 } from '@/storage/app-data-service'
 import { todayKey } from '@/shared/lib/date'
 
@@ -101,6 +103,8 @@ export const useAppStore = create<AppStore>((set) => {
 
   return {
     financialCheckpoints: [],
+    historyUndoEntries: [],
+    checkpointOccurrenceResolutions: [],
     dailyCheckIns: [],
     balanceCorrections: [],
     optionalExpenses: [],
@@ -131,6 +135,12 @@ export const useAppStore = create<AppStore>((set) => {
     updateCheckpoint: async (input) => {
       await runMutation(() => updateCheckpointAndRecalculate(input), {
         errorFallbackMessage: 'Unknown checkpoint update error',
+        onSuccess: { affordabilityResult: null },
+      })
+    },
+    resolveCheckpointOccurrence: async (input) => {
+      await runMutation(() => resolveCheckpointOccurrenceAndRecalculate(input), {
+        errorFallbackMessage: 'Unknown checkpoint occurrence update error',
         onSuccess: { affordabilityResult: null },
       })
     },
@@ -218,6 +228,14 @@ export const useAppStore = create<AppStore>((set) => {
     },
     clearAffordabilityResult: () => {
       set({ affordabilityResult: null, actionErrorMessage: null })
+    },
+    undoLastHistoryAction: async () => {
+      await runMutation(() => undoLastHistoryActionAndRecalculate(), {
+        before: { isSaving: true },
+        errorFallbackMessage: 'Unknown history undo error',
+        onError: { isSaving: false },
+        onSuccess: { affordabilityResult: null, isSaving: false },
+      })
     },
   }
 })

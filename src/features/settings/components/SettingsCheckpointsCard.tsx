@@ -1,6 +1,6 @@
 import type { SettingsScreenController } from '@/features/settings/hooks/useSettingsScreenController'
 import { describeCheckpointDate } from '@/features/settings/lib/settings-screen-model'
-import { addDays, todayKey } from '@/shared/lib/date'
+import { addDays, formatDateForDisplay, todayKey } from '@/shared/lib/date'
 import { formatAmount } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { TextInput } from '@/shared/ui/TextInput'
@@ -38,7 +38,17 @@ export function SettingsCheckpointsCard({ checkpointList, i18n, settings }: Sett
                 {settings.activePlanningTargetId === checkpoint.id ? ` · ${t('settings.activeTargetSuffix')}` : ''}
               </span>
               <span>{formatAmount(checkpoint.amount, intlLocale)}</span>
-              {checkpoint.status === 'planned' ? (
+              {checkpoint.recurrence === 'monthly' && checkpoint.status === 'planned' ? (
+                <span>
+                  {t('settings.nextOccurrence', {
+                    date: formatDateForDisplay(
+                      checkpointList.getNextOccurrenceDate(checkpoint) ?? '',
+                      intlLocale,
+                    ),
+                  })}
+                </span>
+              ) : null}
+              {checkpoint.status === 'planned' && checkpoint.recurrence === 'none' ? (
                 <div className={styles.actionRow}>
                   <Button variant="ghost" onClick={() => void checkpointList.resolveCheckpoint(checkpoint, 'completed')}>{t('common.completed')}</Button>
                   <Button variant="ghost" onClick={() => void checkpointList.resolveCheckpoint(checkpoint, 'skipped')}>{t('common.skipped')}</Button>

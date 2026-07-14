@@ -6,8 +6,10 @@ import type {
   AffordabilityCheck,
   BalanceCorrection,
   Category,
+  CheckpointOccurrenceResolution,
   DailyCheckIn,
   FinancialCheckpoint,
+  HistoryUndoEntry,
   OptionalExpense,
   Settings,
 } from '@/domain/types'
@@ -17,6 +19,7 @@ import type {
   CreateCheckpointInput,
   CreateOptionalExpenseInput,
   PurchaseSimulationInput,
+  ResolveCheckpointOccurrenceInput,
   SaveDailyCheckInInput,
   UpdateCategoryInput,
   UpdateCheckpointInput,
@@ -27,6 +30,8 @@ export type AppStatus = 'idle' | 'loading' | 'ready' | 'error'
 
 export interface AppStoreDataState {
   financialCheckpoints: FinancialCheckpoint[]
+  historyUndoEntries: HistoryUndoEntry[]
+  checkpointOccurrenceResolutions: CheckpointOccurrenceResolution[]
   dailyCheckIns: DailyCheckIn[]
   balanceCorrections: BalanceCorrection[]
   optionalExpenses: OptionalExpense[]
@@ -50,6 +55,7 @@ export interface AppStoreActions {
   refresh: () => Promise<void>
   addCheckpoint: (input: CreateCheckpointInput) => Promise<void>
   updateCheckpoint: (input: UpdateCheckpointInput) => Promise<void>
+  resolveCheckpointOccurrence: (input: ResolveCheckpointOccurrenceInput) => Promise<void>
   deleteCheckpoint: (id: string) => Promise<void>
   addBalanceCorrection: (input: CreateBalanceCorrectionInput) => Promise<void>
   saveDailyCheckIn: (input: SaveDailyCheckInInput) => Promise<void>
@@ -58,6 +64,7 @@ export interface AppStoreActions {
   updateCategory: (input: UpdateCategoryInput) => Promise<void>
   deleteCategory: (id: string) => Promise<void>
   updateSettings: (input: UpdateSettingsInput) => Promise<void>
+  undoLastHistoryAction: () => Promise<void>
   exportBackupJson: () => Promise<string>
   importBackupJson: (json: string) => Promise<void>
   resetAppData: () => Promise<void>

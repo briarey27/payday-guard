@@ -12,6 +12,8 @@ describe('storage backup JSON utilities', () => {
     const payload = snapshotToBackupPayload({
       categories: SYSTEM_CATEGORIES,
       financialCheckpoints: [],
+      historyUndoEntries: [],
+      checkpointOccurrenceResolutions: [],
       dailyCheckIns: [],
       balanceCorrections: [],
       optionalExpenses: [],
@@ -22,7 +24,7 @@ describe('storage backup JSON utilities', () => {
     const json = serializeBackup(payload)
     const parsed = parseBackupJson(json)
 
-    expect(parsed.version).toBe(4)
+    expect(parsed.version).toBe(6)
     expect(parsed.settings[0]?.id).toBe('default')
     expect(parsed.settings[0]).not.toHaveProperty('currency')
     expect(parsed.categories).toHaveLength(SYSTEM_CATEGORIES.length)
@@ -37,6 +39,8 @@ describe('storage backup JSON utilities', () => {
     const payload = snapshotToBackupPayload({
       categories: SYSTEM_CATEGORIES,
       financialCheckpoints: [],
+      historyUndoEntries: [],
+      checkpointOccurrenceResolutions: [],
       dailyCheckIns: [],
       balanceCorrections: [],
       optionalExpenses: [],
@@ -77,5 +81,34 @@ describe('storage backup JSON utilities', () => {
         estimatedSpendAmount: 25,
       }),
     ])
+  })
+
+  it('reactivates completed recurring templates from legacy backups', () => {
+    const payload = snapshotToBackupPayload({
+      categories: SYSTEM_CATEGORIES,
+      financialCheckpoints: [{
+        id: 'rent',
+        title: 'Rent',
+        kind: 'rent',
+        effect: 'outflow',
+        amount: 95_000,
+        dayOfMonth: 15,
+        recurrence: 'monthly',
+        status: 'completed',
+        createdAt: '2026-06-01T00:00:00.000Z',
+        updatedAt: '2026-06-15T00:00:00.000Z',
+      }],
+      historyUndoEntries: [],
+      checkpointOccurrenceResolutions: [],
+      dailyCheckIns: [],
+      balanceCorrections: [],
+      optionalExpenses: [],
+      affordabilityChecks: [],
+      settings: DEFAULT_SETTINGS,
+    })
+
+    const parsed = parseBackupJson(serializeBackup(payload))
+
+    expect(parsed.financialCheckpoints[0]?.status).toBe('planned')
   })
 })

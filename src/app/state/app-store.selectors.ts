@@ -31,6 +31,8 @@ export const appStoreSelectors = {
   errorMessage: createStateSelector('errorMessage'),
   exportBackupJson: createActionSelector('exportBackupJson'),
   financialCheckpoints: createStateSelector('financialCheckpoints'),
+  historyUndoEntries: createStateSelector('historyUndoEntries'),
+  checkpointOccurrenceResolutions: createStateSelector('checkpointOccurrenceResolutions'),
   importBackupJson: createActionSelector('importBackupJson'),
   initialize: createActionSelector('initialize'),
   isCheckingAffordability: createStateSelector('isCheckingAffordability'),
@@ -38,6 +40,7 @@ export const appStoreSelectors = {
   optionalExpenses: createStateSelector('optionalExpenses'),
   refresh: createActionSelector('refresh'),
   resetAppData: createActionSelector('resetAppData'),
+  resolveCheckpointOccurrence: createActionSelector('resolveCheckpointOccurrence'),
   saveDailyCheckIn: createActionSelector('saveDailyCheckIn'),
   settings: createStateSelector('settings'),
   simulatePurchase: createActionSelector('simulatePurchase'),
@@ -46,4 +49,5 @@ export const appStoreSelectors = {
   updateCategory: createActionSelector('updateCategory'),
   updateCheckpoint: createActionSelector('updateCheckpoint'),
   updateSettings: createActionSelector('updateSettings'),
+  undoLastHistoryAction: createActionSelector('undoLastHistoryAction'),
 } as const

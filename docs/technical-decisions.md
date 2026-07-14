@@ -31,6 +31,8 @@ Use IndexedDB through Dexie.
 Tables:
 
 - `financialCheckpoints`
+- `checkpointOccurrenceResolutions`
+- `historyUndoEntries`
 - `dailyCheckIns`
 - `balanceCorrections`
 - `optionalExpenses`

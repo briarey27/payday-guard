@@ -61,6 +61,8 @@ export async function ensureBootstrapData() {
     [
       appDatabase.categories,
       appDatabase.financialCheckpoints,
+      appDatabase.historyUndoEntries,
+      appDatabase.checkpointOccurrenceResolutions,
       appDatabase.dailyCheckIns,
       appDatabase.balanceCorrections,
       appDatabase.optionalExpenses,

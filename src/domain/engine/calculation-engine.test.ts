@@ -4,6 +4,7 @@ import { DEFAULT_SETTINGS } from '@/domain/constants'
 import {
   applyDailyCheckIn,
   buildCheckpointOccurrences,
+  buildDailyForecast,
   calculateFinancialSnapshot,
   calculateSafeDailyLimit,
   getActivePlanningWindow,
@@ -95,6 +96,7 @@ function makeInput(overrides: Partial<Parameters<typeof calculateFinancialSnapsh
   return {
     today: overrides.today ?? '2026-01-01',
     checkpoints: overrides.checkpoints ?? [],
+    checkpointOccurrenceResolutions: overrides.checkpointOccurrenceResolutions ?? [],
     balanceCorrections: overrides.balanceCorrections ?? [makeCorrection({ amount: 1000 })],
     dailyCheckIns: overrides.dailyCheckIns ?? [],
     optionalExpenses: overrides.optionalExpenses ?? [],
@@ -126,6 +128,102 @@ describe('check-in-first calculation engine', () => {
     expect(snapshot.planningWindow.endDate).toBe('2026-02-15')
     expect(snapshot.dailySafeLimit).toBe(71.42)
     expect(snapshot.riskLevel).toBe('safe')
+  })
+
+  it('protects monthly rent due before payday even when payday is the planning boundary', () => {
+    const snapshot = calculateFinancialSnapshot(makeInput({
+      today: '2026-07-12',
+      balanceCorrections: [makeCorrection({ amount: 10_000, dateTime: '2026-07-12T09:00:00.000Z' })],
+      checkpoints: [
+        makeCheckpoint({
+          id: 'rent',
+          title: 'Rent',
+          kind: 'rent',
+          effect: 'outflow',
+          amount: 95_000,
+          dayOfMonth: 15,
+          recurrence: 'monthly',
+          createdAt: '2026-06-01T09:00:00.000Z',
+        }),
+        makeCheckpoint({
+          id: 'salary',
+          title: 'Salary',
+          kind: 'income',
+          effect: 'inflow',
+          amount: 120_000,
+          dayOfMonth: 20,
+          recurrence: 'monthly',
+          createdAt: '2026-06-01T09:00:00.000Z',
+        }),
+      ],
+    }))
+
+    expect(snapshot.currentBalance).toBe(10_000)
+    expect(snapshot.dailySafeLimit).toBe(0)
+    expect(snapshot.riskLevel).toBe('danger')
+    expect(snapshot.firstNegativeDate).toBe('2026-07-15')
+    expect(snapshot.recurringMonthly.outflowTotal).toBe(95_000)
+  })
+
+  it('resolves one monthly occurrence without disabling the recurring template', () => {
+    const input = makeInput({
+      today: '2026-07-12',
+      checkpointOccurrenceResolutions: [{
+        id: 'rent:2026-07-15',
+        checkpointId: 'rent',
+        occurrenceDate: '2026-07-15',
+        status: 'completed',
+        resolvedAt: '2026-07-12T10:00:00.000Z',
+      }],
+      checkpoints: [
+        makeCheckpoint({
+          id: 'rent',
+          kind: 'rent',
+          effect: 'outflow',
+          amount: 95_000,
+          dayOfMonth: 15,
+          recurrence: 'monthly',
+          createdAt: '2026-06-01T09:00:00.000Z',
+        }),
+      ],
+    })
+    const occurrences = buildCheckpointOccurrences(input, 40)
+
+    expect(occurrences.find((occurrence) => occurrence.date === '2026-07-15')?.status).toBe('completed')
+    expect(occurrences.find((occurrence) => occurrence.date === '2026-08-15')?.status).toBe('planned')
+  })
+
+  it('applies an early recurring payment when it is resolved instead of on its due date', () => {
+    const input = makeInput({
+      today: '2026-07-12',
+      balanceCorrections: [makeCorrection({ amount: 100_000, dateTime: '2026-07-12T09:00:00.000Z' })],
+      checkpointOccurrenceResolutions: [{
+        id: 'rent:2026-07-15',
+        checkpointId: 'rent',
+        occurrenceDate: '2026-07-15',
+        status: 'completed',
+        resolvedAt: '2026-07-12T10:00:00.000Z',
+      }],
+      checkpoints: [
+        makeCheckpoint({
+          id: 'rent',
+          kind: 'rent',
+          effect: 'outflow',
+          amount: 95_000,
+          dayOfMonth: 15,
+          recurrence: 'monthly',
+          createdAt: '2026-06-01T09:00:00.000Z',
+        }),
+      ],
+    })
+
+    const estimate = getCurrentBalanceEstimate(input)
+    const forecast = buildDailyForecast(input)
+    const dueDate = forecast.find((day) => day.date === '2026-07-15')
+
+    expect(estimate.amount).toBe(5_000)
+    expect(dueDate?.outflowsTotal).toBe(0)
+    expect(dueDate?.endingBalance).toBe(5_000)
   })
 
   it('uses daily check-ins as estimated spending after the latest balance correction', () => {

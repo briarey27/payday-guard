@@ -7,6 +7,7 @@ import {
 import type {
   BalanceConfidence,
   BalanceCorrection,
+  CheckpointOccurrenceResolution,
   DailyCheckIn,
   FinancialCheckpoint,
   ISODateString,
@@ -40,6 +41,7 @@ export const ENGINE_ASSUMPTIONS = [
 export interface FinancialPlanInput {
   today: ISODateString
   checkpoints: FinancialCheckpoint[]
+  checkpointOccurrenceResolutions?: CheckpointOccurrenceResolution[]
   balanceCorrections: BalanceCorrection[]
   dailyCheckIns: DailyCheckIn[]
   optionalExpenses: OptionalExpense[]
@@ -57,6 +59,7 @@ export interface CheckpointOccurrence {
   amount: number
   date: ISODateString
   status: FinancialCheckpoint['status']
+  resolvedAt?: string
   source: FinancialCheckpoint
 }
 
@@ -340,9 +343,15 @@ export function buildCheckpointOccurrences(
       ? selectedCheckpointDate
       : defaultRangeStart
   const occurrences: CheckpointOccurrence[] = []
+  const occurrenceResolutions = new Map(
+    (input.checkpointOccurrenceResolutions ?? []).map((resolution) => [resolution.id, resolution]),
+  )
 
   for (const checkpoint of input.checkpoints) {
-    if (checkpoint.status === 'archived' || checkpoint.status === 'skipped') {
+    if (
+      checkpoint.status === 'archived' ||
+      (checkpoint.recurrence === 'none' && checkpoint.status === 'skipped')
+    ) {
       continue
     }
 
@@ -358,15 +367,22 @@ export function buildCheckpointOccurrences(
         continue
       }
 
+      const id = `${checkpoint.id}:${date}`
+      const resolution = occurrenceResolutions.get(id)
+      const status = checkpoint.recurrence === 'monthly'
+        ? resolution?.status ?? 'planned'
+        : checkpoint.status
+
       occurrences.push({
-        id: `${checkpoint.id}:${date}`,
+        id,
         checkpointId: checkpoint.id,
         title: checkpoint.title,
         kind: checkpoint.kind,
         effect: checkpoint.effect,
         amount: checkpoint.amount,
         date,
-        status: checkpoint.status,
+        status,
+        resolvedAt: resolution?.resolvedAt,
         source: checkpoint,
       })
     }
@@ -437,7 +453,18 @@ function getCompletedOccurrencesAfterAnchor(
 
   return occurrences.filter(
     (occurrence) => {
-      if (occurrence.status !== 'completed' || compareDateKeys(occurrence.date, today) > 0) {
+      if (occurrence.status !== 'completed') {
+        return false
+      }
+
+      if (occurrence.resolvedAt) {
+        return (
+          compareDateKeys(toDateKey(occurrence.resolvedAt), today) <= 0 &&
+          isAfterTimestamp(occurrence.resolvedAt, anchor.dateTime)
+        )
+      }
+
+      if (compareDateKeys(occurrence.date, today) > 0) {
         return false
       }
 
@@ -830,7 +857,7 @@ function simulateDailyLimit(input: {
 function getMonthlyCheckpoints(input: FinancialPlanInput) {
   return input.checkpoints.filter(
     (checkpoint) =>
-      checkpoint.status === 'planned' &&
+      checkpoint.status !== 'archived' &&
       checkpoint.recurrence === 'monthly' &&
       typeof checkpoint.dayOfMonth === 'number',
   )

@@ -95,9 +95,18 @@ Use this checklist before calling the check-in-first MVP done.
 - Confirm future checkpoints appear.
 - Confirm projected balance appears.
 - Confirm first risky day is highlighted.
+- Confirm the projection keeps the first day, financial event days, and risk transitions while hiding unchanged days.
+- Confirm recurring events inside the full forecast horizon are not hidden by a fixed row limit.
 - Confirm check-ins and balance corrections appear in history.
 - Confirm a salary paid on the 1st and 15th is represented as two monthly checkpoints.
 - Confirm a monthly checkpoint on the 31st moves to the last day in short months.
+- Pay the next occurrence of a recurring outflow from Today.
+- Confirm the current balance decreases immediately, the due-date outflow disappears from the forecast, and the payment appears in history.
+- Confirm the following monthly occurrence remains planned.
+- Undo the latest history action and confirm all derived values return to the previous state.
+- Confirm only the newest action can be undone, then undo the newly exposed previous action.
+- Confirm undo icons appear on the five reversible history rows: the newest is enabled and older rows are disabled.
+- Create more than five history actions and confirm only five undo steps remain available.
 
 ## Optional exact expense
 

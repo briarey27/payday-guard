@@ -4,8 +4,10 @@ import type {
   AffordabilityCheck,
   BalanceCorrection,
   Category,
+  CheckpointOccurrenceResolution,
   DailyCheckIn,
   FinancialCheckpoint,
+  HistoryUndoEntry,
   OptionalExpense,
   Settings,
 } from '@/domain/types'
@@ -31,8 +33,14 @@ function createRepository<T, TKey extends string>(table: Table<T, TKey>): Reposi
 }
 
 export const repositories: RepositoryBundle = {
+  checkpointOccurrenceResolutions: createRepository<CheckpointOccurrenceResolution, CheckpointOccurrenceResolution['id']>(
+    appDatabase.checkpointOccurrenceResolutions as unknown as Table<CheckpointOccurrenceResolution, CheckpointOccurrenceResolution['id']>,
+  ),
   financialCheckpoints: createRepository<FinancialCheckpoint, FinancialCheckpoint['id']>(
     appDatabase.financialCheckpoints as unknown as Table<FinancialCheckpoint, FinancialCheckpoint['id']>,
+  ),
+  historyUndoEntries: createRepository<HistoryUndoEntry, HistoryUndoEntry['id']>(
+    appDatabase.historyUndoEntries as unknown as Table<HistoryUndoEntry, HistoryUndoEntry['id']>,
   ),
   dailyCheckIns: createRepository<DailyCheckIn, DailyCheckIn['id']>(
     appDatabase.dailyCheckIns as unknown as Table<DailyCheckIn, DailyCheckIn['id']>,

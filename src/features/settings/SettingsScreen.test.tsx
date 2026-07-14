@@ -21,6 +21,7 @@ const store = {
   affordabilityResult: null,
   balanceCorrections: [],
   categories: [],
+  checkpointOccurrenceResolutions: [],
   clearAffordabilityResult: vi.fn(),
   dailyCheckIns: [],
   deleteCategory: vi.fn(),
@@ -28,6 +29,7 @@ const store = {
   errorMessage: null,
   exportBackupJson,
   financialCheckpoints: [],
+  historyUndoEntries: [],
   importBackupJson,
   initialize: vi.fn(),
   isCheckingAffordability: false,
@@ -35,6 +37,7 @@ const store = {
   optionalExpenses: [],
   refresh: vi.fn(),
   resetAppData: vi.fn(),
+  resolveCheckpointOccurrence: vi.fn(),
   saveDailyCheckIn: vi.fn(),
   settings: DEFAULT_SETTINGS,
   simulatePurchase: vi.fn(),
@@ -43,6 +46,7 @@ const store = {
   updateCategory: vi.fn(),
   updateCheckpoint: vi.fn(),
   updateSettings: vi.fn(),
+  undoLastHistoryAction: vi.fn(),
 } satisfies AppStore
 
 vi.mock('@/app/state/app-store', () => ({

@@ -1,6 +1,9 @@
 import type { FinancialCheckpoint, Settings } from '@/domain/types'
 import type { TranslateFn } from '@/shared/i18n/messages'
-import { formatDateForDisplay, todayKey } from '@/shared/lib/date'
+import {
+  formatDateForDisplay,
+  todayKey,
+} from '@/shared/lib/date'
 
 export function toSettingsDraft(settings: Settings) {
   return {

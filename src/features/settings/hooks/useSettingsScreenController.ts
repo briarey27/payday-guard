@@ -3,6 +3,7 @@ import { type ChangeEvent, type FormEvent, useMemo, useState } from 'react'
 import { useAppStore } from '@/app/state/app-store'
 import { appStoreSelectors } from '@/app/state/app-store.selectors'
 import type { FinancialCheckpoint } from '@/domain/types'
+import { getNextUnresolvedMonthlyOccurrenceDate } from '@/domain/checkpoint-occurrences'
 import { createTranslator } from '@/shared/i18n/messages'
 import { useI18n } from '@/shared/i18n/useI18n'
 import { addDays, todayKey } from '@/shared/lib/date'
@@ -20,11 +21,13 @@ export function useSettingsScreenController() {
   const { intlLocale, localizeMessage, t } = useI18n()
   const settings = useAppStore(appStoreSelectors.settings)
   const checkpoints = useAppStore(appStoreSelectors.financialCheckpoints)
+  const occurrenceResolutions = useAppStore(appStoreSelectors.checkpointOccurrenceResolutions)
   const balanceCorrections = useAppStore(appStoreSelectors.balanceCorrections)
   const dailyCheckIns = useAppStore(appStoreSelectors.dailyCheckIns)
   const optionalExpenses = useAppStore(appStoreSelectors.optionalExpenses)
   const updateSettings = useAppStore(appStoreSelectors.updateSettings)
   const updateCheckpoint = useAppStore(appStoreSelectors.updateCheckpoint)
+  const resolveCheckpointOccurrence = useAppStore(appStoreSelectors.resolveCheckpointOccurrence)
   const deleteCheckpoint = useAppStore(appStoreSelectors.deleteCheckpoint)
   const exportBackupJson = useAppStore(appStoreSelectors.exportBackupJson)
   const importBackupJson = useAppStore(appStoreSelectors.importBackupJson)
@@ -76,6 +79,31 @@ export function useSettingsScreenController() {
   }
 
   async function handleResolveCheckpoint(checkpoint: FinancialCheckpoint, status: FinancialCheckpoint['status']) {
+    if (
+      checkpoint.recurrence === 'monthly' &&
+      (status === 'completed' || status === 'skipped')
+    ) {
+      const occurrenceDate = getNextUnresolvedMonthlyOccurrenceDate(
+        checkpoint,
+        occurrenceResolutions,
+      )
+
+      if (!occurrenceDate) {
+        return
+      }
+
+      await resolveCheckpointOccurrence({
+        checkpointId: checkpoint.id,
+        occurrenceDate,
+        status,
+      })
+      setNotice(t('message.checkpointOccurrenceMarked', {
+        date: occurrenceDate,
+        status: t(`enum.status.${status}`),
+      }))
+      return
+    }
+
     await updateCheckpoint({
       title: checkpoint.title,
       kind: checkpoint.kind,
@@ -194,6 +222,8 @@ export function useSettingsScreenController() {
     },
     checkpointList: {
       deleteCheckpoint: handleDeleteCheckpoint,
+      getNextOccurrenceDate: (checkpoint: FinancialCheckpoint) =>
+        getNextUnresolvedMonthlyOccurrenceDate(checkpoint, occurrenceResolutions),
       overdueOutflows,
       rescheduleCheckpoint: handleRescheduleCheckpoint,
       rescheduleDates,

@@ -31,6 +31,38 @@ export interface FinancialCheckpoint {
   updatedAt: ISODateTimeString
 }
 
+export type CheckpointOccurrenceResolutionStatus = 'completed' | 'skipped'
+
+export interface CheckpointOccurrenceResolution {
+  id: string
+  checkpointId: string
+  occurrenceDate: ISODateString
+  status: CheckpointOccurrenceResolutionStatus
+  resolvedAt: ISODateTimeString
+}
+
+export type HistoryUndoAction =
+  | 'balance_correction_saved'
+  | 'daily_check_in_saved'
+  | 'optional_expense_saved'
+  | 'checkpoint_occurrence_resolved'
+
+export type HistoryUndoEntity =
+  | 'balanceCorrections'
+  | 'dailyCheckIns'
+  | 'optionalExpenses'
+  | 'checkpointOccurrenceResolutions'
+
+export interface HistoryUndoEntry {
+  id: string
+  action: HistoryUndoAction
+  entity: HistoryUndoEntity
+  entityId: string
+  previousValueJson?: string
+  sequence: number
+  createdAt: ISODateTimeString
+}
+
 export type BalanceCorrectionReason =
   | 'initial_setup'
   | 'manual_correction'

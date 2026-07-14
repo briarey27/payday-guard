@@ -8,6 +8,7 @@ import type {
   FinancialCheckpoint,
   Recurrence,
 } from '@/domain/types'
+import { getNextUnresolvedMonthlyOccurrenceDate } from '@/domain/checkpoint-occurrences'
 import { useI18n } from '@/shared/i18n/useI18n'
 import { addDays, todayKey } from '@/shared/lib/date'
 import {
@@ -27,12 +28,14 @@ export function useTodayScreenController() {
   const settings = useAppStore(appStoreSelectors.settings)
   const checkpoints = useAppStore(appStoreSelectors.financialCheckpoints)
   const dailyCheckIns = useAppStore(appStoreSelectors.dailyCheckIns)
+  const occurrenceResolutions = useAppStore(appStoreSelectors.checkpointOccurrenceResolutions)
   const affordabilityResult = useAppStore(appStoreSelectors.affordabilityResult)
   const isSaving = useAppStore(appStoreSelectors.isSaving)
   const isCheckingAffordability = useAppStore(appStoreSelectors.isCheckingAffordability)
   const addBalanceCorrection = useAppStore(appStoreSelectors.addBalanceCorrection)
   const addCheckpoint = useAppStore(appStoreSelectors.addCheckpoint)
   const updateCheckpoint = useAppStore(appStoreSelectors.updateCheckpoint)
+  const resolveCheckpointOccurrence = useAppStore(appStoreSelectors.resolveCheckpointOccurrence)
   const saveDailyCheckIn = useAppStore(appStoreSelectors.saveDailyCheckIn)
   const addOptionalExpense = useAppStore(appStoreSelectors.addOptionalExpense)
   const simulatePurchase = useAppStore(appStoreSelectors.simulatePurchase)
@@ -238,6 +241,32 @@ export function useTodayScreenController() {
     setNotice(t('message.checkpointMarked', { status: t(`enum.status.${status}`) }))
   }
 
+  async function handlePayRecurringCheckpoint(checkpoint: FinancialCheckpoint) {
+    if (checkpoint.recurrence !== 'monthly' || checkpoint.effect !== 'outflow') {
+      return
+    }
+
+    const occurrenceDate = getNextUnresolvedMonthlyOccurrenceDate(
+      checkpoint,
+      occurrenceResolutions,
+      today,
+    )
+
+    if (!occurrenceDate) {
+      return
+    }
+
+    await resolveCheckpointOccurrence({
+      checkpointId: checkpoint.id,
+      occurrenceDate,
+      status: 'completed',
+    })
+    setNotice(t('message.checkpointPaidNow', {
+      date: occurrenceDate,
+      title: checkpoint.title,
+    }))
+  }
+
   async function handleRescheduleCheckpoint(checkpoint: FinancialCheckpoint) {
     const nextDate = rescheduleDates[checkpoint.id] ?? addDays(today, 1)
 
@@ -377,6 +406,11 @@ export function useTodayScreenController() {
     },
     snapshot,
     today,
+    upcomingCheckpointActions: {
+      getOccurrenceDate: (checkpoint: FinancialCheckpoint) =>
+        getNextUnresolvedMonthlyOccurrenceDate(checkpoint, occurrenceResolutions, today),
+      payNow: handlePayRecurringCheckpoint,
+    },
     upcomingCheckpoints,
   }
 }

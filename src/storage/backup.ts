@@ -4,8 +4,10 @@ import type {
   AffordabilityCheck,
   BalanceCorrection,
   Category,
+  CheckpointOccurrenceResolution,
   DailyCheckIn,
   FinancialCheckpoint,
+  HistoryUndoEntry,
   OptionalExpense,
   Settings,
 } from '@/domain/types'
@@ -15,9 +17,11 @@ import type { AppDataSnapshot } from '@/storage/contracts'
 import { repositories } from '@/storage/repositories'
 
 export interface BackupPayload {
-  version: 4
+  version: 6
   exportedAt: string
   financialCheckpoints: FinancialCheckpoint[]
+  historyUndoEntries: HistoryUndoEntry[]
+  checkpointOccurrenceResolutions: CheckpointOccurrenceResolution[]
   dailyCheckIns: DailyCheckIn[]
   balanceCorrections: BalanceCorrection[]
   optionalExpenses: OptionalExpense[]
@@ -46,6 +50,34 @@ const balanceCorrectionSchema = z.object({
   dateTime: z.string(),
   reason: z.enum(['initial_setup', 'manual_correction', 'missed_checkins', 'real_balance_changed']),
   note: z.string().optional(),
+  createdAt: z.string(),
+})
+
+const checkpointOccurrenceResolutionSchema = z.object({
+  id: z.string(),
+  checkpointId: z.string(),
+  occurrenceDate: z.string(),
+  status: z.enum(['completed', 'skipped']),
+  resolvedAt: z.string(),
+})
+
+const historyUndoEntrySchema = z.object({
+  id: z.string(),
+  action: z.enum([
+    'balance_correction_saved',
+    'daily_check_in_saved',
+    'optional_expense_saved',
+    'checkpoint_occurrence_resolved',
+  ]),
+  entity: z.enum([
+    'balanceCorrections',
+    'dailyCheckIns',
+    'optionalExpenses',
+    'checkpointOccurrenceResolutions',
+  ]),
+  entityId: z.string(),
+  previousValueJson: z.string().optional(),
+  sequence: z.number(),
   createdAt: z.string(),
 })
 
@@ -112,9 +144,11 @@ const settingsSchema = z.object({
 
 const backupPayloadSchema: z.ZodType<BackupPayload> = z
   .object({
-    version: z.union([z.literal(3), z.literal(4)]),
+    version: z.union([z.literal(3), z.literal(4), z.literal(5), z.literal(6)]),
     exportedAt: z.string(),
     financialCheckpoints: z.array(checkpointSchema),
+    historyUndoEntries: z.array(historyUndoEntrySchema).default([]),
+    checkpointOccurrenceResolutions: z.array(checkpointOccurrenceResolutionSchema).default([]),
     dailyCheckIns: z.array(dailyCheckInSchema),
     balanceCorrections: z.array(balanceCorrectionSchema),
     optionalExpenses: z.array(optionalExpenseSchema),
@@ -124,12 +158,14 @@ const backupPayloadSchema: z.ZodType<BackupPayload> = z
   })
   .transform((payload) => ({
     ...payload,
-    version: 4,
+    version: 6,
   }))
 
 function getAppTables() {
   return [
     appDatabase.financialCheckpoints,
+    appDatabase.historyUndoEntries,
+    appDatabase.checkpointOccurrenceResolutions,
     appDatabase.dailyCheckIns,
     appDatabase.balanceCorrections,
     appDatabase.optionalExpenses,
@@ -139,6 +175,19 @@ function getAppTables() {
   ]
 }
 
+function normalizeRecurringCheckpointTemplates(checkpoints: FinancialCheckpoint[]) {
+  return checkpoints.map((checkpoint) => {
+    if (
+      checkpoint.recurrence === 'monthly' &&
+      (checkpoint.status === 'completed' || checkpoint.status === 'skipped')
+    ) {
+      return { ...checkpoint, status: 'planned' as const }
+    }
+
+    return checkpoint
+  })
+}
+
 async function clearAppTables(tables: ReturnType<typeof getAppTables>) {
   await Promise.all(tables.map((table) => table.clear()))
 }
@@ -146,6 +195,8 @@ async function clearAppTables(tables: ReturnType<typeof getAppTables>) {
 export async function exportBackup(): Promise<BackupPayload> {
   const [
     financialCheckpoints,
+    historyUndoEntries,
+    checkpointOccurrenceResolutions,
     dailyCheckIns,
     balanceCorrections,
     optionalExpenses,
@@ -154,6 +205,8 @@ export async function exportBackup(): Promise<BackupPayload> {
     settings,
   ] = await Promise.all([
     repositories.financialCheckpoints.list(),
+    repositories.historyUndoEntries.list(),
+    repositories.checkpointOccurrenceResolutions.list(),
     repositories.dailyCheckIns.list(),
     repositories.balanceCorrections.list(),
     repositories.optionalExpenses.list(),
@@ -163,9 +216,11 @@ export async function exportBackup(): Promise<BackupPayload> {
   ])
 
   return {
-    version: 4,
+    version: 6,
     exportedAt: new Date().toISOString(),
     financialCheckpoints,
+    historyUndoEntries,
+    checkpointOccurrenceResolutions,
     dailyCheckIns,
     balanceCorrections,
     optionalExpenses,
@@ -186,6 +241,7 @@ export function parseBackupJson(json: string): BackupPayload {
 
     return {
       ...payload,
+      financialCheckpoints: normalizeRecurringCheckpointTemplates(payload.financialCheckpoints),
       dailyCheckIns: normalizeDailyCheckIns(payload.dailyCheckIns),
     }
   } catch {
@@ -199,9 +255,11 @@ export async function exportBackupJson() {
 
 export function snapshotToBackupPayload(snapshot: AppDataSnapshot): BackupPayload {
   return {
-    version: 4,
+    version: 6,
     exportedAt: new Date().toISOString(),
     financialCheckpoints: snapshot.financialCheckpoints,
+    historyUndoEntries: snapshot.historyUndoEntries,
+    checkpointOccurrenceResolutions: snapshot.checkpointOccurrenceResolutions,
     dailyCheckIns: snapshot.dailyCheckIns,
     balanceCorrections: snapshot.balanceCorrections,
     optionalExpenses: snapshot.optionalExpenses,
@@ -221,6 +279,7 @@ export async function resetAppData() {
 
 export async function importBackup(payload: BackupPayload) {
   const tables = getAppTables()
+  const financialCheckpoints = normalizeRecurringCheckpointTemplates(payload.financialCheckpoints)
   const dailyCheckIns = normalizeDailyCheckIns(payload.dailyCheckIns)
 
   await appDatabase.transaction(
@@ -230,7 +289,9 @@ export async function importBackup(payload: BackupPayload) {
       await clearAppTables(tables)
 
       await Promise.all([
-        appDatabase.financialCheckpoints.bulkPut(payload.financialCheckpoints),
+        appDatabase.financialCheckpoints.bulkPut(financialCheckpoints),
+        appDatabase.historyUndoEntries.bulkPut(payload.historyUndoEntries),
+        appDatabase.checkpointOccurrenceResolutions.bulkPut(payload.checkpointOccurrenceResolutions),
         appDatabase.dailyCheckIns.bulkPut(dailyCheckIns),
         appDatabase.balanceCorrections.bulkPut(payload.balanceCorrections),
         appDatabase.optionalExpenses.bulkPut(payload.optionalExpenses),

@@ -5,8 +5,10 @@ import type {
   AffordabilityCheck,
   BalanceCorrection,
   Category,
+  CheckpointOccurrenceResolution,
   DailyCheckIn,
   FinancialCheckpoint,
+  HistoryUndoEntry,
   OptionalExpense,
   Settings,
 } from '@/domain/types'
@@ -18,8 +20,10 @@ const repositoryData = vi.hoisted(() => ({
   affordabilityChecks: [] as AffordabilityCheck[],
   balanceCorrections: [] as BalanceCorrection[],
   categories: [] as Category[],
+  checkpointOccurrenceResolutions: [] as CheckpointOccurrenceResolution[],
   dailyCheckIns: [] as DailyCheckIn[],
   financialCheckpoints: [] as FinancialCheckpoint[],
+  historyUndoEntries: [] as HistoryUndoEntry[],
   optionalExpenses: [] as OptionalExpense[],
   settings: undefined as Settings | undefined,
 }))
@@ -35,18 +39,54 @@ vi.mock('@/storage/bootstrap', () => ({
   ensureBootstrapData,
 }))
 
+vi.mock('@/storage/app-database', () => ({
+  appDatabase: {
+    balanceCorrections: {},
+    checkpointOccurrenceResolutions: {},
+    dailyCheckIns: {},
+    historyUndoEntries: {},
+    optionalExpenses: {},
+    transaction: vi.fn(async (_mode: string, _tables: unknown[], work: () => Promise<unknown>) => work()),
+  },
+}))
+
 vi.mock('@/storage/repositories', () => ({
   repositories: {
     affordabilityChecks: {
       list: vi.fn(async () => repositoryData.affordabilityChecks),
     },
     balanceCorrections: {
+      delete: vi.fn(async (id: string) => {
+        repositoryData.balanceCorrections = repositoryData.balanceCorrections.filter((item) => item.id !== id)
+      }),
       list: vi.fn(async () => repositoryData.balanceCorrections),
+      put: vi.fn(async (value: BalanceCorrection) => {
+        repositoryData.balanceCorrections = [...repositoryData.balanceCorrections.filter((item) => item.id !== value.id), value]
+        return value.id
+      }),
     },
     categories: {
       list: vi.fn(async () => repositoryData.categories),
     },
+    checkpointOccurrenceResolutions: {
+      delete: vi.fn(async (id: string) => {
+        repositoryData.checkpointOccurrenceResolutions = repositoryData.checkpointOccurrenceResolutions
+          .filter((resolution) => resolution.id !== id)
+      }),
+      get: vi.fn(async (id: string) => repositoryData.checkpointOccurrenceResolutions.find((item) => item.id === id)),
+      list: vi.fn(async () => repositoryData.checkpointOccurrenceResolutions),
+      put: vi.fn(async (value: CheckpointOccurrenceResolution) => {
+        repositoryData.checkpointOccurrenceResolutions = [
+          ...repositoryData.checkpointOccurrenceResolutions.filter((resolution) => resolution.id !== value.id),
+          value,
+        ]
+        return value.id
+      }),
+    },
     dailyCheckIns: {
+      delete: vi.fn(async (id: string) => {
+        repositoryData.dailyCheckIns = repositoryData.dailyCheckIns.filter((item) => item.id !== id)
+      }),
       get: vi.fn(async (id: string) => repositoryData.dailyCheckIns.find((checkIn) => checkIn.id === id)),
       list: vi.fn(async () => repositoryData.dailyCheckIns),
       put: vi.fn(async (value: DailyCheckIn) => {
@@ -60,8 +100,25 @@ vi.mock('@/storage/repositories', () => ({
     financialCheckpoints: {
       list: vi.fn(async () => repositoryData.financialCheckpoints),
     },
+    historyUndoEntries: {
+      delete: vi.fn(async (id: string) => {
+        repositoryData.historyUndoEntries = repositoryData.historyUndoEntries.filter((item) => item.id !== id)
+      }),
+      list: vi.fn(async () => repositoryData.historyUndoEntries),
+      put: vi.fn(async (value: HistoryUndoEntry) => {
+        repositoryData.historyUndoEntries = [...repositoryData.historyUndoEntries.filter((item) => item.id !== value.id), value]
+        return value.id
+      }),
+    },
     optionalExpenses: {
+      delete: vi.fn(async (id: string) => {
+        repositoryData.optionalExpenses = repositoryData.optionalExpenses.filter((item) => item.id !== id)
+      }),
       list: vi.fn(async () => repositoryData.optionalExpenses),
+      put: vi.fn(async (value: OptionalExpense) => {
+        repositoryData.optionalExpenses = [...repositoryData.optionalExpenses.filter((item) => item.id !== value.id), value]
+        return value.id
+      }),
     },
     settings: {
       get: vi.fn(async () => repositoryData.settings),
@@ -76,7 +133,9 @@ vi.mock('@/storage/repositories', () => ({
 import {
   loadAppData,
   resetAppDataAndRecalculate,
+  resolveCheckpointOccurrenceAndRecalculate,
   saveDailyCheckInAndRecalculate,
+  undoLastHistoryActionAndRecalculate,
 } from '@/storage/app-data-service'
 
 describe('app data reset service', () => {
@@ -106,6 +165,7 @@ describe('app data reset service', () => {
       ...SYSTEM_CATEGORIES,
       { id: 'custom-food', name: 'Custom food', kind: 'optional', isSystem: false },
     ]
+    repositoryData.checkpointOccurrenceResolutions = []
     repositoryData.dailyCheckIns = [{
       id: 'checkin-1',
       date: '2026-06-07',
@@ -128,6 +188,7 @@ describe('app data reset service', () => {
       createdAt: '2026-06-07T08:00:00.000Z',
       updatedAt: '2026-06-07T08:00:00.000Z',
     }]
+    repositoryData.historyUndoEntries = []
     repositoryData.optionalExpenses = [{
       id: 'expense-1',
       amount: 12,
@@ -150,8 +211,10 @@ describe('app data reset service', () => {
       repositoryData.affordabilityChecks = []
       repositoryData.balanceCorrections = []
       repositoryData.categories = []
+      repositoryData.checkpointOccurrenceResolutions = []
       repositoryData.dailyCheckIns = []
       repositoryData.financialCheckpoints = []
+      repositoryData.historyUndoEntries = []
       repositoryData.optionalExpenses = []
       repositoryData.settings = undefined
     })
@@ -183,6 +246,8 @@ describe('app data reset service', () => {
       ensureBootstrapData.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY,
     )
     expect(result.financialCheckpoints).toEqual([])
+    expect(result.historyUndoEntries).toEqual([])
+    expect(result.checkpointOccurrenceResolutions).toEqual([])
     expect(result.dailyCheckIns).toEqual([])
     expect(result.balanceCorrections).toEqual([])
     expect(result.optionalExpenses).toEqual([])
@@ -267,5 +332,101 @@ describe('app data reset service', () => {
 
     expect(repositoryData.dailyCheckIns).toHaveLength(1)
     expect(repositoryData.dailyCheckIns[0]?.id).toBe('daily-check-in:2026-06-07')
+  })
+
+  it('stores a status for one recurring occurrence without completing the template', async () => {
+    repositoryData.dailyCheckIns = []
+    repositoryData.optionalExpenses = []
+    repositoryData.financialCheckpoints = [{
+      id: 'rent-monthly',
+      title: 'Rent',
+      kind: 'rent',
+      effect: 'outflow',
+      amount: 95_000,
+      dayOfMonth: 15,
+      recurrence: 'monthly',
+      status: 'planned',
+      createdAt: '2026-06-01T08:00:00.000Z',
+      updatedAt: '2026-06-01T08:00:00.000Z',
+    }]
+
+    const result = await resolveCheckpointOccurrenceAndRecalculate({
+      checkpointId: 'rent-monthly',
+      occurrenceDate: '2026-06-15',
+      status: 'completed',
+      resolvedAt: '2026-06-07T09:00:00.000Z',
+    }, '2026-06-07')
+
+    expect(repositoryData.financialCheckpoints[0]?.status).toBe('planned')
+    expect(repositoryData.checkpointOccurrenceResolutions).toEqual([
+      expect.objectContaining({
+        id: 'rent-monthly:2026-06-15',
+        checkpointId: 'rent-monthly',
+        occurrenceDate: '2026-06-15',
+        status: 'completed',
+      }),
+    ])
+    expect(result.snapshot.currentBalance).toBe(-94_500)
+  })
+
+  it('undoes only the latest history action and exposes the previous one', async () => {
+    repositoryData.dailyCheckIns = []
+    repositoryData.optionalExpenses = []
+    repositoryData.financialCheckpoints = [{
+      id: 'rent-monthly',
+      title: 'Rent',
+      kind: 'rent',
+      effect: 'outflow',
+      amount: 95_000,
+      dayOfMonth: 15,
+      recurrence: 'monthly',
+      status: 'planned',
+      createdAt: '2026-06-01T08:00:00.000Z',
+      updatedAt: '2026-06-01T08:00:00.000Z',
+    }]
+
+    await saveDailyCheckInAndRecalculate({
+      date: '2026-06-07',
+      status: 'within_limit',
+      dailyLimitSnapshot: 20,
+      recordedAt: '2026-06-07T08:30:00.000Z',
+    }, '2026-06-07')
+    await resolveCheckpointOccurrenceAndRecalculate({
+      checkpointId: 'rent-monthly',
+      occurrenceDate: '2026-06-15',
+      status: 'completed',
+      resolvedAt: '2026-06-07T09:00:00.000Z',
+    }, '2026-06-07')
+
+    expect(repositoryData.historyUndoEntries).toHaveLength(2)
+
+    const firstUndo = await undoLastHistoryActionAndRecalculate('2026-06-07')
+
+    expect(firstUndo.checkpointOccurrenceResolutions).toEqual([])
+    expect(firstUndo.dailyCheckIns).toHaveLength(1)
+    expect(firstUndo.historyUndoEntries).toHaveLength(1)
+    expect(firstUndo.historyUndoEntries[0]?.action).toBe('daily_check_in_saved')
+
+    const secondUndo = await undoLastHistoryActionAndRecalculate('2026-06-07')
+
+    expect(secondUndo.dailyCheckIns).toEqual([])
+    expect(secondUndo.historyUndoEntries).toEqual([])
+  })
+
+  it('keeps only the five latest undo entries', async () => {
+    repositoryData.dailyCheckIns = []
+    repositoryData.optionalExpenses = []
+
+    for (let index = 0; index < 6; index += 1) {
+      await saveDailyCheckInAndRecalculate({
+        date: '2026-06-07',
+        status: 'over_limit',
+        dailyLimitSnapshot: 20,
+        deltaAmount: index,
+        recordedAt: `2026-06-07T09:00:0${index}.000Z`,
+      }, '2026-06-07')
+    }
+
+    expect(repositoryData.historyUndoEntries).toHaveLength(5)
   })
 })

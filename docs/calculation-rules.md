@@ -67,6 +67,14 @@ Same-day ordering uses timestamps:
 
 Recurring occurrences before the latest balance correction must not be applied to the current balance. The correction already represents real current money.
 
+When a recurring outflow is completed early, subtract it at the occurrence
+resolution timestamp (`resolvedAt`) if that timestamp is after the latest balance
+correction. Do not subtract it again on the planned occurrence date.
+
+Undoing the latest history action restores or removes the affected source entity
+before recalculating the balance, limit, risk, and forecast. Undo never applies a
+compensating financial event because that would leave drift in the source data.
+
 ## Occurrence Generation
 
 Build projected checkpoint occurrences from today through the calculation horizon.
@@ -81,6 +89,10 @@ Supported recurrence values:
 
 - `recurrence = "none"`,
 - `recurrence = "monthly"`.
+
+Monthly checkpoint status is resolved per generated occurrence. A completed or
+skipped occurrence does not disable later months. Only archiving the parent
+checkpoint removes the recurring template from future calculations.
 
 For a monthly checkpoint, generate one occurrence for each month in the horizon. If `dayOfMonth` does not exist in a month, use that month's last day.
 

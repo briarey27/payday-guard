@@ -2,8 +2,10 @@ import type {
   AffordabilityCheck,
   BalanceCorrection,
   Category,
+  CheckpointOccurrenceResolution,
   DailyCheckIn,
   FinancialCheckpoint,
+  HistoryUndoEntry,
   OptionalExpense,
   Settings,
 } from '@/domain/types'
@@ -20,6 +22,8 @@ export interface Repository<T, TKey extends string> {
 
 export interface RepositoryBundle {
   financialCheckpoints: Repository<FinancialCheckpoint, FinancialCheckpoint['id']>
+  historyUndoEntries: Repository<HistoryUndoEntry, HistoryUndoEntry['id']>
+  checkpointOccurrenceResolutions: Repository<CheckpointOccurrenceResolution, CheckpointOccurrenceResolution['id']>
   dailyCheckIns: Repository<DailyCheckIn, DailyCheckIn['id']>
   balanceCorrections: Repository<BalanceCorrection, BalanceCorrection['id']>
   optionalExpenses: Repository<OptionalExpense, OptionalExpense['id']>
@@ -30,6 +34,8 @@ export interface RepositoryBundle {
 
 export interface AppDataSnapshot {
   financialCheckpoints: FinancialCheckpoint[]
+  historyUndoEntries: HistoryUndoEntry[]
+  checkpointOccurrenceResolutions: CheckpointOccurrenceResolution[]
   dailyCheckIns: DailyCheckIn[]
   balanceCorrections: BalanceCorrection[]
   optionalExpenses: OptionalExpense[]

@@ -65,6 +65,32 @@ Rules:
 - MVP supports only `none` and `monthly` recurrence. A salary paid on the 1st and 15th should be modeled as two monthly checkpoints.
 - Do not implement `semi_monthly` or `custom` recurrence in MVP.
 - Overdue planned outflows are not auto-completed. If an outflow occurrence date is before today and status is `planned`, the engine must keep it protected and surface danger until the user marks it completed, skipped, rescheduled, or archived.
+- A recurring checkpoint remains an active template until archived. Completing or
+  skipping one monthly occurrence must not change the template status.
+
+## Entity: CheckpointOccurrenceResolution
+
+A status override for one generated recurring occurrence.
+
+```ts
+interface CheckpointOccurrenceResolution {
+  id: string; // `${checkpointId}:${occurrenceDate}`
+  checkpointId: string;
+  occurrenceDate: string;
+  status: "completed" | "skipped";
+  resolvedAt: string;
+}
+```
+
+Rules:
+
+- Resolution status applies only to the matching generated occurrence.
+- Other monthly occurrences remain `planned`.
+- A completed occurrence is applied to the current balance at `resolvedAt`, even
+  when it was paid before `occurrenceDate`.
+- The completed occurrence is not applied again on its original due date.
+- Archiving the parent checkpoint disables the complete recurring template.
+- Deleting a checkpoint also deletes its occurrence resolutions.
 
 ## Entity: BalanceCorrection
 
@@ -92,6 +118,21 @@ Rules:
 - The latest correction is the calculation anchor.
 - The engine applies only newer check-ins, exact expenses, and completed events after the latest correction.
 - Balance correction is more authoritative than estimated daily check-ins.
+
+## Entity: HistoryUndoEntry
+
+A persisted inverse patch for actions shown in Forecast history.
+
+Rules:
+
+- Keep at most five entries.
+- Undo is strict LIFO: only the newest entry can be reverted.
+- Reverting removes the newest undo entry and exposes the previous one.
+- Undo itself does not create another undo entry or redo state.
+- Supported actions are balance corrections, daily check-ins, exact expenses,
+  and recurring occurrence resolutions.
+- A previous entity value is restored when the action replaced data; otherwise
+  the entity created by the action is deleted.
 
 ## Entity: DailyCheckIn
 

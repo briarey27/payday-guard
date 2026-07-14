@@ -4,12 +4,16 @@ import type {
   BalanceCorrection,
   BalanceCorrectionReason,
   CategoryKind,
+  CheckpointOccurrenceResolution,
   CheckpointEffect,
   CheckpointKind,
   CheckpointStatus,
   DailyCheckIn,
   DailyCheckInStatus,
   FinancialCheckpoint,
+  HistoryUndoAction,
+  HistoryUndoEntity,
+  HistoryUndoEntry,
   ISODateString,
   OptionalExpense,
   Recurrence,
@@ -29,6 +33,7 @@ import {
 import type { AppDataSnapshot } from '@/storage/contracts'
 import { clearBootstrapResetMarker, ensureBootstrapData } from '@/storage/bootstrap'
 import { repositories } from '@/storage/repositories'
+import { appDatabase } from '@/storage/app-database'
 import { detectPreferredLocale } from '@/shared/i18n/locales'
 import { compareDateKeys, toDateKey, todayKey } from '@/shared/lib/date'
 
@@ -50,6 +55,13 @@ export interface CreateCheckpointInput {
 export interface UpdateCheckpointInput extends CreateCheckpointInput {
   id: string
   status: CheckpointStatus
+}
+
+export interface ResolveCheckpointOccurrenceInput {
+  checkpointId: string
+  occurrenceDate: ISODateString
+  status: CheckpointOccurrenceResolution['status']
+  resolvedAt?: string
 }
 
 export interface CreateBalanceCorrectionInput {
@@ -107,6 +119,37 @@ export interface PurchaseSimulationInput {
 
 function makeTimestamp() {
   return new Date().toISOString()
+}
+
+const HISTORY_UNDO_LIMIT = 5
+
+async function pushHistoryUndoEntry(input: {
+  action: HistoryUndoAction
+  entity: HistoryUndoEntity
+  entityId: string
+  previousValue?: unknown
+}) {
+  const entries = await repositories.historyUndoEntries.list()
+  const entry: HistoryUndoEntry = {
+    id: crypto.randomUUID(),
+    action: input.action,
+    entity: input.entity,
+    entityId: input.entityId,
+    previousValueJson: input.previousValue === undefined ? undefined : JSON.stringify(input.previousValue),
+    sequence: Math.max(Date.now(), ...entries.map((item) => item.sequence + 1)),
+    createdAt: makeTimestamp(),
+  }
+  const retained = [...entries, entry]
+    .sort((left, right) => right.sequence - left.sequence)
+
+  await repositories.historyUndoEntries.put(entry)
+  await Promise.all(
+    retained.slice(HISTORY_UNDO_LIMIT).map((oldEntry) => repositories.historyUndoEntries.delete(oldEntry.id)),
+  )
+}
+
+function sortHistoryUndoEntries(entries: HistoryUndoEntry[]) {
+  return [...entries].sort((left, right) => right.sequence - left.sequence)
 }
 
 function normalizeText(value: string) {
@@ -268,6 +311,7 @@ function buildPlanFromData(data: AppDataSnapshot, referenceDate: ISODateString):
   const snapshot = createFinancialPlan({
     today: referenceDate,
     checkpoints: data.financialCheckpoints,
+    checkpointOccurrenceResolutions: data.checkpointOccurrenceResolutions,
     balanceCorrections: data.balanceCorrections,
     dailyCheckIns: data.dailyCheckIns,
     optionalExpenses: data.optionalExpenses,
@@ -309,6 +353,8 @@ export async function loadAppData(referenceDate = todayKey()): Promise<AppDataSn
 
   const [
     financialCheckpoints,
+    historyUndoEntries,
+    checkpointOccurrenceResolutions,
     dailyCheckIns,
     balanceCorrections,
     optionalExpenses,
@@ -317,6 +363,8 @@ export async function loadAppData(referenceDate = todayKey()): Promise<AppDataSn
     settings,
   ] = await Promise.all([
     repositories.financialCheckpoints.list(),
+    repositories.historyUndoEntries.list(),
+    repositories.checkpointOccurrenceResolutions.list(),
     repositories.dailyCheckIns.list(),
     repositories.balanceCorrections.list(),
     repositories.optionalExpenses.list(),
@@ -331,6 +379,8 @@ export async function loadAppData(referenceDate = todayKey()): Promise<AppDataSn
 
   const data = {
     financialCheckpoints,
+    historyUndoEntries: sortHistoryUndoEntries(historyUndoEntries),
+    checkpointOccurrenceResolutions,
     dailyCheckIns,
     balanceCorrections,
     optionalExpenses,
@@ -373,14 +423,67 @@ export async function deleteCheckpointAndRecalculate(
   id: string,
   referenceDate = todayKey(),
 ): Promise<AppDataWithPlan> {
-  return writeAndReload(() => repositories.financialCheckpoints.delete(id), referenceDate)
+  return withLoadedDataAndReload(async (data) => {
+    await Promise.all([
+      repositories.financialCheckpoints.delete(id),
+      ...data.checkpointOccurrenceResolutions
+        .filter((resolution) => resolution.checkpointId === id)
+        .map((resolution) => repositories.checkpointOccurrenceResolutions.delete(resolution.id)),
+    ])
+  }, referenceDate)
+}
+
+export async function resolveCheckpointOccurrenceAndRecalculate(
+  input: ResolveCheckpointOccurrenceInput,
+  referenceDate = todayKey(),
+): Promise<AppDataWithPlan> {
+  const occurrenceDate = toDateKey(input.occurrenceDate)
+  const resolution: CheckpointOccurrenceResolution = {
+    id: `${input.checkpointId}:${occurrenceDate}`,
+    checkpointId: input.checkpointId,
+    occurrenceDate,
+    status: input.status,
+    resolvedAt: input.resolvedAt ?? makeTimestamp(),
+  }
+
+  return writeAndReload(async () => {
+    await appDatabase.transaction(
+      'rw',
+      [appDatabase.checkpointOccurrenceResolutions, appDatabase.historyUndoEntries],
+      async () => {
+        const previous = await repositories.checkpointOccurrenceResolutions.get(resolution.id)
+        await repositories.checkpointOccurrenceResolutions.put(resolution)
+        await pushHistoryUndoEntry({
+          action: 'checkpoint_occurrence_resolved',
+          entity: 'checkpointOccurrenceResolutions',
+          entityId: resolution.id,
+          previousValue: previous,
+        })
+      },
+    )
+  }, referenceDate)
 }
 
 export async function addBalanceCorrectionAndRecalculate(
   input: CreateBalanceCorrectionInput,
   referenceDate = todayKey(),
 ): Promise<AppDataWithPlan> {
-  return writeAndReload(() => repositories.balanceCorrections.put(buildBalanceCorrectionRecord(input)), referenceDate)
+  const record = buildBalanceCorrectionRecord(input)
+
+  return writeAndReload(async () => {
+    await appDatabase.transaction(
+      'rw',
+      [appDatabase.balanceCorrections, appDatabase.historyUndoEntries],
+      async () => {
+        await repositories.balanceCorrections.put(record)
+        await pushHistoryUndoEntry({
+          action: 'balance_correction_saved',
+          entity: 'balanceCorrections',
+          entityId: record.id,
+        })
+      },
+    )
+  }, referenceDate)
 }
 
 export async function saveDailyCheckInAndRecalculate(
@@ -390,7 +493,20 @@ export async function saveDailyCheckInAndRecalculate(
   return withLoadedDataAndReload(async (data) => {
     const date = toDateKey(input.date ?? referenceDate)
     const existing = data.dailyCheckIns.find((checkIn) => checkIn.date === date)
-    await repositories.dailyCheckIns.put(buildDailyCheckInRecord({ ...input, date }, existing))
+    const record = buildDailyCheckInRecord({ ...input, date }, existing)
+    await appDatabase.transaction(
+      'rw',
+      [appDatabase.dailyCheckIns, appDatabase.historyUndoEntries],
+      async () => {
+        await repositories.dailyCheckIns.put(record)
+        await pushHistoryUndoEntry({
+          action: 'daily_check_in_saved',
+          entity: 'dailyCheckIns',
+          entityId: record.id,
+          previousValue: existing,
+        })
+      },
+    )
   }, referenceDate)
 }
 
@@ -398,7 +514,50 @@ export async function addOptionalExpenseAndRecalculate(
   input: CreateOptionalExpenseInput,
   referenceDate = todayKey(),
 ): Promise<AppDataWithPlan> {
-  return writeAndReload(() => repositories.optionalExpenses.put(buildOptionalExpenseRecord(input)), referenceDate)
+  const record = buildOptionalExpenseRecord(input)
+
+  return writeAndReload(async () => {
+    await appDatabase.transaction(
+      'rw',
+      [appDatabase.optionalExpenses, appDatabase.historyUndoEntries],
+      async () => {
+        await repositories.optionalExpenses.put(record)
+        await pushHistoryUndoEntry({
+          action: 'optional_expense_saved',
+          entity: 'optionalExpenses',
+          entityId: record.id,
+        })
+      },
+    )
+  }, referenceDate)
+}
+
+export async function undoLastHistoryActionAndRecalculate(
+  referenceDate = todayKey(),
+): Promise<AppDataWithPlan> {
+  return writeAndReload(async () => {
+    const latest = sortHistoryUndoEntries(await repositories.historyUndoEntries.list())[0]
+
+    if (!latest) {
+      return
+    }
+
+    const targetTable = appDatabase[latest.entity]
+    await appDatabase.transaction('rw', [targetTable, appDatabase.historyUndoEntries], async () => {
+      const previousValue = latest.previousValueJson
+        ? JSON.parse(latest.previousValueJson) as unknown
+        : undefined
+      const repository = repositories[latest.entity] as typeof repositories.dailyCheckIns
+
+      if (previousValue === undefined) {
+        await repository.delete(latest.entityId)
+      } else {
+        await repository.put(previousValue as never)
+      }
+
+      await repositories.historyUndoEntries.delete(latest.id)
+    })
+  }, referenceDate)
 }
 
 function normalizeCategoryName(name: string) {
@@ -470,6 +629,7 @@ export async function simulatePurchaseWithPlan(
     {
       today: referenceDate,
       checkpoints: data.financialCheckpoints,
+      checkpointOccurrenceResolutions: data.checkpointOccurrenceResolutions,
       balanceCorrections: data.balanceCorrections,
       dailyCheckIns: data.dailyCheckIns,
       optionalExpenses: data.optionalExpenses,

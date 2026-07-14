@@ -78,7 +78,12 @@ export function TodayScreen() {
         i18n={controller.i18n}
         isSaving={controller.isSaving}
       />
-      <UpcomingCheckpointsCard i18n={controller.i18n} upcomingCheckpoints={controller.upcomingCheckpoints} />
+      <UpcomingCheckpointsCard
+        i18n={controller.i18n}
+        isSaving={controller.isSaving}
+        upcomingCheckpointActions={controller.upcomingCheckpointActions}
+        upcomingCheckpoints={controller.upcomingCheckpoints}
+      />
       <TodayFeedback
         actionErrorMessage={controller.actionErrorMessage}
         i18n={controller.i18n}

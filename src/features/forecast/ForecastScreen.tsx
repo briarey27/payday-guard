@@ -69,7 +69,7 @@ export function ForecastScreen() {
         <article className={styles.summaryCard}>
           <Eyebrow>{t('forecast.windowEnd')}</Eyebrow>
           <h3>{formatDateForDisplay(snapshot.planningWindow.endDate, intlLocale)}</h3>
-          <p>{snapshot.planningWindow.mode}</p>
+          <p>{t(`enum.planningMode.${snapshot.planningWindow.mode}`)}</p>
         </article>
         <article className={styles.summaryCard}>
           <Eyebrow>{t('forecast.firstRiskyDay')}</Eyebrow>

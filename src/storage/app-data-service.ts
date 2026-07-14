@@ -53,6 +53,7 @@ export interface CreateCheckpointInput {
   dayOfMonth?: number
   recurrence: Recurrence
   status?: CheckpointStatus
+  debt?: FinancialCheckpoint['debt']
 }
 
 export interface UpdateCheckpointInput extends CreateCheckpointInput {
@@ -182,6 +183,7 @@ function buildCheckpointRecord(input: CreateCheckpointInput): FinancialCheckpoin
     dayOfMonth: input.dayOfMonth,
     recurrence: input.recurrence,
     status,
+    debt: input.kind === 'debt_payment' ? input.debt : undefined,
     resolvedAt: input.recurrence === 'none' && status === 'completed' ? timestamp : undefined,
     createdAt: timestamp,
     updatedAt: timestamp,
@@ -201,6 +203,7 @@ function buildUpdatedCheckpointRecord(current: FinancialCheckpoint, input: Updat
     dayOfMonth: input.dayOfMonth,
     recurrence: input.recurrence,
     status: input.status,
+    debt: input.kind === 'debt_payment' ? input.debt ?? current.debt : undefined,
     resolvedAt: input.recurrence === 'none' && input.status === 'completed'
       ? current.resolvedAt ?? timestamp
       : undefined,

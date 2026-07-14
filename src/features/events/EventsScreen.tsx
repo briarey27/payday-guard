@@ -2,14 +2,16 @@ import { type FormEvent, useMemo, useState } from 'react'
 
 import { useAppStore } from '@/app/state/app-store'
 import { appStoreSelectors } from '@/app/state/app-store.selectors'
+import { calculateDebtProjection } from '@/domain/debt-analysis'
 import type {
   CheckpointEffect,
   CheckpointKind,
+  DebtProductType,
   FinancialCheckpoint,
   Recurrence,
 } from '@/domain/types'
 import { useI18n } from '@/shared/i18n/useI18n'
-import { formatDateForDisplay } from '@/shared/lib/date'
+import { formatDateForDisplay, todayKey } from '@/shared/lib/date'
 import { formatAmount } from '@/shared/lib/format'
 import { BottomSheetModal } from '@/shared/ui/BottomSheetModal'
 import { Button } from '@/shared/ui/Button'
@@ -23,7 +25,10 @@ interface EventDraft {
   amount: string
   date: string
   dayOfMonth: string
-  effect: CheckpointEffect
+  debtPayoffAmount: string
+  debtPlannedEndDate: string
+  debtProductType: DebtProductType
+  eventType: CheckpointEffect | 'credit'
   recurrence: Recurrence
   title: string
 }
@@ -32,7 +37,10 @@ const EMPTY_DRAFT: EventDraft = {
   amount: '',
   date: '',
   dayOfMonth: '1',
-  effect: 'outflow',
+  debtPayoffAmount: '',
+  debtPlannedEndDate: '',
+  debtProductType: 'installment_loan',
+  eventType: 'outflow',
   recurrence: 'monthly',
   title: '',
 }
@@ -42,18 +50,29 @@ function toDraft(checkpoint: FinancialCheckpoint): EventDraft {
     amount: String(checkpoint.amount),
     date: checkpoint.date ?? '',
     dayOfMonth: String(checkpoint.dayOfMonth ?? 1),
-    effect: checkpoint.effect,
+    debtPayoffAmount: checkpoint.debt?.payoffAmount === undefined ? '' : String(checkpoint.debt.payoffAmount),
+    debtPlannedEndDate: checkpoint.debt?.plannedEndDate ?? '',
+    debtProductType: checkpoint.debt?.productType ?? 'installment_loan',
+    eventType: checkpoint.kind === 'debt_payment' ? 'credit' : checkpoint.effect,
     recurrence: checkpoint.recurrence,
     title: checkpoint.title,
   }
 }
 
-function getKind(effect: CheckpointEffect): CheckpointKind {
-  if (effect === 'inflow') {
+function getEffect(eventType: EventDraft['eventType']): CheckpointEffect {
+  return eventType === 'credit' ? 'outflow' : eventType
+}
+
+function getKind(eventType: EventDraft['eventType']): CheckpointKind {
+  if (eventType === 'credit') {
+    return 'debt_payment'
+  }
+
+  if (eventType === 'inflow') {
     return 'income'
   }
 
-  if (effect === 'target_reserve') {
+  if (eventType === 'target_reserve') {
     return 'saving_goal'
   }
 
@@ -64,12 +83,16 @@ function getSortDate(checkpoint: FinancialCheckpoint) {
   return checkpoint.date ?? `9999-12-${String(checkpoint.dayOfMonth ?? 31).padStart(2, '0')}`
 }
 
-function getAccentClass(effect: CheckpointEffect) {
-  if (effect === 'inflow') {
+function getAccentClass(checkpoint: FinancialCheckpoint) {
+  if (checkpoint.kind === 'debt_payment') {
+    return styles.debt
+  }
+
+  if (checkpoint.effect === 'inflow') {
     return styles.inflow
   }
 
-  if (effect === 'target_reserve') {
+  if (checkpoint.effect === 'target_reserve') {
     return styles.reserve
   }
 
@@ -117,7 +140,12 @@ export function EventsScreen() {
     event.preventDefault()
     const amount = Number(draft.amount)
     const dayOfMonth = Math.trunc(Number(draft.dayOfMonth))
-    const recurrence = draft.effect === 'target_reserve' ? 'none' : draft.recurrence
+    const effect = getEffect(draft.eventType)
+    const recurrence = draft.eventType === 'target_reserve'
+      ? 'none'
+      : draft.eventType === 'credit'
+        ? 'monthly'
+        : draft.recurrence
 
     if (!draft.title.trim() || !Number.isFinite(amount) || amount <= 0) {
       setNotice(t('message.addTitleAmount'))
@@ -134,15 +162,44 @@ export function EventsScreen() {
       return
     }
 
+    const debtPayoffAmount = Number(draft.debtPayoffAmount)
+
+    if (
+      draft.eventType === 'credit' &&
+      draft.debtProductType === 'installment_loan' &&
+      (
+        !Number.isFinite(debtPayoffAmount) ||
+        debtPayoffAmount <= 0 ||
+        !draft.debtPlannedEndDate
+      )
+    ) {
+      setNotice(t('message.debtDetailsRequired'))
+      return
+    }
+
     const existing = checkpoints.find((checkpoint) => checkpoint.id === editingId)
+    const kind = draft.eventType === 'credit'
+      ? 'debt_payment'
+      : existing && existing.effect === effect && existing.kind !== 'debt_payment'
+        ? existing.kind
+        : getKind(draft.eventType)
     const input = {
       title: draft.title.trim(),
-      kind: existing && existing.effect === draft.effect ? existing.kind : getKind(draft.effect),
-      effect: draft.effect,
+      kind,
+      effect,
       amount,
       date: recurrence === 'none' ? draft.date : undefined,
       dayOfMonth: recurrence === 'monthly' ? dayOfMonth : undefined,
       recurrence,
+      ...(draft.eventType === 'credit' ? {
+        debt: draft.debtProductType === 'credit_card'
+          ? { productType: 'credit_card' as const }
+          : {
+              productType: 'installment_loan' as const,
+              payoffAmount: debtPayoffAmount,
+              plannedEndDate: draft.debtPlannedEndDate,
+            },
+      } : {}),
     }
 
     if (existing) {
@@ -163,6 +220,7 @@ export function EventsScreen() {
       kind: checkpoint.kind,
       effect: checkpoint.effect,
       amount: checkpoint.amount,
+      debt: checkpoint.debt,
       date: checkpoint.date,
       dayOfMonth: checkpoint.dayOfMonth,
       recurrence: checkpoint.recurrence,
@@ -203,12 +261,18 @@ export function EventsScreen() {
       : checkpoint.date
         ? formatDateForDisplay(checkpoint.date, intlLocale)
         : t('common.noDate')
+    const debtProjection = calculateDebtProjection(checkpoint, todayKey())
+    const effectLabel = checkpoint.kind === 'debt_payment'
+      ? checkpoint.debt?.productType === 'credit_card'
+        ? t('events.credit.cardType')
+        : t('events.credit.loanType')
+      : t(`enum.effect.${checkpoint.effect}`)
 
     return (
-      <li className={`${styles.eventCard} ${getAccentClass(checkpoint.effect)}`} key={checkpoint.id}>
+      <li className={`${styles.eventCard} ${getAccentClass(checkpoint)}`} key={checkpoint.id}>
         <div className={styles.eventMain}>
           <strong>{checkpoint.title}</strong>
-          <span className={styles.eventMeta}>{t(`enum.effect.${checkpoint.effect}`)} · {date}</span>
+          <span className={styles.eventMeta}>{effectLabel} · {date}</span>
           <div className={styles.actions}>
             <Button variant="ghost" onClick={() => openEdit(checkpoint)}>{t('events.edit')}</Button>
             <Button variant="ghost" onClick={() => void setArchived(checkpoint, checkpoint.status !== 'archived')}>
@@ -223,6 +287,43 @@ export function EventsScreen() {
             <span className={styles.eventMeta}>{t('settings.activeTargetSuffix')}</span>
           ) : null}
         </div>
+        {debtProjection ? (
+          <section className={styles.debtInsight} aria-label={t('events.credit.detailsTitle')}>
+            <div className={styles.debtInsightHeader}>
+              <strong>{t('events.credit.detailsTitle')}</strong>
+              <span>{t('events.credit.noRating')}</span>
+            </div>
+            <dl>
+              <div>
+                <dt>{t('events.credit.payoffAmount')}</dt>
+                <dd>{formatAmount(debtProjection.payoffAmount, intlLocale)}</dd>
+              </div>
+              <div>
+                <dt>{t('events.credit.remainingPayments')}</dt>
+                <dd>{debtProjection.remainingPaymentCount}</dd>
+              </div>
+              <div>
+                <dt>{t('events.credit.remainingTotal')}</dt>
+                <dd>{formatAmount(debtProjection.remainingPaymentsTotal, intlLocale)}</dd>
+              </div>
+              <div>
+                <dt>{t('events.credit.potentialDifference')}</dt>
+                <dd>{formatAmount(debtProjection.potentialDifference, intlLocale)}</dd>
+              </div>
+            </dl>
+            {debtProjection.scheduleShortfall > 0 ? (
+              <p className={styles.debtWarning}>
+                {t('events.credit.scheduleShortfall', {
+                  amount: formatAmount(debtProjection.scheduleShortfall, intlLocale),
+                })}
+              </p>
+            ) : (
+              <p>{t('events.credit.approximation')}</p>
+            )}
+          </section>
+        ) : checkpoint.debt?.productType === 'credit_card' ? (
+          <p className={styles.creditCardNote}>{t('events.credit.cardNoAnalysis')}</p>
+        ) : null}
       </li>
     )
   }
@@ -263,32 +364,59 @@ export function EventsScreen() {
       >
         <form className={styles.form} onSubmit={submit}>
           <TextInput label={t('today.checkpoint.titleField')} value={draft.title} onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))} />
-          <TextInput inputMode="decimal" label={t('today.checkpoint.amount')} value={draft.amount} onChange={(event) => setDraft((current) => ({ ...current, amount: event.target.value }))} />
+          <TextInput inputMode="decimal" label={draft.eventType === 'credit' ? t('events.credit.monthlyPayment') : t('today.checkpoint.amount')} value={draft.amount} onChange={(event) => setDraft((current) => ({ ...current, amount: event.target.value }))} />
           <Select
             label={t('today.checkpoint.type')}
             options={[
               { label: t('enum.effect.inflow'), value: 'inflow' },
               { label: t('enum.effect.outflow'), value: 'outflow' },
+              { label: t('events.credit.type'), value: 'credit' },
               { label: t('enum.effect.target_reserve'), value: 'target_reserve' },
             ]}
-            value={draft.effect}
-            onChange={(event) => setDraft((current) => ({ ...current, effect: event.target.value as CheckpointEffect }))}
+            value={draft.eventType}
+            onChange={(event) => setDraft((current) => ({ ...current, eventType: event.target.value as EventDraft['eventType'] }))}
           />
           <Select
-            disabled={draft.effect === 'target_reserve'}
+            disabled={draft.eventType === 'target_reserve' || draft.eventType === 'credit'}
             label={t('today.checkpoint.recurrence')}
             options={[
               { label: t('enum.recurrence.monthly'), value: 'monthly' },
               { label: t('enum.recurrence.none'), value: 'none' },
             ]}
-            value={draft.effect === 'target_reserve' ? 'none' : draft.recurrence}
+            value={draft.eventType === 'target_reserve' ? 'none' : draft.eventType === 'credit' ? 'monthly' : draft.recurrence}
             onChange={(event) => setDraft((current) => ({ ...current, recurrence: event.target.value as Recurrence }))}
           />
-          {draft.recurrence === 'monthly' && draft.effect !== 'target_reserve' ? (
+          {(draft.recurrence === 'monthly' && draft.eventType !== 'target_reserve') || draft.eventType === 'credit' ? (
             <TextInput label={t('today.checkpoint.dayOfMonth')} max={31} min={1} type="number" value={draft.dayOfMonth} onChange={(event) => setDraft((current) => ({ ...current, dayOfMonth: event.target.value }))} />
           ) : (
             <TextInput label={t('today.checkpoint.date')} type="date" value={draft.date} onChange={(event) => setDraft((current) => ({ ...current, date: event.target.value }))} />
           )}
+          {draft.eventType === 'credit' ? (
+            <fieldset className={styles.debtFields}>
+              <legend>{t('events.credit.detailsTitle')}</legend>
+              <p>{t('events.credit.detailsHint')}</p>
+              <Select
+                label={t('events.credit.productType')}
+                options={[
+                  { label: t('events.credit.loanType'), value: 'installment_loan' },
+                  { label: t('events.credit.cardType'), value: 'credit_card' },
+                ]}
+                value={draft.debtProductType}
+                onChange={(event) => setDraft((current) => ({
+                  ...current,
+                  debtProductType: event.target.value as DebtProductType,
+                }))}
+              />
+              {draft.debtProductType === 'installment_loan' ? (
+                <>
+                  <TextInput hint={t('events.credit.payoffHint')} inputMode="decimal" label={t('events.credit.payoffAmount')} value={draft.debtPayoffAmount} onChange={(event) => setDraft((current) => ({ ...current, debtPayoffAmount: event.target.value }))} />
+                  <TextInput label={t('events.credit.endDate')} type="date" value={draft.debtPlannedEndDate} onChange={(event) => setDraft((current) => ({ ...current, debtPlannedEndDate: event.target.value }))} />
+                </>
+              ) : (
+                <p className={styles.creditCardHint}>{t('events.credit.cardHint')}</p>
+              )}
+            </fieldset>
+          ) : null}
           {notice ? <p className={styles.notice}>{notice}</p> : null}
           <div className={styles.formActions}>
             <Button disabled={isSaving} fullWidth type="submit">{editingId ? t('events.saveChanges') : t('events.create')}</Button>

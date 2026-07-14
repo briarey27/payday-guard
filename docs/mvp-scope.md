@@ -107,6 +107,8 @@ a smooth horizontal pager. Swiping does not change the URL.
 Settings may store an optional local display name, light/dark theme, language,
 and calculation-mode preference. Only the simple calculation mode is available
 in the current MVP; detailed mode remains disabled until separately specified.
+Theme selection changes only light/dark appearance; accent color customization
+is outside the MVP.
 
 ## MVP success criteria
 

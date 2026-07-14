@@ -156,6 +156,7 @@ vi.mock('@/storage/repositories', () => ({
 }))
 
 import {
+  addCheckpointAndRecalculate,
   addCashMovementAndRecalculate,
   loadAppData,
   resetAppDataAndRecalculate,
@@ -311,6 +312,39 @@ describe('app data reset service', () => {
 
     expect(result.settings.activePlanningTargetId).toBeUndefined()
     expect(repositoryData.settings.activePlanningTargetId).toBeUndefined()
+  })
+
+  it('persists a credit obligation and protects its monthly payment like another outflow', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-06-07T08:00:00.000Z'))
+    repositoryData.dailyCheckIns = []
+    repositoryData.financialCheckpoints = []
+    repositoryData.optionalExpenses = []
+
+    try {
+      const result = await addCheckpointAndRecalculate({
+        title: 'Car loan',
+        kind: 'debt_payment',
+        effect: 'outflow',
+        amount: 100,
+        dayOfMonth: 10,
+        recurrence: 'monthly',
+        debt: {
+          productType: 'installment_loan',
+          payoffAmount: 1000,
+          plannedEndDate: '2027-06-30',
+        },
+      }, '2026-06-07')
+
+      expect(result.financialCheckpoints[0]?.debt).toEqual({
+        productType: 'installment_loan',
+        payoffAmount: 1000,
+        plannedEndDate: '2027-06-30',
+      })
+      expect(result.snapshot.forecast.find((day) => day.date === '2026-06-10')?.outflowsTotal).toBe(100)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('replaces the daily check-in while preserving the original limit snapshot', async () => {

@@ -124,6 +124,7 @@ describe('HistoryPanel', () => {
     )
 
     expect(screen.getByText('Jul 12, 2026 · Rent · due Jul 15, 2026 · completed · 95,000')).toBeInTheDocument()
+    expect(screen.getByText('Jul 12, 2026 · Balance update · 100,000')).toBeInTheDocument()
     const latestUndo = screen.getByRole('button', { name: 'Undo this action' })
     const lockedUndo = screen.getByRole('button', { name: 'Undo newer actions first' })
 

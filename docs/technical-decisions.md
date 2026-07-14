@@ -15,6 +15,11 @@ track. `AppShell` owns the active panel and pointer gesture state; changing the
 panel does not navigate or write browser history. Settings and History remain
 global shell-owned bottom sheets.
 
+Every `BottomSheetModal`, including a sheet opened by a mounted panel, renders
+through a portal into `document.body`. A fixed overlay must not remain inside
+the translated track because CSS transforms would make that track its
+positioning context and shift the sheet toward another panel.
+
 ## Frontend stack
 
 - React
@@ -125,15 +130,33 @@ Implementation constraints:
 - Persist `settings.activePlanningTargetId` when goal mode is selected or first-run fallback chooses a target.
 - Keep `riskLevel` and `balanceConfidence` as separate derived values.
 - Support only `none` and `monthly` recurrence in MVP.
+- Keep one day of month per monthly checkpoint. Multiple monthly payment or
+  income dates are separate checkpoints, not a multi-day recurrence template.
 - Model same-day check-in/correction ordering with `DailyCheckIn.recordedAt` and `BalanceCorrection.dateTime`.
 - Treat overdue planned outflows as danger states that require explicit user resolution.
 - Keep presentation preferences in the single local `settings` record. Theme
-  and display name must not branch or duplicate engine calculations.
+  and display name must not branch or duplicate engine calculations. The MVP
+  theme preference is light/dark only; accent color customization is out of
+  scope.
+- Reserve the term "free amount" for an engine-derived maximum one-time spend
+  that preserves a non-negative forecast, mandatory outflows, the reserve
+  buffer, and the active target reserve. Do not relabel the daily safe limit,
+  current balance, or minimum projected surplus as this value.
 - Persist `calculationMode = "simple"`; expose detailed mode only after its
   calculation rules and migration are implemented.
 - Store `FinancialCheckpoint.resolvedAt` only for completed one-time events.
   Recurring templates keep per-occurrence completion timestamps in
   `CheckpointOccurrenceResolution`.
+- Keep credit metadata inside an optional `FinancialCheckpoint.debt` value.
+  `amount` remains the single monthly outflow used by the engine, so debt insight
+  cannot duplicate the payment in safe-to-spend calculations.
+- Distinguish fixed-schedule loans from credit cards. Compare a fixed loan's
+  remaining scheduled payments with the bank-quoted full-payoff amount; do not
+  estimate credit-card cost from its monthly obligation.
+- Show factual amounts and an approximation warning. Do not assign
+  "expensive/normal" labels or recommend a payoff order.
+- Backup payload version 10 adds the optional debt value. Older checkpoints and
+  backups remain valid regular events without debt insight.
 
 ## Amount handling
 

@@ -11,12 +11,17 @@ function createSnapshot(): AppDataSnapshot {
     financialCheckpoints: [{
       id: 'checkpoint-1',
       title: '=SUM(1,2)',
-      kind: 'rent',
+      kind: 'debt_payment',
       effect: 'outflow',
       amount: 500,
       dayOfMonth: 20,
       recurrence: 'monthly',
       status: 'planned',
+      debt: {
+        productType: 'installment_loan',
+        payoffAmount: 5000,
+        plannedEndDate: '2027-06-30',
+      },
       createdAt: timestamp,
       updatedAt: timestamp,
     }],
@@ -116,6 +121,8 @@ describe('CSV data export', () => {
     expect(csv).toContain('"affordability_check"')
     expect(csv).toContain('"category"')
     expect(csv).toContain('"settings"')
+    expect(csv).toContain('""debtProductType"":""installment_loan""')
+    expect(csv).toContain('""debtPayoffAmount"":5000')
     expect(csv).toContain('"2026-07-14T09:00:00.000Z"')
     expect(csv).not.toContain('internal-undo-must-not-export')
   })
@@ -126,6 +133,6 @@ describe('CSV data export', () => {
     expect(csv).toContain('"\'=SUM(1,2)"')
     expect(csv).toContain('"\'+не формула"')
     expect(csv).toContain('"\'@пользователь"')
-    expect(csv).toContain('"{""kind"":""rent""')
+    expect(csv).toContain('"{""kind"":""debt_payment""')
   })
 })

@@ -25,7 +25,7 @@ export function AffordabilityForm({
     <form className={`card ${styles.formGrid}`} onSubmit={purchaseForm.submit}>
       <Eyebrow>{t('today.affordability.eyebrow')}</Eyebrow>
       <h3>{t('today.affordability.title')}</h3>
-      <TextInput value={purchaseForm.amount} inputMode="decimal" onChange={(event) => purchaseForm.setAmount(event.target.value)} />
+      <TextInput label={t('today.affordability.amount')} value={purchaseForm.amount} inputMode="decimal" onChange={(event) => purchaseForm.setAmount(event.target.value)} />
       <Button disabled={isCheckingAffordability} type="submit">
         {isCheckingAffordability ? t('common.checking') : t('form.runCheck')}
       </Button>

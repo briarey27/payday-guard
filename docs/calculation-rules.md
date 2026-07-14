@@ -283,6 +283,37 @@ Examples:
 - utility bill,
 - friend debt repayment.
 
+Credit obligations remain normal monthly outflows for safe-to-spend
+calculation. Their extra debt fields explain the obligation but do not create a
+second deduction.
+
+## Credit Schedule Estimate
+
+For a fixed-schedule loan with a current full-payoff amount and planned final
+payment date, the UI may show a transparent comparison:
+
+```text
+remainingPaymentCount = monthly occurrences from today through plannedEndDate
+remainingPaymentsTotal = monthlyPayment * remainingPaymentCount
+potentialDifference = max(0, remainingPaymentsTotal - payoffAmount)
+scheduleShortfall = max(0, payoffAmount - remainingPaymentsTotal)
+```
+
+Rules:
+
+- call the result "potential difference", not total loan overpayment;
+- this is an approximate comparison, not an amortization schedule or a promise
+  of savings;
+- the current month counts only when its payment occurrence has not passed;
+- if the end date is already past, remaining payments are zero;
+- a positive shortfall means the entered payment/end date cannot cover the
+  entered payoff amount and must be shown as inconsistent data;
+- fees, insurance, and bank payoff terms may change the actual result and must
+  be mentioned in the explanation;
+- do not show payoff priority, "expensive/normal", or another cost rating;
+- credit cards remain monthly outflows but receive no cost estimate because
+  their payment, term, grace period, and future spending are not fixed.
+
 ### Target Reserve
 
 Does not necessarily subtract money immediately.

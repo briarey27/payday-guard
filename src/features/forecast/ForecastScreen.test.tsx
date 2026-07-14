@@ -138,6 +138,7 @@ describe('ForecastScreen', () => {
 
     renderForecast()
 
+    expect(screen.getByText('Until next income')).toBeInTheDocument()
     const rentRow = screen.getAllByText('Rent')[0]?.closest('li')
 
     expect(rentRow).not.toBeNull()

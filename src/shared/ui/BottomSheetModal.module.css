@@ -33,6 +33,11 @@
   transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.sheet:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -3px;
+}
+
 .sheetDragging {
   transition: none;
 }
@@ -107,5 +112,6 @@
 .content {
   min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
   padding: 0.25rem 1rem 1.25rem;
 }

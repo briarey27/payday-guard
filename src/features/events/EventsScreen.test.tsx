@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AppStore } from '@/app/state/app-store.types'
 import { DEFAULT_SETTINGS } from '@/domain/constants'
@@ -9,6 +9,7 @@ import { EventsScreen } from '@/features/events/EventsScreen'
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider'
 
 const addCheckpoint = vi.fn()
+const deleteCheckpoint = vi.fn()
 const updateCheckpoint = vi.fn()
 
 const rent: FinancialCheckpoint = {
@@ -22,6 +23,24 @@ const rent: FinancialCheckpoint = {
   status: 'planned',
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
+}
+
+const credit: FinancialCheckpoint = {
+  id: 'credit',
+  title: 'Car loan',
+  kind: 'debt_payment',
+  effect: 'outflow',
+  amount: 10_000,
+  dayOfMonth: 5,
+  recurrence: 'monthly',
+  status: 'planned',
+  debt: {
+    productType: 'installment_loan',
+    payoffAmount: 100_000,
+    plannedEndDate: '2027-06-30',
+  },
+  createdAt: '2026-07-01T00:00:00.000Z',
+  updatedAt: '2026-07-01T00:00:00.000Z',
 }
 
 const store: AppStore = {
@@ -40,7 +59,7 @@ const store: AppStore = {
   clearAffordabilityResult: vi.fn(),
   dailyCheckIns: [],
   deleteCategory: vi.fn(),
-  deleteCheckpoint: vi.fn(),
+  deleteCheckpoint,
   errorMessage: null,
   exportBackupJson: vi.fn(),
   exportCsv: vi.fn(),
@@ -70,7 +89,7 @@ vi.mock('@/app/state/app-store', () => ({
 }))
 
 function renderEvents() {
-  render(
+  return render(
     <LocaleProvider locale="en">
       <EventsScreen />
     </LocaleProvider>,
@@ -78,6 +97,11 @@ function renderEvents() {
 }
 
 describe('EventsScreen', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    store.financialCheckpoints = []
+  })
+
   it('creates a monthly event from the dedicated screen', async () => {
     const user = userEvent.setup()
     store.financialCheckpoints = []
@@ -125,5 +149,191 @@ describe('EventsScreen', () => {
       status: 'planned',
       title: 'Home rent',
     }))
+  })
+
+  it('creates a monthly credit obligation with debt details', async () => {
+    const user = userEvent.setup()
+    addCheckpoint.mockResolvedValue(undefined)
+
+    renderEvents()
+    await user.click(screen.getAllByRole('button', { name: 'Add event' })[0])
+    await screen.findByRole('dialog', { name: 'New event' })
+
+    await user.type(screen.getByLabelText('Title'), 'Car loan')
+    await user.selectOptions(screen.getByLabelText('Type'), 'credit')
+    await user.type(screen.getByLabelText('Monthly payment'), '10000')
+    await user.clear(screen.getByLabelText('Day of month'))
+    await user.type(screen.getByLabelText('Day of month'), '5')
+    await user.type(screen.getByLabelText('Full payoff amount today'), '100000')
+    await user.type(screen.getByLabelText('Planned final payment date'), '2027-06-30')
+    await user.click(screen.getByRole('button', { name: 'Create event' }))
+
+    expect(addCheckpoint).toHaveBeenCalledWith({
+      amount: 10_000,
+      date: undefined,
+      dayOfMonth: 5,
+      debt: {
+        productType: 'installment_loan',
+        payoffAmount: 100_000,
+        plannedEndDate: '2027-06-30',
+      },
+      effect: 'outflow',
+      kind: 'debt_payment',
+      recurrence: 'monthly',
+      title: 'Car loan',
+    })
+  })
+
+  it('shows the transparent credit projection on an event card', () => {
+    store.financialCheckpoints = [credit]
+
+    renderEvents()
+
+    expect(screen.getByText('Fixed-schedule loan · Monthly on day 5')).toBeInTheDocument()
+    expect(screen.getByText('Credit details')).toBeInTheDocument()
+    expect(screen.getByText('Full payoff amount today')).toBeInTheDocument()
+    expect(screen.getByText('100,000')).toBeInTheDocument()
+    expect(screen.getByText('Potential difference')).toBeInTheDocument()
+    expect(screen.getByText('Facts, not a rating')).toBeInTheDocument()
+    expect(screen.getByText(/Bank fees, insurance/)).toBeInTheDocument()
+  })
+
+  it('shows a credit card as a monthly obligation without cost analysis', () => {
+    store.financialCheckpoints = [{
+      ...credit,
+      id: 'credit-card',
+      title: 'Everyday card',
+      debt: { productType: 'credit_card' },
+    }]
+
+    renderEvents()
+
+    expect(screen.getByText('Credit card · Monthly on day 5')).toBeInTheDocument()
+    expect(screen.getByText(/Cost analysis is not shown/)).toBeInTheDocument()
+    expect(screen.queryByText('Potential difference')).not.toBeInTheDocument()
+  })
+
+  it('creates a credit card without fixed-schedule analysis fields', async () => {
+    const user = userEvent.setup()
+    addCheckpoint.mockResolvedValue(undefined)
+
+    renderEvents()
+    await user.click(screen.getAllByRole('button', { name: 'Add event' })[0])
+    await screen.findByRole('dialog', { name: 'New event' })
+
+    await user.type(screen.getByLabelText('Title'), 'Everyday card')
+    await user.selectOptions(screen.getByLabelText('Type'), 'credit')
+    await user.type(screen.getByLabelText('Monthly payment'), '5000')
+    await user.selectOptions(screen.getByLabelText('Credit product'), 'credit_card')
+    await user.click(screen.getByRole('button', { name: 'Create event' }))
+
+    expect(screen.queryByLabelText('Full payoff amount today')).not.toBeInTheDocument()
+    expect(addCheckpoint).toHaveBeenCalledWith(expect.objectContaining({
+      debt: { productType: 'credit_card' },
+      effect: 'outflow',
+      kind: 'debt_payment',
+      recurrence: 'monthly',
+    }))
+  })
+
+  it('supports the full event lifecycle from creation through permanent deletion', async () => {
+    const user = userEvent.setup()
+    const confirmSpy = vi.spyOn(globalThis, 'confirm').mockReturnValue(true)
+    addCheckpoint.mockResolvedValue(undefined)
+    updateCheckpoint.mockResolvedValue(undefined)
+    deleteCheckpoint.mockResolvedValue(undefined)
+
+    const view = renderEvents()
+    await user.click(screen.getAllByRole('button', { name: 'Add event' })[0])
+    await screen.findByRole('dialog', { name: 'New event' })
+    await user.type(screen.getByLabelText('Title'), 'Freelance income')
+    await user.type(screen.getByLabelText('Amount'), '45000')
+    await user.selectOptions(screen.getByLabelText('Type'), 'inflow')
+    await user.clear(screen.getByLabelText('Day of month'))
+    await user.type(screen.getByLabelText('Day of month'), '10')
+    await user.click(screen.getByRole('button', { name: 'Create event' }))
+
+    expect(addCheckpoint).toHaveBeenCalledWith({
+      amount: 45_000,
+      date: undefined,
+      dayOfMonth: 10,
+      effect: 'inflow',
+      kind: 'income',
+      recurrence: 'monthly',
+      title: 'Freelance income',
+    })
+
+    const createdCheckpoint: FinancialCheckpoint = {
+      id: 'freelance-income',
+      title: 'Freelance income',
+      kind: 'income',
+      effect: 'inflow',
+      amount: 45_000,
+      dayOfMonth: 10,
+      recurrence: 'monthly',
+      status: 'planned',
+      createdAt: '2026-07-14T10:00:00.000Z',
+      updatedAt: '2026-07-14T10:00:00.000Z',
+    }
+    store.financialCheckpoints = [createdCheckpoint]
+    view.rerender(
+      <LocaleProvider locale="en">
+        <EventsScreen />
+      </LocaleProvider>,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    await screen.findByRole('dialog', { name: 'Edit event' })
+    const title = screen.getByLabelText('Title')
+    await user.clear(title)
+    await user.type(title, 'Consulting income')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    expect(updateCheckpoint).toHaveBeenCalledWith(expect.objectContaining({
+      id: 'freelance-income',
+      status: 'planned',
+      title: 'Consulting income',
+    }))
+
+    const editedCheckpoint = { ...createdCheckpoint, title: 'Consulting income' }
+    store.financialCheckpoints = [editedCheckpoint]
+    updateCheckpoint.mockClear()
+    view.rerender(
+      <LocaleProvider locale="en">
+        <EventsScreen />
+      </LocaleProvider>,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Archived' }))
+    expect(updateCheckpoint).toHaveBeenCalledWith(expect.objectContaining({
+      id: 'freelance-income',
+      status: 'archived',
+    }))
+
+    store.financialCheckpoints = [{ ...editedCheckpoint, status: 'archived' }]
+    updateCheckpoint.mockClear()
+    view.rerender(
+      <LocaleProvider locale="en">
+        <EventsScreen />
+      </LocaleProvider>,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Restore' }))
+    expect(updateCheckpoint).toHaveBeenCalledWith(expect.objectContaining({
+      id: 'freelance-income',
+      status: 'planned',
+    }))
+
+    store.financialCheckpoints = [editedCheckpoint]
+    view.rerender(
+      <LocaleProvider locale="en">
+        <EventsScreen />
+      </LocaleProvider>,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(confirmSpy).toHaveBeenCalledWith('Delete "Consulting income"? This also removes its saved occurrences.')
+    expect(deleteCheckpoint).toHaveBeenCalledWith('freelance-income')
+    confirmSpy.mockRestore()
   })
 })

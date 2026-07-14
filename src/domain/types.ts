@@ -17,6 +17,19 @@ export type CheckpointKind =
 export type CheckpointEffect = 'inflow' | 'outflow' | 'target_reserve'
 export type CheckpointStatus = 'planned' | 'completed' | 'skipped' | 'archived'
 export type Recurrence = 'none' | 'monthly'
+export type DebtProductType = 'installment_loan' | 'credit_card'
+
+export type DebtDetails =
+  | {
+      productType: 'installment_loan'
+      payoffAmount: number
+      plannedEndDate: ISODateString
+    }
+  | {
+      productType: 'credit_card'
+      payoffAmount?: never
+      plannedEndDate?: never
+    }
 
 export interface FinancialCheckpoint {
   id: string
@@ -28,6 +41,7 @@ export interface FinancialCheckpoint {
   dayOfMonth?: number
   recurrence: Recurrence
   status: CheckpointStatus
+  debt?: DebtDetails
   resolvedAt?: ISODateTimeString
   createdAt: ISODateTimeString
   updatedAt: ISODateTimeString

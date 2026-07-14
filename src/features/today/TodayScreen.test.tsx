@@ -188,6 +188,7 @@ describe('TodayScreen daily check-in', () => {
 
     renderTodayScreen()
 
+    expect(screen.getByLabelText('Purchase amount')).toBeInTheDocument()
     expect(screen.getByText("Today's check-in is saved")).toBeInTheDocument()
     expect(screen.getByText('Overspent by 5.')).toBeInTheDocument()
     expect(screen.queryByText('How did today go?')).not.toBeInTheDocument()

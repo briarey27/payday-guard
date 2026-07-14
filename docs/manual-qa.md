@@ -48,12 +48,24 @@ Use this checklist before calling the check-in-first MVP done.
 
 ## Events screen
 
+- Swipe to the third screen, open Add event, and confirm the bottom sheet opens
+  inside the current viewport rather than over the first screen.
 - Create monthly inflow and outflow events.
 - Create a one-time reserve event.
 - Edit an event and confirm Forecast recalculates.
 - Archive and restore an event.
 - Delete an event and confirm its occurrence resolutions are deleted too.
 - Confirm inflow, outflow, and reserve cards use distinct calm accents.
+- Create a fixed-schedule credit obligation with monthly payment, full-payoff
+  amount, and final payment date.
+- Confirm its monthly payment affects Forecast exactly once like another outflow.
+- Confirm the Events card shows remaining payments, their total, full-payoff
+  amount, and potential difference without an expensive/normal rating.
+- Enter a payment/end date whose scheduled total is below the payoff amount and
+  confirm the card asks to check the data instead of showing a negative difference.
+- Create a credit-card obligation and confirm it affects Forecast but shows no
+  cost analysis.
+- Edit, archive, restore, export, and import the credit; confirm its debt details persist.
 
 ## Daily check-in
 

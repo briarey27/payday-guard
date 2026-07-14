@@ -46,16 +46,39 @@ interface FinancialCheckpoint {
   dayOfMonth?: number;
   recurrence: Recurrence;
   status: CheckpointStatus;
+  debt?: DebtDetails;
   resolvedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
 ```
 
+Credit obligations use:
+
+```ts
+type DebtDetails =
+  | {
+      productType: "installment_loan";
+      payoffAmount: number;
+      plannedEndDate: string;
+    }
+  | {
+      productType: "credit_card";
+    };
+```
+
 Rules:
 
 - `income` normally has `effect = "inflow"`.
 - rent, bills, debt payments, and mandatory payments normally have `effect = "outflow"`.
+- A credit obligation has `kind = "debt_payment"`, `effect = "outflow"`,
+  monthly recurrence, and uses `amount` as its monthly payment. The optional
+  `debt` block distinguishes a fixed-schedule loan from a credit card.
+- A fixed-schedule loan requires the current full-payoff amount quoted by the
+  bank and the planned final payment date.
+- A credit card has no fixed payoff schedule in this model. It remains a monthly
+  obligation and receives no cost estimate.
+- Debt insight does not infer a cost rating, payoff priority, or exact bank interest.
 - savings goals normally have `effect = "target_reserve"`.
 - A target reserve does not necessarily mean money leaves the account on that date. It means the engine must keep that amount protected by that date.
 - MVP supports one active `target_reserve` per calculation context. Other target reserve checkpoints are inactive unless selected in `settings.activePlanningTargetId`.
@@ -63,7 +86,9 @@ Rules:
 - An unresolved active target reserve with a past date is carried forward as a protected requirement.
 - Monthly recurrence with `dayOfMonth` generates dated occurrences inside the calculation horizon.
 - If the selected day does not exist in a short month, use the last day of that month.
-- MVP supports only `none` and `monthly` recurrence. A salary paid on the 1st and 15th should be modeled as two monthly checkpoints.
+- MVP supports only `none` and `monthly` recurrence. One monthly checkpoint has
+  exactly one `dayOfMonth`; a salary paid on the 1st and 15th or a loan paid on
+  the 10th and 25th is modeled as two independent monthly checkpoints.
 - Do not implement `semi_monthly` or `custom` recurrence in MVP.
 - Overdue planned outflows are not auto-completed. If an outflow occurrence date is before today and status is `planned`, the engine must keep it protected and surface danger until the user marks it completed, skipped, rescheduled, or archived.
 - Completing a one-time inflow or outflow early sets its status to `completed`

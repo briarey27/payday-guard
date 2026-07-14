@@ -67,6 +67,10 @@
   --event-accent: #4f8191;
 }
 
+.debt {
+  --event-accent: #ba6652;
+}
+
 .eventMain {
   display: grid;
   gap: 0.35rem;
@@ -101,6 +105,99 @@
   gap: 0.45rem;
 }
 
+.debtInsight {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.7rem;
+  border-top: 1px solid var(--color-border);
+  padding-top: 0.85rem;
+}
+
+.debtInsightHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.debtInsightHeader > span {
+  border-radius: 999px;
+  background: var(--color-chip);
+  padding: 0.28rem 0.55rem;
+  color: var(--color-muted);
+  font-size: 0.78rem;
+}
+
+.debtInsight dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin: 0;
+}
+
+.debtInsight dl > div {
+  display: grid;
+  gap: 0.2rem;
+  border-radius: 0.8rem;
+  background: var(--color-bg-soft);
+  padding: 0.65rem;
+}
+
+.debtInsight dt {
+  color: var(--color-muted);
+  font-size: 0.72rem;
+}
+
+.debtInsight dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.debtInsight p,
+.debtFields p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.debtInsight .debtWarning {
+  color: var(--color-warning);
+}
+
+.creditCardNote {
+  grid-column: 1 / -1;
+  margin: 0;
+  border-top: 1px solid var(--color-border);
+  padding-top: 0.8rem;
+  color: var(--color-muted);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.debtFields {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  padding: 0.9rem;
+  background: var(--color-bg-soft);
+}
+
+.debtFields legend {
+  padding-inline: 0.35rem;
+  font-weight: 700;
+}
+
+.debtFields .creditCardHint {
+  border-radius: 0.8rem;
+  background: var(--color-bg-elevated);
+  padding: 0.75rem;
+}
+
 .sectionTitle {
   margin: 0.25rem 0 0;
   color: var(--color-muted);
@@ -133,5 +230,9 @@
 
   .eventSide {
     justify-items: start;
+  }
+
+  .debtInsight dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

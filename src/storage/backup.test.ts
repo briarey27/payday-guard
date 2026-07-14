@@ -25,7 +25,7 @@ describe('storage backup JSON utilities', () => {
     const json = serializeBackup(payload)
     const parsed = parseBackupJson(json)
 
-    expect(parsed.version).toBe(9)
+    expect(parsed.version).toBe(10)
     expect(parsed.settings[0]?.id).toBe('default')
     expect(parsed.settings[0]).not.toHaveProperty('currency')
     expect(parsed.categories).toHaveLength(SYSTEM_CATEGORIES.length)
@@ -146,6 +146,46 @@ describe('storage backup JSON utilities', () => {
     })
   })
 
+  it('preserves credit obligation details in version 10 backups', () => {
+    const payload = snapshotToBackupPayload({
+      categories: SYSTEM_CATEGORIES,
+      financialCheckpoints: [{
+        id: 'loan',
+        title: 'Car loan',
+        kind: 'debt_payment',
+        effect: 'outflow',
+        amount: 10_000,
+        dayOfMonth: 5,
+        recurrence: 'monthly',
+        status: 'planned',
+        debt: {
+          productType: 'installment_loan',
+          payoffAmount: 100_000,
+          plannedEndDate: '2027-06-30',
+        },
+        createdAt: '2026-07-01T00:00:00.000Z',
+        updatedAt: '2026-07-01T00:00:00.000Z',
+      }],
+      historyUndoEntries: [],
+      checkpointOccurrenceResolutions: [],
+      dailyCheckIns: [],
+      balanceCorrections: [],
+      cashMovements: [],
+      optionalExpenses: [],
+      affordabilityChecks: [],
+      settings: DEFAULT_SETTINGS,
+    })
+
+    const parsed = parseBackupJson(serializeBackup(payload))
+
+    expect(parsed.version).toBe(10)
+    expect(parsed.financialCheckpoints[0]?.debt).toEqual({
+      productType: 'installment_loan',
+      payoffAmount: 100_000,
+      plannedEndDate: '2027-06-30',
+    })
+  })
+
   it('imports version 6 backups without cash movements', () => {
     const legacySettings: Record<string, unknown> = { ...DEFAULT_SETTINGS }
     delete legacySettings.calculationMode
@@ -166,7 +206,7 @@ describe('storage backup JSON utilities', () => {
 
     const parsed = parseBackupJson(legacyJson)
 
-    expect(parsed.version).toBe(9)
+    expect(parsed.version).toBe(10)
     expect(parsed.cashMovements).toEqual([])
     expect(parsed.settings[0]).toMatchObject({
       calculationMode: 'simple',

@@ -1,4 +1,5 @@
 import { type CSSProperties, type PointerEvent, type PropsWithChildren, useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 import styles from './BottomSheetModal.module.css'
 
@@ -12,6 +13,14 @@ interface BottomSheetModalProps extends PropsWithChildren {
 
 const CLOSE_DRAG_DISTANCE = 96
 const SHEET_ANIMATION_MS = 240
+const FOCUSABLE_SELECTOR = [
+  'a[href]:not([tabindex="-1"])',
+  'button:not(:disabled):not([tabindex="-1"])',
+  'input:not(:disabled):not([tabindex="-1"])',
+  'select:not(:disabled):not([tabindex="-1"])',
+  'textarea:not(:disabled):not([tabindex="-1"])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(',')
 type SheetState = 'opening' | 'open' | 'closing'
 
 export function BottomSheetModal({
@@ -25,7 +34,9 @@ export function BottomSheetModal({
   const titleId = useId()
   const dragStartY = useRef<number | null>(null)
   const animationFrameRef = useRef<number | null>(null)
-  const previousOpenRef = useRef(open)
+  const previousFocusedElementRef = useRef<HTMLElement | null>(null)
+  const previousOpenRef = useRef(false)
+  const sheetRef = useRef<HTMLElement>(null)
   const [isRendered, setIsRendered] = useState(open)
   const [sheetState, setSheetState] = useState<SheetState>(open ? 'opening' : 'closing')
   const [dragOffset, setDragOffset] = useState(0)
@@ -36,6 +47,10 @@ export function BottomSheetModal({
     previousOpenRef.current = open
 
     if (open) {
+      if (!wasOpen && document.activeElement instanceof HTMLElement) {
+        previousFocusedElementRef.current = document.activeElement
+      }
+
       const startTimer = window.setTimeout(() => {
         setIsRendered(true)
         setSheetState('opening')
@@ -72,18 +87,55 @@ export function BottomSheetModal({
 
   useEffect(() => {
     if (!isRendered) {
+      if (!open) {
+        previousFocusedElementRef.current?.focus({ preventScroll: true })
+        previousFocusedElementRef.current = null
+      }
+
       return undefined
     }
 
+    const sheet = sheetRef.current
+    sheet?.focus({ preventScroll: true })
+
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
+        event.preventDefault()
         onOpenChange(false)
+        return
+      }
+
+      if (event.key !== 'Tab' || !sheet) {
+        return
+      }
+
+      const focusableElements = [...sheet.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)]
+
+      if (focusableElements.length === 0) {
+        event.preventDefault()
+        sheet.focus({ preventScroll: true })
+        return
+      }
+
+      const firstFocusable = focusableElements[0]
+      const lastFocusable = focusableElements.at(-1)
+      const activeElement = document.activeElement
+
+      if (!sheet.contains(activeElement)) {
+        event.preventDefault()
+        firstFocusable?.focus({ preventScroll: true })
+      } else if (event.shiftKey && (activeElement === sheet || activeElement === firstFocusable)) {
+        event.preventDefault()
+        lastFocusable?.focus({ preventScroll: true })
+      } else if (!event.shiftKey && activeElement === lastFocusable) {
+        event.preventDefault()
+        firstFocusable?.focus({ preventScroll: true })
       }
     }
 
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [isRendered, onOpenChange])
+  }, [isRendered, onOpenChange, open])
 
   useEffect(() => {
     if (!isRendered) {
@@ -91,9 +143,18 @@ export function BottomSheetModal({
     }
 
     const previousOverflow = document.body.style.overflow
+    const appRoot = document.getElementById('root')
+    const wasAppRootInert = appRoot?.inert ?? false
     document.body.style.overflow = 'hidden'
+    if (appRoot) {
+      appRoot.inert = true
+    }
+
     return () => {
       document.body.style.overflow = previousOverflow
+      if (appRoot) {
+        appRoot.inert = wasAppRootInert
+      }
     }
   }, [isRendered])
 
@@ -138,21 +199,24 @@ export function BottomSheetModal({
     setIsDragging(false)
   }
 
-  return (
+  return createPortal(
     <div className={styles.root} data-state={renderedSheetState}>
       <button aria-label={backdropLabel} className={styles.backdrop} type="button" onClick={close} />
       <section
+        ref={sheetRef}
         aria-labelledby={titleId}
         aria-modal="true"
         className={[styles.sheet, isDragging ? styles.sheetDragging : ''].filter(Boolean).join(' ')}
         data-state={renderedSheetState}
         role="dialog"
         style={{ '--sheet-drag-offset': `${dragOffset}px` } as CSSProperties}
+        tabIndex={-1}
       >
         <header className={styles.header}>
           <button
             aria-label="Drag down to close"
             className={styles.dragHandle}
+            tabIndex={-1}
             type="button"
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
@@ -168,6 +232,7 @@ export function BottomSheetModal({
         </header>
         <div className={styles.content}>{children}</div>
       </section>
-    </div>
+    </div>,
+    document.body,
   )
 }

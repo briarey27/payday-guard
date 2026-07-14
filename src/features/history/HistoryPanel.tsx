@@ -56,7 +56,7 @@ export function HistoryPanel() {
           id: correction.id,
           undoEntity: 'balanceCorrections' as const,
           title: t('forecast.history.balanceCorrection'),
-          description: `${formatDateForDisplay(correction.dateTime, intlLocale)} · ${correction.reason} · ${formatAmount(correction.amount, intlLocale)}`,
+          description: `${formatDateForDisplay(correction.dateTime, intlLocale)} · ${t(`enum.balanceCorrectionReason.${correction.reason}`)} · ${formatAmount(correction.amount, intlLocale)}`,
           timestamp: correction.dateTime,
         })),
         ...cashMovements.map((movement) => ({

@@ -100,28 +100,35 @@ specified and implemented.
 JSON is the restorable full backup format. CSV is for external reading and
 analysis, not for restoring the database.
 
-## Product decisions to resolve before later releases
+## Resolved product decisions
 
-1. Define "free amount" as a precise engine-derived value. Recommended:
-   maximum one-time spend now that does not break known requirements in the
-   forecast horizon.
-2. Decide whether theme means light/dark appearance only or also an accent
-   color.
-3. Decide whether monthly events must support several days in one template.
-4. Define credit data and a transparent score before showing debt priority.
+1. "Free amount" means the maximum one-time spend now that keeps the forecast
+   non-negative and does not break mandatory outflows, the reserve buffer, or
+   an active target reserve over the calculation horizon. It must come from the
+   same affordability and engine rules as the rest of the product. Until the
+   engine exposes this dedicated value, the UI must not substitute current
+   balance, minimum projected surplus, or the daily limit under this label.
+2. Theme selection in the current MVP means light/dark appearance only. Accent
+   color customization is outside the current scope.
+3. One monthly event has exactly one day of month. Salary on the 5th and 20th,
+   or loan payments on the 10th and 25th, are stored as two independent events.
+   Multi-day monthly templates are not planned for MVP.
+4. Debt insight stays factual; it does not show a score or payoff priority.
 
 ## Credit analysis boundary
 
-Debt analysis is a separate release because it expands the current MVP. A
-useful model needs at least:
+Debt analysis is limited to a factual comparison for fixed-schedule loans. It
+needs:
 
-- outstanding principal;
 - monthly payment;
 - planned end date;
-- APR or another explicit cost input when available.
+- current full-payoff amount quoted by the bank.
 
-Without a rate, the app may describe payment burden but must not claim to know
-the true cost of a loan. Any priority indicator must show its reasoning.
+The app compares remaining scheduled payments with the full-payoff amount and
+labels the result as a potential difference. It does not call it total
+overpayment and does not classify a loan as expensive or normal. Credit cards
+remain monthly obligations without cost analysis because they do not have a
+fixed payment schedule.
 
 ## Delivery stages
 
@@ -151,12 +158,16 @@ the true cost of a loan. Any priority indicator must show its reasoning.
   One-time events store a separate actual completion timestamp;
   target reserves remain protected goals rather than immediate cash movements.
 
-### Release 3: advanced recurrence and debt insight
+### Release 3: debt insight
 
-- Add multi-day monthly recurrence only if confirmed.
-- Add debt-specific fields and migrations.
-- Add transparent burden/cost calculations and explanations.
-- Add comparison and early-payoff priority guidance.
+- Keep multiple monthly dates as separate events; do not add a multi-day
+  recurrence template.
+- Add debt-specific fields and migrations. The first slice stores product type,
+  full-payoff amount, and planned end date in backup version 10.
+- Add a transparent comparison for fixed-schedule loans: remaining payments,
+  their total, full-payoff amount, and potential difference.
+- Treat credit cards as monthly obligations without cost analysis.
+- Do not add automatic cost ratings or early-payoff priority guidance.
 
 ## Verification
 

@@ -18,7 +18,7 @@ import type { AppDataSnapshot } from '@/storage/contracts'
 import { repositories } from '@/storage/repositories'
 
 export interface BackupPayload {
-  version: 9
+  version: 10
   exportedAt: string
   financialCheckpoints: FinancialCheckpoint[]
   historyUndoEntries: HistoryUndoEntry[]
@@ -42,6 +42,14 @@ const checkpointSchema = z.object({
   dayOfMonth: z.number().int().min(1).max(31).optional(),
   recurrence: z.enum(['none', 'monthly']),
   status: z.enum(['planned', 'completed', 'skipped', 'archived']),
+  debt: z.discriminatedUnion('productType', [
+    z.object({
+      productType: z.literal('installment_loan'),
+      payoffAmount: z.number().positive(),
+      plannedEndDate: z.string(),
+    }),
+    z.object({ productType: z.literal('credit_card') }),
+  ]).optional(),
   resolvedAt: z.string().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -162,7 +170,7 @@ const settingsSchema = z.object({
 
 const backupPayloadSchema: z.ZodType<BackupPayload> = z
   .object({
-    version: z.union([z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7), z.literal(8), z.literal(9)]),
+    version: z.union([z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7), z.literal(8), z.literal(9), z.literal(10)]),
     exportedAt: z.string(),
     financialCheckpoints: z.array(checkpointSchema),
     historyUndoEntries: z.array(historyUndoEntrySchema).default([]),
@@ -177,7 +185,7 @@ const backupPayloadSchema: z.ZodType<BackupPayload> = z
   })
   .transform((payload) => ({
     ...payload,
-    version: 9,
+    version: 10,
   }))
 
 function getAppTables() {
@@ -238,7 +246,7 @@ export async function exportBackup(): Promise<BackupPayload> {
   ])
 
   return {
-    version: 9,
+    version: 10,
     exportedAt: new Date().toISOString(),
     financialCheckpoints,
     historyUndoEntries,
@@ -283,7 +291,7 @@ export async function exportBackupJson() {
 
 export function snapshotToBackupPayload(snapshot: AppDataSnapshot): BackupPayload {
   return {
-    version: 9,
+    version: 10,
     exportedAt: new Date().toISOString(),
     financialCheckpoints: snapshot.financialCheckpoints,
     historyUndoEntries: snapshot.historyUndoEntries,

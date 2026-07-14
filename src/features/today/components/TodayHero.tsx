@@ -31,7 +31,7 @@ export function TodayHero({ i18n, snapshot }: TodayHeroProps) {
       <p className={styles.heroCardLabel}>{t('today.hero.label')}</p>
       <p className={styles.heroCardValue}>{formatAmount(snapshot.dailySafeLimit, intlLocale)}</p>
       <div className={styles.heroCardMeta}>
-        <span>{snapshot.planningWindow.mode}</span>
+        <span>{t(`enum.planningMode.${snapshot.planningWindow.mode}`)}</span>
         <span>{t('today.hero.until', { date: formatDateForDisplay(snapshot.planningWindow.endDate, intlLocale) })}</span>
         <span>{t('today.hero.spendDays', { count: snapshot.divisor })}</span>
       </div>

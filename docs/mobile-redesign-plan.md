@@ -139,7 +139,8 @@ the true cost of a loan. Any priority indicator must show its reasoning.
 ### Release 2: operational actions and preferences
 
 - Add a unified persisted one-time cash movement model for inflows/outflows.
-- Add quick Dashboard actions.
+- Add quick Dashboard actions. The first Release 2 slice covers persistence,
+  calculation, History, undo, backup migration, and the mobile input UI.
 - Add display name, theme UI, and calculation-mode preference.
 - Add CSV export and backup migrations.
 - Generalize "Complete now" to all supported planned occurrence types.

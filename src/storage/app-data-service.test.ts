@@ -4,6 +4,7 @@ import { DEFAULT_SETTINGS, SYSTEM_CATEGORIES } from '@/domain/constants'
 import type {
   AffordabilityCheck,
   BalanceCorrection,
+  CashMovement,
   Category,
   CheckpointOccurrenceResolution,
   DailyCheckIn,
@@ -19,6 +20,7 @@ const clearBootstrapResetMarker = vi.hoisted(() => vi.fn())
 const repositoryData = vi.hoisted(() => ({
   affordabilityChecks: [] as AffordabilityCheck[],
   balanceCorrections: [] as BalanceCorrection[],
+  cashMovements: [] as CashMovement[],
   categories: [] as Category[],
   checkpointOccurrenceResolutions: [] as CheckpointOccurrenceResolution[],
   dailyCheckIns: [] as DailyCheckIn[],
@@ -42,6 +44,7 @@ vi.mock('@/storage/bootstrap', () => ({
 vi.mock('@/storage/app-database', () => ({
   appDatabase: {
     balanceCorrections: {},
+    cashMovements: {},
     checkpointOccurrenceResolutions: {},
     dailyCheckIns: {},
     historyUndoEntries: {},
@@ -62,6 +65,16 @@ vi.mock('@/storage/repositories', () => ({
       list: vi.fn(async () => repositoryData.balanceCorrections),
       put: vi.fn(async (value: BalanceCorrection) => {
         repositoryData.balanceCorrections = [...repositoryData.balanceCorrections.filter((item) => item.id !== value.id), value]
+        return value.id
+      }),
+    },
+    cashMovements: {
+      delete: vi.fn(async (id: string) => {
+        repositoryData.cashMovements = repositoryData.cashMovements.filter((item) => item.id !== id)
+      }),
+      list: vi.fn(async () => repositoryData.cashMovements),
+      put: vi.fn(async (value: CashMovement) => {
+        repositoryData.cashMovements = [...repositoryData.cashMovements.filter((item) => item.id !== value.id), value]
         return value.id
       }),
     },
@@ -131,6 +144,7 @@ vi.mock('@/storage/repositories', () => ({
 }))
 
 import {
+  addCashMovementAndRecalculate,
   loadAppData,
   resetAppDataAndRecalculate,
   resolveCheckpointOccurrenceAndRecalculate,
@@ -165,6 +179,7 @@ describe('app data reset service', () => {
       ...SYSTEM_CATEGORIES,
       { id: 'custom-food', name: 'Custom food', kind: 'optional', isSystem: false },
     ]
+    repositoryData.cashMovements = []
     repositoryData.checkpointOccurrenceResolutions = []
     repositoryData.dailyCheckIns = [{
       id: 'checkin-1',
@@ -211,6 +226,7 @@ describe('app data reset service', () => {
       repositoryData.affordabilityChecks = []
       repositoryData.balanceCorrections = []
       repositoryData.categories = []
+      repositoryData.cashMovements = []
       repositoryData.checkpointOccurrenceResolutions = []
       repositoryData.dailyCheckIns = []
       repositoryData.financialCheckpoints = []
@@ -250,6 +266,7 @@ describe('app data reset service', () => {
     expect(result.checkpointOccurrenceResolutions).toEqual([])
     expect(result.dailyCheckIns).toEqual([])
     expect(result.balanceCorrections).toEqual([])
+    expect(result.cashMovements).toEqual([])
     expect(result.optionalExpenses).toEqual([])
     expect(result.affordabilityChecks).toEqual([])
     expect(result.categories).toEqual(SYSTEM_CATEGORIES)
@@ -411,6 +428,37 @@ describe('app data reset service', () => {
 
     expect(secondUndo.dailyCheckIns).toEqual([])
     expect(secondUndo.historyUndoEntries).toEqual([])
+  })
+
+  it('stores and undoes a one-time cash movement', async () => {
+    repositoryData.cashMovements = []
+    repositoryData.dailyCheckIns = []
+    repositoryData.optionalExpenses = []
+
+    const withIncome = await addCashMovementAndRecalculate({
+      direction: 'inflow',
+      amount: 250,
+      dateTime: '2026-06-07T10:00:00.000Z',
+      note: 'Refund',
+    }, '2026-06-07')
+
+    expect(withIncome.cashMovements).toEqual([
+      expect.objectContaining({
+        direction: 'inflow',
+        amount: 250,
+        note: 'Refund',
+      }),
+    ])
+    expect(withIncome.snapshot.currentBalance).toBe(750)
+    expect(withIncome.historyUndoEntries[0]).toMatchObject({
+      action: 'cash_movement_saved',
+      entity: 'cashMovements',
+    })
+
+    const undone = await undoLastHistoryActionAndRecalculate('2026-06-07')
+
+    expect(undone.cashMovements).toEqual([])
+    expect(undone.snapshot.currentBalance).toBe(500)
   })
 
   it('keeps only the five latest undo entries', async () => {

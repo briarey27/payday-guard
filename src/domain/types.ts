@@ -43,12 +43,14 @@ export interface CheckpointOccurrenceResolution {
 
 export type HistoryUndoAction =
   | 'balance_correction_saved'
+  | 'cash_movement_saved'
   | 'daily_check_in_saved'
   | 'optional_expense_saved'
   | 'checkpoint_occurrence_resolved'
 
 export type HistoryUndoEntity =
   | 'balanceCorrections'
+  | 'cashMovements'
   | 'dailyCheckIns'
   | 'optionalExpenses'
   | 'checkpointOccurrenceResolutions'
@@ -105,6 +107,17 @@ export interface OptionalExpense {
   note?: string
   createdAt: ISODateTimeString
   updatedAt: ISODateTimeString
+}
+
+export type CashMovementDirection = 'inflow' | 'outflow'
+
+export interface CashMovement {
+  id: string
+  direction: CashMovementDirection
+  amount: number
+  dateTime: ISODateTimeString
+  note?: string
+  createdAt: ISODateTimeString
 }
 
 export interface AffordabilityCheck {

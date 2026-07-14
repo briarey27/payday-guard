@@ -130,7 +130,7 @@ Rules:
 - Reverting removes the newest undo entry and exposes the previous one.
 - Undo itself does not create another undo entry or redo state.
 - Supported actions are balance corrections, daily check-ins, exact expenses,
-  and recurring occurrence resolutions.
+  cash movements, and recurring occurrence resolutions.
 - A previous entity value is restored when the action replaced data; otherwise
   the entity created by the action is deleted.
 
@@ -191,6 +191,37 @@ Rules:
 - Exact expenses may be used by users who want more precision.
 - Exact expenses should not be required for the app to be useful.
 - MVP UI must not force category selection.
+
+## Entity: CashMovement
+
+A one-time inflow or outflow that has already happened and should immediately
+change the estimated balance.
+
+```ts
+type CashMovementDirection = "inflow" | "outflow";
+
+interface CashMovement {
+  id: string;
+  direction: CashMovementDirection;
+  amount: number;
+  dateTime: string;
+  note?: string;
+  createdAt: string;
+}
+```
+
+Rules:
+
+- Dashboard quick actions create cash movements for the current moment.
+- Inflows increase the current balance estimate; outflows decrease it.
+- Amount must be greater than zero.
+- Category and note are optional; the simple mode must not require either.
+- A movement after the latest balance correction affects calculations. A
+  movement before that anchor is already represented by the corrected balance.
+- One-time outflows are exact spend records for their calendar day and prevent
+  a daily check-in estimate from being counted for the same day.
+- Cash movements appear in History and participate in the existing five-step
+  strict LIFO undo stack.
 
 ## Entity: AffordabilityCheck
 

@@ -42,12 +42,14 @@ const undoLastHistoryAction = vi.fn()
 const store: AppStore = {
   actionErrorMessage: null,
   addBalanceCorrection: vi.fn(),
+  addCashMovement: vi.fn(),
   addCategory: vi.fn(),
   addCheckpoint: vi.fn(),
   addOptionalExpense: vi.fn(),
   affordabilityChecks: [],
   affordabilityResult: null,
   balanceCorrections,
+  cashMovements: [],
   categories: [],
   checkpointOccurrenceResolutions: [resolution],
   clearAffordabilityResult: vi.fn(),
@@ -114,5 +116,34 @@ describe('HistoryPanel', () => {
     expect(lockedUndo).toBeDisabled()
     await user.click(latestUndo)
     expect(undoLastHistoryAction).toHaveBeenCalledOnce()
+  })
+
+  it('shows one-time money movements with their direction and note', () => {
+    store.cashMovements = [{
+      id: 'movement-1',
+      direction: 'inflow',
+      amount: 25_000,
+      dateTime: '2026-07-12T11:00:00.000Z',
+      note: 'Refund',
+      createdAt: '2026-07-12T11:00:00.000Z',
+    }]
+    store.historyUndoEntries = [{
+      id: 'undo-movement',
+      action: 'cash_movement_saved',
+      entity: 'cashMovements',
+      entityId: 'movement-1',
+      sequence: 2,
+      createdAt: '2026-07-12T11:00:00.000Z',
+    }]
+
+    render(
+      <LocaleProvider locale="en">
+        <HistoryPanel />
+      </LocaleProvider>,
+    )
+
+    expect(screen.getByText('One-time income')).toBeInTheDocument()
+    expect(screen.getByText('Jul 12, 2026 · +25,000 · Refund')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Undo this action' })).toBeEnabled()
   })
 })

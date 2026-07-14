@@ -17,7 +17,9 @@
   --color-chip: rgba(19, 52, 59, 0.08);
   --color-handle: rgba(19, 52, 59, 0.16);
   --color-success-soft: rgba(140, 208, 124, 0.22);
+  --color-success: #376b48;
   --color-warning-soft: rgba(227, 155, 71, 0.28);
+  --color-warning: #8b5c25;
   --color-danger-soft: rgba(206, 91, 77, 0.24);
   --color-danger: #9c3e31;
   --color-gradient-top: rgba(227, 155, 71, 0.18);
@@ -59,7 +61,9 @@
   --color-chip: rgba(243, 234, 215, 0.1);
   --color-handle: rgba(243, 234, 215, 0.18);
   --color-success-soft: rgba(118, 184, 103, 0.22);
+  --color-success: #9ed49b;
   --color-warning-soft: rgba(211, 157, 87, 0.22);
+  --color-warning: #e4bd80;
   --color-danger-soft: rgba(197, 95, 84, 0.22);
   --color-danger: #ff9f8f;
   --color-gradient-top: rgba(227, 155, 71, 0.12);

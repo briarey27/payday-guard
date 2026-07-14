@@ -42,6 +42,7 @@ Tables:
 - `dailyCheckIns`
 - `balanceCorrections`
 - `optionalExpenses`
+- `cashMovements`
 - `affordabilityChecks` optional
 - `settings`
 

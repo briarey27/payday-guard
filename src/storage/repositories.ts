@@ -3,6 +3,7 @@ import type { Table } from 'dexie'
 import type {
   AffordabilityCheck,
   BalanceCorrection,
+  CashMovement,
   Category,
   CheckpointOccurrenceResolution,
   DailyCheckIn,
@@ -47,6 +48,9 @@ export const repositories: RepositoryBundle = {
   ),
   balanceCorrections: createRepository<BalanceCorrection, BalanceCorrection['id']>(
     appDatabase.balanceCorrections as unknown as Table<BalanceCorrection, BalanceCorrection['id']>,
+  ),
+  cashMovements: createRepository<CashMovement, CashMovement['id']>(
+    appDatabase.cashMovements as unknown as Table<CashMovement, CashMovement['id']>,
   ),
   optionalExpenses: createRepository<OptionalExpense, OptionalExpense['id']>(
     appDatabase.optionalExpenses as unknown as Table<OptionalExpense, OptionalExpense['id']>,

@@ -3,6 +3,7 @@ import Dexie, { type EntityTable } from 'dexie'
 import type {
   AffordabilityCheck,
   BalanceCorrection,
+  CashMovement,
   Category,
   CheckpointOccurrenceResolution,
   DailyCheckIn,
@@ -19,6 +20,7 @@ export class PaydayGuardDatabase extends Dexie {
   checkpointOccurrenceResolutions!: EntityTable<CheckpointOccurrenceResolution, 'id'>
   dailyCheckIns!: EntityTable<DailyCheckIn, 'id'>
   balanceCorrections!: EntityTable<BalanceCorrection, 'id'>
+  cashMovements!: EntityTable<CashMovement, 'id'>
   optionalExpenses!: EntityTable<OptionalExpense, 'id'>
   affordabilityChecks!: EntityTable<AffordabilityCheck, 'id'>
   categories!: EntityTable<Category, 'id'>
@@ -221,6 +223,19 @@ export class PaydayGuardDatabase extends Dexie {
         }))
 
       await undoTable.bulkPut(latest)
+    })
+
+    this.version(9).stores({
+      financialCheckpoints: 'id, date, dayOfMonth, effect, status',
+      checkpointOccurrenceResolutions: 'id, checkpointId, occurrenceDate, status',
+      historyUndoEntries: 'id, sequence, createdAt, action, entity',
+      dailyCheckIns: 'id, date, recordedAt',
+      balanceCorrections: 'id, dateTime, reason',
+      cashMovements: 'id, dateTime, direction',
+      optionalExpenses: 'id, dateTime, categoryId, necessity',
+      affordabilityChecks: 'id, dateTime',
+      categories: 'id, kind, isSystem',
+      settings: 'id',
     })
   }
 }

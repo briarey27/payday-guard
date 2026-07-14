@@ -11,6 +11,7 @@ import { LocaleProvider } from '@/shared/i18n/LocaleProvider'
 import { todayKey } from '@/shared/lib/date'
 
 const addBalanceCorrection = vi.fn()
+const addCashMovement = vi.fn()
 const addCheckpoint = vi.fn()
 const saveDailyCheckIn = vi.fn()
 const resolveCheckpointOccurrence = vi.fn()
@@ -54,12 +55,14 @@ const setupSnapshot = {
 const store: AppStore = {
   actionErrorMessage: null,
   addBalanceCorrection,
+  addCashMovement,
   addCategory: vi.fn(),
   addCheckpoint,
   addOptionalExpense: vi.fn(),
   affordabilityChecks: [],
   affordabilityResult: null,
   balanceCorrections: [],
+  cashMovements: [],
   categories: [],
   checkpointOccurrenceResolutions: [],
   clearAffordabilityResult: vi.fn(),
@@ -156,6 +159,7 @@ describe('TodayScreen daily check-in', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     saveDailyCheckIn.mockResolvedValue(undefined)
+    addCashMovement.mockResolvedValue(undefined)
     store.snapshot = {
       ...setupSnapshot,
       currentBalance: 500,
@@ -198,6 +202,23 @@ describe('TodayScreen daily check-in', () => {
       status: 'over_limit',
       dailyLimitSnapshot: 20,
       deltaAmount: 10,
+    })
+  })
+
+  it('saves a one-time income from the quick Dashboard action', async () => {
+    const user = userEvent.setup()
+
+    renderTodayScreen()
+
+    await user.click(screen.getByRole('button', { name: 'Money in' }))
+    await user.type(screen.getByLabelText('Amount'), '250')
+    await user.type(screen.getByLabelText('Note (optional)'), 'Refund')
+    await user.click(screen.getByRole('button', { name: 'Save movement' }))
+
+    expect(addCashMovement).toHaveBeenCalledWith({
+      direction: 'inflow',
+      amount: 250,
+      note: 'Refund',
     })
   })
 })

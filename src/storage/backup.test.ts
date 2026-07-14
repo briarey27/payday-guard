@@ -16,6 +16,7 @@ describe('storage backup JSON utilities', () => {
       checkpointOccurrenceResolutions: [],
       dailyCheckIns: [],
       balanceCorrections: [],
+      cashMovements: [],
       optionalExpenses: [],
       affordabilityChecks: [],
       settings: DEFAULT_SETTINGS,
@@ -24,7 +25,7 @@ describe('storage backup JSON utilities', () => {
     const json = serializeBackup(payload)
     const parsed = parseBackupJson(json)
 
-    expect(parsed.version).toBe(6)
+    expect(parsed.version).toBe(7)
     expect(parsed.settings[0]?.id).toBe('default')
     expect(parsed.settings[0]).not.toHaveProperty('currency')
     expect(parsed.categories).toHaveLength(SYSTEM_CATEGORIES.length)
@@ -43,6 +44,7 @@ describe('storage backup JSON utilities', () => {
       checkpointOccurrenceResolutions: [],
       dailyCheckIns: [],
       balanceCorrections: [],
+      cashMovements: [],
       optionalExpenses: [],
       affordabilityChecks: [],
       settings: DEFAULT_SETTINGS,
@@ -102,6 +104,7 @@ describe('storage backup JSON utilities', () => {
       checkpointOccurrenceResolutions: [],
       dailyCheckIns: [],
       balanceCorrections: [],
+      cashMovements: [],
       optionalExpenses: [],
       affordabilityChecks: [],
       settings: DEFAULT_SETTINGS,
@@ -110,5 +113,26 @@ describe('storage backup JSON utilities', () => {
     const parsed = parseBackupJson(serializeBackup(payload))
 
     expect(parsed.financialCheckpoints[0]?.status).toBe('planned')
+  })
+
+  it('imports version 6 backups without cash movements', () => {
+    const legacyJson = JSON.stringify({
+      version: 6,
+      exportedAt: '2026-07-14T10:00:00.000Z',
+      financialCheckpoints: [],
+      historyUndoEntries: [],
+      checkpointOccurrenceResolutions: [],
+      dailyCheckIns: [],
+      balanceCorrections: [],
+      optionalExpenses: [],
+      affordabilityChecks: [],
+      categories: SYSTEM_CATEGORIES,
+      settings: [DEFAULT_SETTINGS],
+    })
+
+    const parsed = parseBackupJson(legacyJson)
+
+    expect(parsed.version).toBe(7)
+    expect(parsed.cashMovements).toEqual([])
   })
 })

@@ -3,6 +3,7 @@ import { type FormEvent, useMemo, useState } from 'react'
 import { useAppStore } from '@/app/state/app-store'
 import { appStoreSelectors } from '@/app/state/app-store.selectors'
 import type {
+  CashMovementDirection,
   CheckpointEffect,
   CheckpointStatus,
   FinancialCheckpoint,
@@ -33,6 +34,7 @@ export function useTodayScreenController() {
   const isSaving = useAppStore(appStoreSelectors.isSaving)
   const isCheckingAffordability = useAppStore(appStoreSelectors.isCheckingAffordability)
   const addBalanceCorrection = useAppStore(appStoreSelectors.addBalanceCorrection)
+  const addCashMovement = useAppStore(appStoreSelectors.addCashMovement)
   const addCheckpoint = useAppStore(appStoreSelectors.addCheckpoint)
   const updateCheckpoint = useAppStore(appStoreSelectors.updateCheckpoint)
   const resolveCheckpointOccurrence = useAppStore(appStoreSelectors.resolveCheckpointOccurrence)
@@ -62,6 +64,9 @@ export function useTodayScreenController() {
   const [checkInDelta, setCheckInDelta] = useState('0')
   const [isEditingCheckIn, setIsEditingCheckIn] = useState(false)
   const [purchaseAmount, setPurchaseAmount] = useState('0')
+  const [cashMovementDirection, setCashMovementDirection] = useState<CashMovementDirection | null>(null)
+  const [cashMovementAmount, setCashMovementAmount] = useState('')
+  const [cashMovementNote, setCashMovementNote] = useState('')
   const [rescheduleDates, setRescheduleDates] = useState<Record<string, string>>({})
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -308,6 +313,27 @@ export function useTodayScreenController() {
     await simulatePurchase({ amount })
   }
 
+  async function handleCashMovementSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    const amount = readNumber(cashMovementAmount)
+
+    if (!cashMovementDirection || amount <= 0) {
+      setNotice(t('message.cashMovementAmountRequired'))
+      return
+    }
+
+    await addCashMovement({
+      direction: cashMovementDirection,
+      amount,
+      note: cashMovementNote,
+    })
+    setCashMovementDirection(null)
+    setCashMovementAmount('')
+    setCashMovementNote('')
+    setNotice(t('message.cashMovementSaved'))
+  }
+
   async function handleSavePurchase() {
     if (!affordabilityResult) {
       return
@@ -329,6 +355,20 @@ export function useTodayScreenController() {
     affordabilityResult,
     appStatus,
     boundaryCheckpoint,
+    cashMovementForm: {
+      amount: cashMovementAmount,
+      cancel: () => {
+        setCashMovementDirection(null)
+        setCashMovementAmount('')
+        setCashMovementNote('')
+      },
+      direction: cashMovementDirection,
+      note: cashMovementNote,
+      selectDirection: setCashMovementDirection,
+      setAmount: setCashMovementAmount,
+      setNote: setCashMovementNote,
+      submit: handleCashMovementSubmit,
+    },
     checkInForm: {
       cancelEditing: cancelEditingCheckIn,
       delta: checkInDelta,

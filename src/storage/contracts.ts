@@ -1,6 +1,7 @@
 import type {
   AffordabilityCheck,
   BalanceCorrection,
+  CashMovement,
   Category,
   CheckpointOccurrenceResolution,
   DailyCheckIn,
@@ -26,6 +27,7 @@ export interface RepositoryBundle {
   checkpointOccurrenceResolutions: Repository<CheckpointOccurrenceResolution, CheckpointOccurrenceResolution['id']>
   dailyCheckIns: Repository<DailyCheckIn, DailyCheckIn['id']>
   balanceCorrections: Repository<BalanceCorrection, BalanceCorrection['id']>
+  cashMovements: Repository<CashMovement, CashMovement['id']>
   optionalExpenses: Repository<OptionalExpense, OptionalExpense['id']>
   affordabilityChecks: Repository<AffordabilityCheck, AffordabilityCheck['id']>
   categories: Repository<Category, Category['id']>
@@ -38,6 +40,7 @@ export interface AppDataSnapshot {
   checkpointOccurrenceResolutions: CheckpointOccurrenceResolution[]
   dailyCheckIns: DailyCheckIn[]
   balanceCorrections: BalanceCorrection[]
+  cashMovements: CashMovement[]
   optionalExpenses: OptionalExpense[]
   affordabilityChecks: AffordabilityCheck[]
   categories: Category[]

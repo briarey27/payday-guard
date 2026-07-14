@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type {
   AffordabilityCheck,
   BalanceCorrection,
+  CashMovement,
   Category,
   CheckpointOccurrenceResolution,
   DailyCheckIn,
@@ -17,13 +18,14 @@ import type { AppDataSnapshot } from '@/storage/contracts'
 import { repositories } from '@/storage/repositories'
 
 export interface BackupPayload {
-  version: 6
+  version: 7
   exportedAt: string
   financialCheckpoints: FinancialCheckpoint[]
   historyUndoEntries: HistoryUndoEntry[]
   checkpointOccurrenceResolutions: CheckpointOccurrenceResolution[]
   dailyCheckIns: DailyCheckIn[]
   balanceCorrections: BalanceCorrection[]
+  cashMovements: CashMovement[]
   optionalExpenses: OptionalExpense[]
   affordabilityChecks: AffordabilityCheck[]
   categories: Category[]
@@ -53,6 +55,15 @@ const balanceCorrectionSchema = z.object({
   createdAt: z.string(),
 })
 
+const cashMovementSchema = z.object({
+  id: z.string(),
+  direction: z.enum(['inflow', 'outflow']),
+  amount: z.number().positive(),
+  dateTime: z.string(),
+  note: z.string().optional(),
+  createdAt: z.string(),
+})
+
 const checkpointOccurrenceResolutionSchema = z.object({
   id: z.string(),
   checkpointId: z.string(),
@@ -65,12 +76,14 @@ const historyUndoEntrySchema = z.object({
   id: z.string(),
   action: z.enum([
     'balance_correction_saved',
+    'cash_movement_saved',
     'daily_check_in_saved',
     'optional_expense_saved',
     'checkpoint_occurrence_resolved',
   ]),
   entity: z.enum([
     'balanceCorrections',
+    'cashMovements',
     'dailyCheckIns',
     'optionalExpenses',
     'checkpointOccurrenceResolutions',
@@ -144,13 +157,14 @@ const settingsSchema = z.object({
 
 const backupPayloadSchema: z.ZodType<BackupPayload> = z
   .object({
-    version: z.union([z.literal(3), z.literal(4), z.literal(5), z.literal(6)]),
+    version: z.union([z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7)]),
     exportedAt: z.string(),
     financialCheckpoints: z.array(checkpointSchema),
     historyUndoEntries: z.array(historyUndoEntrySchema).default([]),
     checkpointOccurrenceResolutions: z.array(checkpointOccurrenceResolutionSchema).default([]),
     dailyCheckIns: z.array(dailyCheckInSchema),
     balanceCorrections: z.array(balanceCorrectionSchema),
+    cashMovements: z.array(cashMovementSchema).default([]),
     optionalExpenses: z.array(optionalExpenseSchema),
     affordabilityChecks: z.array(affordabilityCheckSchema),
     categories: z.array(categorySchema),
@@ -158,7 +172,7 @@ const backupPayloadSchema: z.ZodType<BackupPayload> = z
   })
   .transform((payload) => ({
     ...payload,
-    version: 6,
+    version: 7,
   }))
 
 function getAppTables() {
@@ -168,6 +182,7 @@ function getAppTables() {
     appDatabase.checkpointOccurrenceResolutions,
     appDatabase.dailyCheckIns,
     appDatabase.balanceCorrections,
+    appDatabase.cashMovements,
     appDatabase.optionalExpenses,
     appDatabase.affordabilityChecks,
     appDatabase.categories,
@@ -199,6 +214,7 @@ export async function exportBackup(): Promise<BackupPayload> {
     checkpointOccurrenceResolutions,
     dailyCheckIns,
     balanceCorrections,
+    cashMovements,
     optionalExpenses,
     affordabilityChecks,
     categories,
@@ -209,6 +225,7 @@ export async function exportBackup(): Promise<BackupPayload> {
     repositories.checkpointOccurrenceResolutions.list(),
     repositories.dailyCheckIns.list(),
     repositories.balanceCorrections.list(),
+    repositories.cashMovements.list(),
     repositories.optionalExpenses.list(),
     repositories.affordabilityChecks.list(),
     repositories.categories.list(),
@@ -216,13 +233,14 @@ export async function exportBackup(): Promise<BackupPayload> {
   ])
 
   return {
-    version: 6,
+    version: 7,
     exportedAt: new Date().toISOString(),
     financialCheckpoints,
     historyUndoEntries,
     checkpointOccurrenceResolutions,
     dailyCheckIns,
     balanceCorrections,
+    cashMovements,
     optionalExpenses,
     affordabilityChecks,
     categories,
@@ -255,13 +273,14 @@ export async function exportBackupJson() {
 
 export function snapshotToBackupPayload(snapshot: AppDataSnapshot): BackupPayload {
   return {
-    version: 6,
+    version: 7,
     exportedAt: new Date().toISOString(),
     financialCheckpoints: snapshot.financialCheckpoints,
     historyUndoEntries: snapshot.historyUndoEntries,
     checkpointOccurrenceResolutions: snapshot.checkpointOccurrenceResolutions,
     dailyCheckIns: snapshot.dailyCheckIns,
     balanceCorrections: snapshot.balanceCorrections,
+    cashMovements: snapshot.cashMovements,
     optionalExpenses: snapshot.optionalExpenses,
     affordabilityChecks: snapshot.affordabilityChecks,
     categories: snapshot.categories,
@@ -294,6 +313,7 @@ export async function importBackup(payload: BackupPayload) {
         appDatabase.checkpointOccurrenceResolutions.bulkPut(payload.checkpointOccurrenceResolutions),
         appDatabase.dailyCheckIns.bulkPut(dailyCheckIns),
         appDatabase.balanceCorrections.bulkPut(payload.balanceCorrections),
+        appDatabase.cashMovements.bulkPut(payload.cashMovements),
         appDatabase.optionalExpenses.bulkPut(payload.optionalExpenses),
         appDatabase.affordabilityChecks.bulkPut(payload.affordabilityChecks),
         appDatabase.categories.bulkPut(payload.categories),

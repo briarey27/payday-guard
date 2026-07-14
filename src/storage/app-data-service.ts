@@ -3,6 +3,8 @@ import type { AffordabilityResult, CalculationSnapshot } from '@/domain/engine/c
 import type {
   BalanceCorrection,
   BalanceCorrectionReason,
+  CashMovement,
+  CashMovementDirection,
   CategoryKind,
   CheckpointOccurrenceResolution,
   CheckpointEffect,
@@ -85,6 +87,13 @@ export interface CreateOptionalExpenseInput {
   dateTime?: string
   categoryId?: string
   necessity?: OptionalExpense['necessity']
+  note?: string
+}
+
+export interface CreateCashMovementInput {
+  direction: CashMovementDirection
+  amount: number
+  dateTime?: string
   note?: string
 }
 
@@ -241,6 +250,19 @@ function buildOptionalExpenseRecord(input: CreateOptionalExpenseInput): Optional
   }
 }
 
+function buildCashMovementRecord(input: CreateCashMovementInput): CashMovement {
+  const timestamp = input.dateTime ?? makeTimestamp()
+
+  return {
+    id: crypto.randomUUID(),
+    direction: input.direction,
+    amount: input.amount,
+    dateTime: timestamp,
+    note: input.note?.trim() || undefined,
+    createdAt: timestamp,
+  }
+}
+
 function buildSettingsRecord(current: Settings, input: UpdateSettingsInput): Settings {
   return {
     ...current,
@@ -314,6 +336,7 @@ function buildPlanFromData(data: AppDataSnapshot, referenceDate: ISODateString):
     checkpointOccurrenceResolutions: data.checkpointOccurrenceResolutions,
     balanceCorrections: data.balanceCorrections,
     dailyCheckIns: data.dailyCheckIns,
+    cashMovements: data.cashMovements,
     optionalExpenses: data.optionalExpenses,
     settings: data.settings,
   })
@@ -357,6 +380,7 @@ export async function loadAppData(referenceDate = todayKey()): Promise<AppDataSn
     checkpointOccurrenceResolutions,
     dailyCheckIns,
     balanceCorrections,
+    cashMovements,
     optionalExpenses,
     affordabilityChecks,
     categories,
@@ -367,6 +391,7 @@ export async function loadAppData(referenceDate = todayKey()): Promise<AppDataSn
     repositories.checkpointOccurrenceResolutions.list(),
     repositories.dailyCheckIns.list(),
     repositories.balanceCorrections.list(),
+    repositories.cashMovements.list(),
     repositories.optionalExpenses.list(),
     repositories.affordabilityChecks.list(),
     repositories.categories.list(),
@@ -383,6 +408,7 @@ export async function loadAppData(referenceDate = todayKey()): Promise<AppDataSn
     checkpointOccurrenceResolutions,
     dailyCheckIns,
     balanceCorrections,
+    cashMovements,
     optionalExpenses,
     affordabilityChecks,
     categories,
@@ -532,6 +558,32 @@ export async function addOptionalExpenseAndRecalculate(
   }, referenceDate)
 }
 
+export async function addCashMovementAndRecalculate(
+  input: CreateCashMovementInput,
+  referenceDate = todayKey(),
+): Promise<AppDataWithPlan> {
+  if (!Number.isFinite(input.amount) || input.amount <= 0) {
+    throw new Error('Cash movement amount must be greater than zero.')
+  }
+
+  const record = buildCashMovementRecord(input)
+
+  return writeAndReload(async () => {
+    await appDatabase.transaction(
+      'rw',
+      [appDatabase.cashMovements, appDatabase.historyUndoEntries],
+      async () => {
+        await repositories.cashMovements.put(record)
+        await pushHistoryUndoEntry({
+          action: 'cash_movement_saved',
+          entity: 'cashMovements',
+          entityId: record.id,
+        })
+      },
+    )
+  }, referenceDate)
+}
+
 export async function undoLastHistoryActionAndRecalculate(
   referenceDate = todayKey(),
 ): Promise<AppDataWithPlan> {
@@ -632,6 +684,7 @@ export async function simulatePurchaseWithPlan(
       checkpointOccurrenceResolutions: data.checkpointOccurrenceResolutions,
       balanceCorrections: data.balanceCorrections,
       dailyCheckIns: data.dailyCheckIns,
+      cashMovements: data.cashMovements,
       optionalExpenses: data.optionalExpenses,
       settings: data.settings,
     },

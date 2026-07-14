@@ -7,6 +7,7 @@ import {
 import type {
   BalanceConfidence,
   BalanceCorrection,
+  CashMovement,
   CheckpointOccurrenceResolution,
   DailyCheckIn,
   FinancialCheckpoint,
@@ -36,6 +37,7 @@ export const ENGINE_ASSUMPTIONS = [
   'Same-day correction and check-in ordering is determined by DailyCheckIn.recordedAt.',
   'MVP protects only the target reserve referenced by settings.activePlanningTargetId.',
   'Overdue planned outflows stay protected and force riskLevel = danger until resolved.',
+  'Completed cash movements after the latest correction immediately affect the balance estimate.',
 ] as const
 
 export interface FinancialPlanInput {
@@ -44,6 +46,7 @@ export interface FinancialPlanInput {
   checkpointOccurrenceResolutions?: CheckpointOccurrenceResolution[]
   balanceCorrections: BalanceCorrection[]
   dailyCheckIns: DailyCheckIn[]
+  cashMovements?: CashMovement[]
   optionalExpenses: OptionalExpense[]
   settings?: Settings
 }
@@ -406,6 +409,21 @@ function isExpenseAfterAnchor(expense: OptionalExpense, anchor: BalanceCorrectio
   return isAfterTimestamp(expense.dateTime, anchor.dateTime)
 }
 
+function isCashMovementAfterAnchor(movement: CashMovement, anchor: BalanceCorrection) {
+  const movementDate = toDateKey(movement.dateTime)
+  const anchorDate = toDateKey(anchor.dateTime)
+
+  if (compareDateKeys(movementDate, anchorDate) < 0) {
+    return false
+  }
+
+  if (compareDateKeys(movementDate, anchorDate) > 0) {
+    return true
+  }
+
+  return isAfterTimestamp(movement.dateTime, anchor.dateTime)
+}
+
 function isCheckInAfterAnchor(checkIn: DailyCheckIn, anchor: BalanceCorrection) {
   const checkInDate = toDateKey(checkIn.date)
   const anchorDate = toDateKey(anchor.dateTime)
@@ -421,13 +439,13 @@ function isCheckInAfterAnchor(checkIn: DailyCheckIn, anchor: BalanceCorrection) 
   return isAfterTimestamp(checkIn.recordedAt, anchor.dateTime)
 }
 
-function getExactExpenseDates(expenses: OptionalExpense[]) {
+function getExactExpenseDates(expenses: Array<{ dateTime: ISODateTimeString }>) {
   return new Set(expenses.map((expense) => toDateKey(expense.dateTime)))
 }
 
 function getEligibleCheckIns(
   checkIns: DailyCheckIn[],
-  exactExpenses: OptionalExpense[],
+  exactExpenses: Array<{ dateTime: ISODateTimeString }>,
   anchor: BalanceCorrection,
   today: ISODateString,
 ) {
@@ -484,7 +502,7 @@ function getCompletedOccurrencesAfterAnchor(
 function getMissedCheckInDates(
   anchor: BalanceCorrection | null,
   checkIns: DailyCheckIn[],
-  exactExpenses: OptionalExpense[],
+  exactExpenses: Array<{ dateTime: ISODateTimeString }>,
   today: ISODateString,
 ) {
   if (!anchor) {
@@ -560,9 +578,15 @@ export function getCurrentBalanceEstimate(input: FinancialPlanInput): BalanceEst
   const exactExpensesAfterAnchor = input.optionalExpenses.filter(
     (expense) => compareDateKeys(toDateKey(expense.dateTime), today) <= 0 && isExpenseAfterAnchor(expense, anchor),
   )
+  const cashMovementsAfterAnchor = (input.cashMovements ?? []).filter(
+    (movement) => compareDateKeys(toDateKey(movement.dateTime), today) <= 0 && isCashMovementAfterAnchor(movement, anchor),
+  )
+  const cashInflowsAfterAnchor = cashMovementsAfterAnchor.filter((movement) => movement.direction === 'inflow')
+  const cashOutflowsAfterAnchor = cashMovementsAfterAnchor.filter((movement) => movement.direction === 'outflow')
+  const exactOutflowsAfterAnchor = [...exactExpensesAfterAnchor, ...cashOutflowsAfterAnchor]
   const eligibleCheckIns = getEligibleCheckIns(
     dailyCheckIns,
-    exactExpensesAfterAnchor,
+    exactOutflowsAfterAnchor,
     anchor,
     today,
   )
@@ -574,13 +598,15 @@ export function getCurrentBalanceEstimate(input: FinancialPlanInput): BalanceEst
   const completedOccurrences = getCompletedOccurrencesAfterAnchor(occurrences, anchor, today)
   const completedInflows = completedOccurrences.filter((occurrence) => occurrence.effect === 'inflow')
   const completedOutflows = completedOccurrences.filter((occurrence) => occurrence.effect === 'outflow')
-  const missedCheckInDates = getMissedCheckInDates(anchor, dailyCheckIns, exactExpensesAfterAnchor, today)
+  const missedCheckInDates = getMissedCheckInDates(anchor, dailyCheckIns, exactOutflowsAfterAnchor, today)
   const confidence = getBalanceConfidence(anchor, dailyCheckIns, missedCheckInDates, today, settings)
 
   const amount =
     anchor.amount +
     sumAmounts(completedInflows, (occurrence) => occurrence.amount) -
     sumAmounts(completedOutflows, (occurrence) => occurrence.amount) -
+    sumAmounts(cashOutflowsAfterAnchor, (movement) => movement.amount) +
+    sumAmounts(cashInflowsAfterAnchor, (movement) => movement.amount) -
     sumAmounts(eligibleCheckIns, (checkIn) => checkIn.estimatedSpendAmount) -
     sumAmounts(exactExpensesAfterAnchor, (expense) => expense.amount)
 

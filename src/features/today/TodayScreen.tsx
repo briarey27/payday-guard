@@ -3,6 +3,7 @@ import { AffordabilityForm } from '@/features/today/components/AffordabilityForm
 import { AttentionCard } from '@/features/today/components/AttentionCard'
 import { CheckInForm } from '@/features/today/components/CheckInForm'
 import { MonthlyShortfallAlert } from '@/features/today/components/MonthlyShortfallAlert'
+import { QuickCashMovement } from '@/features/today/components/QuickCashMovement'
 import { OverdueOutflowsCard } from '@/features/today/components/OverdueOutflowsCard'
 import { TodayFeedback } from '@/features/today/components/TodayFeedback'
 import { TodayHero } from '@/features/today/components/TodayHero'
@@ -44,6 +45,11 @@ export function TodayScreen() {
     <Screen>
       <TodayHero i18n={controller.i18n} snapshot={controller.snapshot} />
       <TodaySummaryCards i18n={controller.i18n} snapshot={controller.snapshot} />
+      <QuickCashMovement
+        cashMovementForm={controller.cashMovementForm}
+        i18n={controller.i18n}
+        isSaving={controller.isSaving}
+      />
       <AttentionCard i18n={controller.i18n} snapshot={controller.snapshot} />
       <MonthlyShortfallAlert i18n={controller.i18n} summary={controller.snapshot.recurringMonthly} />
       <OverdueOutflowsCard

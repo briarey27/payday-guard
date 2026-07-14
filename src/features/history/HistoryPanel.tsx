@@ -24,6 +24,7 @@ export function HistoryPanel() {
   const checkpoints = useAppStore(appStoreSelectors.financialCheckpoints)
   const dailyCheckIns = useAppStore(appStoreSelectors.dailyCheckIns)
   const balanceCorrections = useAppStore(appStoreSelectors.balanceCorrections)
+  const cashMovements = useAppStore(appStoreSelectors.cashMovements)
   const optionalExpenses = useAppStore(appStoreSelectors.optionalExpenses)
   const occurrenceResolutions = useAppStore(appStoreSelectors.checkpointOccurrenceResolutions)
   const historyUndoEntries = useAppStore(appStoreSelectors.historyUndoEntries)
@@ -58,6 +59,13 @@ export function HistoryPanel() {
           description: `${formatDateForDisplay(correction.dateTime, intlLocale)} · ${correction.reason} · ${formatAmount(correction.amount, intlLocale)}`,
           timestamp: correction.dateTime,
         })),
+        ...cashMovements.map((movement) => ({
+          id: movement.id,
+          undoEntity: 'cashMovements' as const,
+          title: t(`forecast.history.cashMovement.${movement.direction}`),
+          description: `${formatDateForDisplay(movement.dateTime, intlLocale)} · ${movement.direction === 'inflow' ? '+' : '−'}${formatAmount(movement.amount, intlLocale)}${movement.note ? ` · ${movement.note}` : ''}`,
+          timestamp: movement.dateTime,
+        })),
         ...optionalExpenses.map((expense) => ({
           id: expense.id,
           undoEntity: 'optionalExpenses' as const,
@@ -87,7 +95,7 @@ export function HistoryPanel() {
           }]
         }),
       ].sort((left, right) => toTimestamp(right.timestamp) - toTimestamp(left.timestamp)).slice(0, 10),
-    [balanceCorrections, checkpointLookup, dailyCheckIns, intlLocale, occurrenceResolutions, optionalExpenses, t],
+    [balanceCorrections, cashMovements, checkpointLookup, dailyCheckIns, intlLocale, occurrenceResolutions, optionalExpenses, t],
   )
 
   if (recentHistory.length === 0) {

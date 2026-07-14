@@ -19,6 +19,10 @@ Use this checklist before calling the check-in-first MVP done.
 - Confirm affordability and daily check-in remain the primary actions.
 - Confirm risk state is visible but not aggressive.
 - Confirm balance confidence appears separately from risk when stale or unknown.
+- Save a one-time income and confirm current balance, daily limit, and Forecast update.
+- Save a one-time expense and confirm the same values recalculate downward.
+- Confirm neither quick action requires a category.
+- Open History and undo the latest movement; confirm the previous calculation returns.
 
 ## Mobile workspace
 

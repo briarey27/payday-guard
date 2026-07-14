@@ -13,6 +13,7 @@ import {
 } from '@/domain/engine/calculation-engine'
 import type {
   BalanceCorrection,
+  CashMovement,
   DailyCheckIn,
   FinancialCheckpoint,
   OptionalExpense,
@@ -92,6 +93,17 @@ function makeExpense(overrides: Partial<OptionalExpense>): OptionalExpense {
   }
 }
 
+function makeCashMovement(overrides: Partial<CashMovement>): CashMovement {
+  return {
+    id: overrides.id ?? crypto.randomUUID(),
+    direction: overrides.direction ?? 'outflow',
+    amount: overrides.amount ?? 0,
+    dateTime: overrides.dateTime ?? '2026-01-01T12:00:00.000Z',
+    note: overrides.note,
+    createdAt: overrides.createdAt ?? overrides.dateTime ?? '2026-01-01T12:00:00.000Z',
+  }
+}
+
 function makeInput(overrides: Partial<Parameters<typeof calculateFinancialSnapshot>[0]>) {
   return {
     today: overrides.today ?? '2026-01-01',
@@ -99,6 +111,7 @@ function makeInput(overrides: Partial<Parameters<typeof calculateFinancialSnapsh
     checkpointOccurrenceResolutions: overrides.checkpointOccurrenceResolutions ?? [],
     balanceCorrections: overrides.balanceCorrections ?? [makeCorrection({ amount: 1000 })],
     dailyCheckIns: overrides.dailyCheckIns ?? [],
+    cashMovements: overrides.cashMovements ?? [],
     optionalExpenses: overrides.optionalExpenses ?? [],
     settings: overrides.settings ?? TEST_SETTINGS,
   }
@@ -300,6 +313,40 @@ describe('check-in-first calculation engine', () => {
     }))
 
     expect(estimate.amount).toBe(980)
+  })
+
+  it('applies one-time cash movements after the anchor without double-counting the daily check-in', () => {
+    const estimate = getCurrentBalanceEstimate(makeInput({
+      today: '2026-05-03',
+      balanceCorrections: [makeCorrection({ amount: 1000, dateTime: '2026-05-01T09:00:00.000Z' })],
+      dailyCheckIns: [
+        makeCheckIn({ date: '2026-05-02', dailyLimitSnapshot: 50, recordedAt: '2026-05-02T21:00:00.000Z' }),
+      ],
+      cashMovements: [
+        makeCashMovement({ direction: 'outflow', amount: 20, dateTime: '2026-05-02T14:00:00.000Z' }),
+        makeCashMovement({ direction: 'inflow', amount: 100, dateTime: '2026-05-02T15:00:00.000Z' }),
+      ],
+    }))
+
+    expect(estimate.amount).toBe(1080)
+  })
+
+  it('recalculates the safe limit after a one-time outflow and ignores movements before the anchor', () => {
+    const baseInput = makeInput({
+      today: '2026-05-03',
+      balanceCorrections: [makeCorrection({ amount: 1000, dateTime: '2026-05-03T09:00:00.000Z' })],
+    })
+    const baseline = calculateFinancialSnapshot(baseInput)
+    const changed = calculateFinancialSnapshot({
+      ...baseInput,
+      cashMovements: [
+        makeCashMovement({ amount: 500, dateTime: '2026-05-03T08:00:00.000Z' }),
+        makeCashMovement({ amount: 300, dateTime: '2026-05-03T10:00:00.000Z' }),
+      ],
+    })
+
+    expect(changed.currentBalance).toBe(700)
+    expect(changed.dailySafeLimit).toBeLessThan(baseline.dailySafeLimit)
   })
 
   it('lets the latest balance correction reset earlier estimated and completed drift', () => {

@@ -6,6 +6,7 @@ import type {
 } from '@/app/state/app-store.types'
 import {
   addBalanceCorrectionAndRecalculate,
+  addCashMovementAndRecalculate,
   addCategoryAndRecalculate,
   addCheckpointAndRecalculate,
   addOptionalExpenseAndRecalculate,
@@ -107,6 +108,7 @@ export const useAppStore = create<AppStore>((set) => {
     checkpointOccurrenceResolutions: [],
     dailyCheckIns: [],
     balanceCorrections: [],
+    cashMovements: [],
     optionalExpenses: [],
     affordabilityChecks: [],
     categories: [],
@@ -154,6 +156,14 @@ export const useAppStore = create<AppStore>((set) => {
       await runMutation(() => addBalanceCorrectionAndRecalculate(input), {
         before: { isSaving: true },
         errorFallbackMessage: 'Unknown balance correction error',
+        onError: { isSaving: false },
+        onSuccess: { affordabilityResult: null, isSaving: false },
+      })
+    },
+    addCashMovement: async (input) => {
+      await runMutation(() => addCashMovementAndRecalculate(input), {
+        before: { isSaving: true },
+        errorFallbackMessage: 'Unknown cash movement save error',
         onError: { isSaving: false },
         onSuccess: { affordabilityResult: null, isSaving: false },
       })

@@ -16,7 +16,8 @@ The source of truth is:
 1. latest balance correction,
 2. planned and completed financial checkpoints,
 3. daily check-in estimates,
-4. optional exact expenses.
+4. optional exact expenses,
+5. completed one-time cash movements.
 
 Daily check-ins and balance corrections are enough for the core product. Exact expenses can improve precision, but the MVP must work without requiring itemized spending.
 
@@ -56,6 +57,11 @@ Spend estimates must not double-count check-ins and exact expenses:
 - if exact expenses exist for a day, exact expenses win for that day,
 - otherwise use that day's `DailyCheckIn.estimatedSpendAmount`,
 - ignore check-ins and exact expenses before the latest balance correction.
+
+One-time cash movements after the latest balance correction are applied at
+their timestamp. Inflows add to the current balance estimate and outflows
+subtract from it. A cash outflow is exact spend for its calendar day, so the
+daily check-in estimate for that day is not counted as well.
 
 Same-day ordering uses timestamps:
 

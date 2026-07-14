@@ -5,6 +5,7 @@ import type {
 import type {
   AffordabilityCheck,
   BalanceCorrection,
+  CashMovement,
   Category,
   CheckpointOccurrenceResolution,
   DailyCheckIn,
@@ -15,6 +16,7 @@ import type {
 } from '@/domain/types'
 import type {
   CreateBalanceCorrectionInput,
+  CreateCashMovementInput,
   CreateCategoryInput,
   CreateCheckpointInput,
   CreateOptionalExpenseInput,
@@ -34,6 +36,7 @@ export interface AppStoreDataState {
   checkpointOccurrenceResolutions: CheckpointOccurrenceResolution[]
   dailyCheckIns: DailyCheckIn[]
   balanceCorrections: BalanceCorrection[]
+  cashMovements: CashMovement[]
   optionalExpenses: OptionalExpense[]
   affordabilityChecks: AffordabilityCheck[]
   categories: Category[]
@@ -58,6 +61,7 @@ export interface AppStoreActions {
   resolveCheckpointOccurrence: (input: ResolveCheckpointOccurrenceInput) => Promise<void>
   deleteCheckpoint: (id: string) => Promise<void>
   addBalanceCorrection: (input: CreateBalanceCorrectionInput) => Promise<void>
+  addCashMovement: (input: CreateCashMovementInput) => Promise<void>
   saveDailyCheckIn: (input: SaveDailyCheckInInput) => Promise<void>
   addOptionalExpense: (input: CreateOptionalExpenseInput) => Promise<void>
   addCategory: (input: CreateCategoryInput) => Promise<void>

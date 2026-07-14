@@ -1,6 +1,7 @@
-import type { AppTheme } from '@/domain/types'
+import type { AppLocale, AppTheme } from '@/domain/types'
 import type { SettingsScreenController } from '@/features/settings/hooks/useSettingsScreenController'
 import { Button } from '@/shared/ui/Button'
+import { Select } from '@/shared/ui/Select'
 import { TextInput } from '@/shared/ui/TextInput'
 import { Eyebrow } from '@/shared/ui/Typography'
 
@@ -36,6 +37,16 @@ export function SettingsPreferencesForm({ i18n, settingsForm }: SettingsPreferen
         placeholder={t('settings.displayNamePlaceholder')}
         value={draft.displayName}
         onChange={(event) => settingsForm.updateDraft({ displayName: event.target.value })}
+      />
+
+      <Select
+        label={t('language.label')}
+        value={draft.locale}
+        onChange={(event) => settingsForm.updateDraft({ locale: event.target.value as AppLocale })}
+        options={[
+          { label: t('language.en'), value: 'en' },
+          { label: t('language.ru'), value: 'ru' },
+        ]}
       />
 
       <fieldset className={styles.preferenceFieldset}>

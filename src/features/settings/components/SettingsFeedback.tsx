@@ -11,8 +11,12 @@ export function SettingsFeedback({ actionErrorMessage, i18n, notice }: SettingsF
 
   return (
     <>
-      {notice ? <p className="notice notice--safe">{notice}</p> : null}
-      {actionErrorMessage ? <p className="notice notice--danger">{localizeMessage(actionErrorMessage)}</p> : null}
+      <div aria-atomic="true" aria-live="polite" role="status">
+        {notice ? <p className="notice notice--safe">{notice}</p> : null}
+      </div>
+      <div aria-atomic="true" aria-live="assertive" role="alert">
+        {actionErrorMessage ? <p className="notice notice--danger">{localizeMessage(actionErrorMessage)}</p> : null}
+      </div>
     </>
   )
 }

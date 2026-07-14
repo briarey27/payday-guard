@@ -6,6 +6,8 @@ import { SettingsRulesForm } from '@/features/settings/components/SettingsRulesF
 import { SettingsSummaryCards } from '@/features/settings/components/SettingsSummaryCards'
 import { useSettingsScreenController } from '@/features/settings/hooks/useSettingsScreenController'
 
+import styles from './SettingsScreen.module.css'
+
 export function SettingsScreen() {
   const controller = useSettingsScreenController()
   const { t } = controller.i18n
@@ -18,7 +20,18 @@ export function SettingsScreen() {
     <>
       <SettingsSummaryCards i18n={controller.i18n} records={controller.records} />
       <SettingsPreferencesForm i18n={controller.i18n} settingsForm={controller.settingsForm} />
-      <SettingsRulesForm i18n={controller.i18n} settingsForm={controller.settingsForm} />
+      <details className={`card ${styles.advancedSettings}`}>
+        <summary className={styles.advancedSummary}>
+          <span className={styles.advancedSummaryCopy}>
+            <strong>{t('settings.advanced.title')}</strong>
+            <small>{t('settings.advanced.description')}</small>
+          </span>
+          <svg aria-hidden="true" className={styles.advancedChevron} fill="none" viewBox="0 0 24 24">
+            <path d="m7 10 5 5 5-5" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
+          </svg>
+        </summary>
+        <SettingsRulesForm i18n={controller.i18n} settingsForm={controller.settingsForm} />
+      </details>
       <SettingsBackupPanel backup={controller.backup} i18n={controller.i18n} />
       <SettingsResetPanel i18n={controller.i18n} isSaving={controller.isSaving} reset={controller.reset} />
       <SettingsFeedback

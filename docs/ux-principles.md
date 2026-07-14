@@ -109,6 +109,7 @@ The product must feel like a guardrail, not a punishment.
 
 ## 12. Installable PWA onboarding
 
-If using PWA, installation instructions must be part of onboarding.
-
-Many users do not know they can add a web app to the home screen.
+Installation guidance is a separate planned onboarding task and is not part of
+the current mobile stabilization work. Before public onboarding is considered
+complete, add clear platform-specific instructions for installing the PWA on a
+home screen. Many users do not know this browser capability exists.

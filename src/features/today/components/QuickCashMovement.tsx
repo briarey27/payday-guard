@@ -56,7 +56,6 @@ export function QuickCashMovement({ cashMovementForm, i18n, isSaving }: QuickCas
       {cashMovementForm.direction ? (
         <form className={styles.quickMovementForm} onSubmit={cashMovementForm.submit}>
           <TextInput
-            autoFocus
             inputMode="decimal"
             label={t('today.cashMovement.amount')}
             placeholder="0"

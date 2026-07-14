@@ -189,6 +189,8 @@ describe('TodayScreen daily check-in', () => {
     renderTodayScreen()
 
     expect(screen.getByLabelText('Purchase amount')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite')
+    expect(screen.getByRole('alert')).toHaveAttribute('aria-live', 'assertive')
     expect(screen.getByText("Today's check-in is saved")).toBeInTheDocument()
     expect(screen.getByText('Overspent by 5.')).toBeInTheDocument()
     expect(screen.queryByText('How did today go?')).not.toBeInTheDocument()
@@ -213,7 +215,9 @@ describe('TodayScreen daily check-in', () => {
     renderTodayScreen()
 
     await user.click(screen.getByRole('button', { name: 'Money in' }))
-    await user.type(screen.getByLabelText('Amount'), '250')
+    const amountInput = screen.getByLabelText('Amount')
+    expect(amountInput).not.toHaveFocus()
+    await user.type(amountInput, '250')
     await user.type(screen.getByLabelText('Note (optional)'), 'Refund')
     await user.click(screen.getByRole('button', { name: 'Save movement' }))
 

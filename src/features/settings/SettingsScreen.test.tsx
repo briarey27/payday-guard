@@ -88,6 +88,8 @@ describe('SettingsScreen backup panel', () => {
   it('renders JSON backup actions and a separate read-only CSV export', () => {
     renderSettingsScreen()
 
+    expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite')
+    expect(screen.getByRole('alert')).toHaveAttribute('aria-live', 'assertive')
     const panel = screen.getByRole('heading', { name: 'Export or import JSON' }).closest('article')
 
     expect(panel).not.toBeNull()
@@ -175,5 +177,24 @@ describe('SettingsScreen backup panel', () => {
         theme: 'dark',
       }))
     })
+  })
+
+  it('keeps engine rules in a collapsed additional settings section', async () => {
+    const user = userEvent.setup()
+
+    renderSettingsScreen()
+
+    expect(screen.getByLabelText('Language')).toBeVisible()
+    const summary = screen.getByText('Additional settings').closest('summary')
+    const details = summary?.closest('details')
+
+    expect(summary).not.toBeNull()
+    expect(details).not.toHaveAttribute('open')
+    expect(screen.getByLabelText('Reserve buffer')).not.toBeVisible()
+
+    await user.click(summary as HTMLElement)
+
+    expect(details).toHaveAttribute('open')
+    expect(screen.getByLabelText('Reserve buffer')).toBeVisible()
   })
 })

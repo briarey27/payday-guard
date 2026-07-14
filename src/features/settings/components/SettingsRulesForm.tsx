@@ -1,10 +1,8 @@
-import type { AppLocale } from '@/domain/types'
 import type { SettingsScreenController } from '@/features/settings/hooks/useSettingsScreenController'
 import { Button } from '@/shared/ui/Button'
 import { Checkbox } from '@/shared/ui/Checkbox'
 import { Select } from '@/shared/ui/Select'
 import { TextInput } from '@/shared/ui/TextInput'
-import { Eyebrow } from '@/shared/ui/Typography'
 
 import styles from '../SettingsScreen.module.css'
 
@@ -22,18 +20,8 @@ export function SettingsRulesForm({ i18n, settingsForm }: SettingsRulesFormProps
   }
 
   return (
-    <form className={`card ${styles.formGrid}`} onSubmit={settingsForm.submit}>
-      <Eyebrow>{t('settings.rules')}</Eyebrow>
+    <form className={styles.advancedForm} onSubmit={settingsForm.submit}>
       <h3>{t('settings.rulesTitle')}</h3>
-      <Select
-        label={t('language.label')}
-        value={draft.locale}
-        onChange={(event) => settingsForm.updateDraft({ locale: event.target.value as AppLocale })}
-        options={[
-          { label: t('language.en'), value: 'en' },
-          { label: t('language.ru'), value: 'ru' },
-        ]}
-      />
       <Select
         label={t('settings.activeTarget')}
         value={draft.activePlanningTargetId}

@@ -114,6 +114,8 @@ analysis, not for restoring the database.
    or loan payments on the 10th and 25th, are stored as two independent events.
    Multi-day monthly templates are not planned for MVP.
 4. Debt insight stays factual; it does not show a score or payoff priority.
+5. PWA installation guidance will be designed as a separate onboarding task.
+   It is intentionally excluded from the current UI stabilization stage.
 
 ## Credit analysis boundary
 

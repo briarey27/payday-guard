@@ -1,17 +1,13 @@
 import { Screen } from '@/shared/ui/Screen'
 import { AffordabilityForm } from '@/features/today/components/AffordabilityForm'
 import { AttentionCard } from '@/features/today/components/AttentionCard'
-import { BalanceCorrectionForm } from '@/features/today/components/BalanceCorrectionForm'
 import { CheckInForm } from '@/features/today/components/CheckInForm'
-import { CheckpointForm } from '@/features/today/components/CheckpointForm'
 import { MonthlyShortfallAlert } from '@/features/today/components/MonthlyShortfallAlert'
 import { OverdueOutflowsCard } from '@/features/today/components/OverdueOutflowsCard'
-import { PlanningTargetCard } from '@/features/today/components/PlanningTargetCard'
 import { TodayFeedback } from '@/features/today/components/TodayFeedback'
 import { TodayHero } from '@/features/today/components/TodayHero'
 import { TodaySetupForm } from '@/features/today/components/TodaySetupForm'
 import { TodaySummaryCards } from '@/features/today/components/TodaySummaryCards'
-import { UpcomingCheckpointsCard } from '@/features/today/components/UpcomingCheckpointsCard'
 import { useTodayScreenController } from '@/features/today/hooks/useTodayScreenController'
 
 export function TodayScreen() {
@@ -47,25 +43,14 @@ export function TodayScreen() {
   return (
     <Screen>
       <TodayHero i18n={controller.i18n} snapshot={controller.snapshot} />
-      <MonthlyShortfallAlert i18n={controller.i18n} summary={controller.snapshot.recurringMonthly} />
       <TodaySummaryCards i18n={controller.i18n} snapshot={controller.snapshot} />
-      <PlanningTargetCard
-        boundaryCheckpoint={controller.boundaryCheckpoint}
-        i18n={controller.i18n}
-        snapshot={controller.snapshot}
-      />
       <AttentionCard i18n={controller.i18n} snapshot={controller.snapshot} />
+      <MonthlyShortfallAlert i18n={controller.i18n} summary={controller.snapshot.recurringMonthly} />
       <OverdueOutflowsCard
         i18n={controller.i18n}
         reschedule={controller.reschedule}
         snapshot={controller.snapshot}
         today={controller.today}
-      />
-      <CheckInForm checkInForm={controller.checkInForm} i18n={controller.i18n} isSaving={controller.isSaving} />
-      <BalanceCorrectionForm
-        correctionForm={controller.correctionForm}
-        i18n={controller.i18n}
-        isSaving={controller.isSaving}
       />
       <AffordabilityForm
         affordabilityResult={controller.affordabilityResult}
@@ -73,17 +58,7 @@ export function TodayScreen() {
         isCheckingAffordability={controller.isCheckingAffordability}
         purchaseForm={controller.purchaseForm}
       />
-      <CheckpointForm
-        checkpointForm={controller.checkpointForm}
-        i18n={controller.i18n}
-        isSaving={controller.isSaving}
-      />
-      <UpcomingCheckpointsCard
-        i18n={controller.i18n}
-        isSaving={controller.isSaving}
-        upcomingCheckpointActions={controller.upcomingCheckpointActions}
-        upcomingCheckpoints={controller.upcomingCheckpoints}
-      />
+      <CheckInForm checkInForm={controller.checkInForm} i18n={controller.i18n} isSaving={controller.isSaving} />
       <TodayFeedback
         actionErrorMessage={controller.actionErrorMessage}
         i18n={controller.i18n}

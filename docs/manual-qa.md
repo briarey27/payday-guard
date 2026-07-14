@@ -10,16 +10,37 @@ Use this checklist before calling the check-in-first MVP done.
 - Enter current balance.
 - Add next income.
 - Add at least one mandatory payment.
-- Confirm the Today screen becomes available.
+- Confirm the Dashboard becomes available.
 
-## Today screen
+## Dashboard
 
 - Confirm today's safe daily limit is the most prominent number.
-- Confirm next checkpoint is visible.
-- Confirm days remaining are visible.
-- Confirm upcoming protected payments/targets are visible.
+- Confirm current balance and protected context are visible below the limit.
+- Confirm affordability and daily check-in remain the primary actions.
 - Confirm risk state is visible but not aggressive.
 - Confirm balance confidence appears separately from risk when stale or unknown.
+
+## Mobile workspace
+
+- Confirm the primary screen order is Dashboard, Forecast, Events.
+- Drag left and right and confirm the panel follows the finger before settling.
+- Confirm the header and floating menu do not move with the panel track.
+- Confirm mostly vertical gestures do not change screens.
+- Confirm swiping does not change the URL or browser history.
+- Confirm the header shows the active screen name and `1 / 3`, `2 / 3`, or `3 / 3`.
+- Confirm arrow keys switch screens when the main workspace has focus.
+- Confirm the floating menu has only Settings and History.
+- Confirm the menu respects the phone safe area and does not block the final form action while scrolled to the bottom.
+- Open and close both panels and confirm they animate in and out from the bottom.
+
+## Events screen
+
+- Create monthly inflow and outflow events.
+- Create a one-time reserve event.
+- Edit an event and confirm Forecast recalculates.
+- Archive and restore an event.
+- Delete an event and confirm its occurrence resolutions are deleted too.
+- Confirm inflow, outflow, and reserve cards use distinct calm accents.
 
 ## Daily check-in
 
@@ -91,17 +112,19 @@ Use this checklist before calling the check-in-first MVP done.
 
 ## Forecast
 
-- Open forecast/history screen.
+- Open Forecast.
 - Confirm future checkpoints appear.
 - Confirm projected balance appears.
+- Confirm the daily limit and day count appear between significant dates.
 - Confirm first risky day is highlighted.
 - Confirm the projection keeps the first day, financial event days, and risk transitions while hiding unchanged days.
 - Confirm recurring events inside the full forecast horizon are not hidden by a fixed row limit.
-- Confirm check-ins and balance corrections appear in history.
+- Open global History and confirm check-ins and balance corrections appear there.
 - Confirm a salary paid on the 1st and 15th is represented as two monthly checkpoints.
 - Confirm a monthly checkpoint on the 31st moves to the last day in short months.
-- Pay the next occurrence of a recurring outflow from Today.
+- Complete the next occurrence of a recurring outflow from Forecast.
 - Confirm the current balance decreases immediately, the due-date outflow disappears from the forecast, and the payment appears in history.
+- Complete a recurring inflow early and confirm the current balance increases immediately.
 - Confirm the following monthly occurrence remains planned.
 - Undo the latest history action and confirm all derived values return to the previous state.
 - Confirm only the newest action can be undone, then undo the newly exposed previous action.
@@ -129,7 +152,7 @@ Use this checklist before calling the check-in-first MVP done.
 - Build and preview the app.
 - Install as PWA if browser allows.
 - Reload while offline.
-- Confirm Today screen loads.
+- Confirm Dashboard loads.
 - Create a check-in offline.
 - Create a balance correction offline.
 - Reload again offline.

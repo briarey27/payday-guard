@@ -1,7 +1,5 @@
 import { SettingsBackupPanel } from '@/features/settings/components/SettingsBackupPanel'
-import { SettingsCheckpointsCard } from '@/features/settings/components/SettingsCheckpointsCard'
 import { SettingsFeedback } from '@/features/settings/components/SettingsFeedback'
-import { SettingsOverdueOutflowsCard } from '@/features/settings/components/SettingsOverdueOutflowsCard'
 import { SettingsResetPanel } from '@/features/settings/components/SettingsResetPanel'
 import { SettingsRulesForm } from '@/features/settings/components/SettingsRulesForm'
 import { SettingsSummaryCards } from '@/features/settings/components/SettingsSummaryCards'
@@ -19,12 +17,6 @@ export function SettingsScreen() {
     <>
       <SettingsSummaryCards i18n={controller.i18n} records={controller.records} />
       <SettingsRulesForm i18n={controller.i18n} settingsForm={controller.settingsForm} />
-      <SettingsCheckpointsCard
-        checkpointList={controller.checkpointList}
-        i18n={controller.i18n}
-        settings={controller.settings}
-      />
-      <SettingsOverdueOutflowsCard checkpointList={controller.checkpointList} i18n={controller.i18n} />
       <SettingsBackupPanel backup={controller.backup} i18n={controller.i18n} />
       <SettingsResetPanel i18n={controller.i18n} isSaving={controller.isSaving} reset={controller.reset} />
       <SettingsFeedback

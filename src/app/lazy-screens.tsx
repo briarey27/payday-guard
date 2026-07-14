@@ -10,7 +10,17 @@ export const ForecastScreen = lazy(async () => {
   return { default: module.ForecastScreen }
 })
 
+export const EventsScreen = lazy(async () => {
+  const module = await import('@/features/events/EventsScreen')
+  return { default: module.EventsScreen }
+})
+
 export const SettingsScreen = lazy(async () => {
   const module = await import('@/features/settings/SettingsScreen')
   return { default: module.SettingsScreen }
+})
+
+export const HistoryPanel = lazy(async () => {
+  const module = await import('@/features/history/HistoryPanel')
+  return { default: module.HistoryPanel }
 })

@@ -101,6 +101,8 @@ export function BottomSheetModal({
     return null
   }
 
+  const renderedSheetState = open ? sheetState : 'closing'
+
   function close() {
     setDragOffset(0)
     setIsDragging(false)
@@ -137,13 +139,13 @@ export function BottomSheetModal({
   }
 
   return (
-    <div className={styles.root} data-state={sheetState}>
+    <div className={styles.root} data-state={renderedSheetState}>
       <button aria-label={backdropLabel} className={styles.backdrop} type="button" onClick={close} />
       <section
         aria-labelledby={titleId}
         aria-modal="true"
         className={[styles.sheet, isDragging ? styles.sheetDragging : ''].filter(Boolean).join(' ')}
-        data-state={sheetState}
+        data-state={renderedSheetState}
         role="dialog"
         style={{ '--sheet-drag-offset': `${dragOffset}px` } as CSSProperties}
       >

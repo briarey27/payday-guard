@@ -12,7 +12,7 @@ Within limit / Spent less / Overspent
 
 ## 2. Safe daily limit is the hero
 
-The first visible number on the Today screen must be today's safe daily limit.
+The first visible number on the Dashboard must be today's safe daily limit.
 
 Not total balance.
 Not charts.
@@ -62,6 +62,16 @@ Critical actions must be easy on a phone:
 - check in,
 - correct balance,
 - test a purchase.
+
+The primary workspace uses three horizontally ordered screens: Dashboard,
+Forecast, and Events. A floating bottom menu exposes only Settings and History
+on every screen. Fixed controls must respect the device safe area and must not
+cover page content.
+
+The horizontal track must visibly follow the user's finger and smoothly settle
+on the nearest screen. Swiping does not change routes. The stationary header
+shows the active screen name and its position out of three. Horizontal
+navigation must not interfere with normal vertical scrolling or form controls.
 
 ## 8. Numbers before charts
 

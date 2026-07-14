@@ -1,31 +1,78 @@
-import { Suspense, useEffect, useState } from 'react'
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 
-import { NavLink, Outlet } from 'react-router-dom'
-
-import { SettingsScreen } from '@/app/lazy-screens'
+import {
+  EventsScreen,
+  ForecastScreen,
+  HistoryPanel,
+  SettingsScreen,
+  TodayScreen,
+} from '@/app/lazy-screens'
 import { useAppStore } from '@/app/state/app-store'
 import { appStoreSelectors } from '@/app/state/app-store.selectors'
 import { useI18n } from '@/shared/i18n/useI18n'
 import { BottomSheetModal } from '@/shared/ui/BottomSheetModal'
-import { Button } from '@/shared/ui/Button'
 import { Eyebrow } from '@/shared/ui/Typography'
 
 import styles from './AppShell.module.css'
 
+const PRIMARY_SCREENS = [
+  { id: 'dashboard', titleKey: 'screen.today.title', Screen: TodayScreen },
+  { id: 'forecast', titleKey: 'screen.forecast.title', Screen: ForecastScreen },
+  { id: 'events', titleKey: 'screen.events.title', Screen: EventsScreen },
+] as const
+
+const MIN_SWIPE_DISTANCE = 32
+const VELOCITY_THRESHOLD = 0.45
+
+type OpenPanel = 'history' | 'settings' | null
+
+interface DragState {
+  active: boolean
+  pointerId: number
+  startTime: number
+  startX: number
+  startY: number
+}
+
+const EMPTY_DRAG: DragState = {
+  active: false,
+  pointerId: -1,
+  startTime: 0,
+  startX: 0,
+  startY: 0,
+}
+
+function isInteractiveTarget(target: EventTarget | null) {
+  return target instanceof Element && Boolean(
+    target.closest('button, a, input, select, textarea, [data-no-swipe]'),
+  )
+}
+
+function clampScreenIndex(index: number) {
+  return Math.max(0, Math.min(PRIMARY_SCREENS.length - 1, index))
+}
+
 function SettingsIcon() {
   return (
-    <svg aria-hidden="true" className={styles.settingsIcon} fill="none" viewBox="0 0 24 24">
-      <path
-        d="M10.4 3.3h3.2l.5 2.2c.5.2.9.4 1.3.7l2.1-.8 1.6 2.8-1.7 1.4c.1.5.1 1 .1 1.5s0 1-.1 1.5l1.7 1.4-1.6 2.8-2.1-.8c-.4.3-.8.5-1.3.7l-.5 2.2h-3.2l-.5-2.2c-.5-.2-.9-.4-1.3-.7l-2.1.8-1.6-2.8 1.7-1.4c-.1-.5-.1-1-.1-1.5s0-1 .1-1.5L4.9 8.2l1.6-2.8 2.1.8c.4-.3.8-.5 1.3-.7l.5-2.2Z"
-        stroke="currentColor"
-        strokeLinejoin="round"
-        strokeWidth="1.8"
-      />
-      <path
-        d="M12 14.8a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6Z"
-        stroke="currentColor"
-        strokeWidth="1.8"
-      />
+    <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
+      <path d="M10.4 3.3h3.2l.5 2.2c.5.2.9.4 1.3.7l2.1-.8 1.6 2.8-1.7 1.4c.1.5.1 1 .1 1.5s0 1-.1 1.5l1.7 1.4-1.6 2.8-2.1-.8c-.4.3-.8.5-1.3.7l-.5 2.2h-3.2l-.5-2.2c-.5-.2-.9-.4-1.3-.7l-2.1.8-1.6-2.8 1.7-1.4c-.1-.5-.1-1-.1-1.5s0-1 .1-1.5L4.9 8.2l1.6-2.8 2.1.8c.4-.3.8-.5 1.3-.7l.5-2.2Z" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.8" />
+      <path d="M12 14.8a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6Z" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  )
+}
+
+function HistoryIcon() {
+  return (
+    <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
+      <path d="M4.8 7.2V3.8M4.8 3.8h3.4M4.8 3.8A9 9 0 1 1 3 14" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
+      <path d="M12 7.2v5l3.2 1.9" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
     </svg>
   )
 }
@@ -34,7 +81,12 @@ export function AppShell() {
   const initialize = useAppStore(appStoreSelectors.initialize)
   const status = useAppStore(appStoreSelectors.status)
   const { t } = useI18n()
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false)
+  const trackRef = useRef<HTMLDivElement>(null)
+  const viewportRef = useRef<HTMLElement>(null)
+  const dragRef = useRef<DragState>(EMPTY_DRAG)
+  const [activeScreenIndex, setActiveScreenIndex] = useState(0)
+  const [openPanel, setOpenPanel] = useState<OpenPanel>(null)
+  const activeScreen = PRIMARY_SCREENS[activeScreenIndex] ?? PRIMARY_SCREENS[0]
 
   useEffect(() => {
     if (status === 'idle') {
@@ -42,41 +94,201 @@ export function AppShell() {
     }
   }, [initialize, status])
 
+  function positionTrack(index: number, offset = 0, animate = true) {
+    const track = trackRef.current
+
+    if (!track) {
+      return
+    }
+
+    track.dataset.dragging = animate ? 'false' : 'true'
+    track.style.transform = `translate3d(calc(${-index * 100}% + ${offset}px), 0, 0)`
+  }
+
+  function settleOnScreen(index: number) {
+    const nextIndex = clampScreenIndex(index)
+    setActiveScreenIndex(nextIndex)
+    positionTrack(nextIndex)
+  }
+
+  function handlePointerDown(event: PointerEvent<HTMLElement>) {
+    if (isInteractiveTarget(event.target)) {
+      dragRef.current = EMPTY_DRAG
+      return
+    }
+
+    dragRef.current = {
+      active: false,
+      pointerId: event.pointerId,
+      startTime: performance.now(),
+      startX: event.clientX,
+      startY: event.clientY,
+    }
+  }
+
+  function handlePointerMove(event: PointerEvent<HTMLElement>) {
+    const drag = dragRef.current
+
+    if (drag.pointerId !== event.pointerId) {
+      return
+    }
+
+    const deltaX = event.clientX - drag.startX
+    const deltaY = event.clientY - drag.startY
+
+    if (!drag.active) {
+      if (Math.max(Math.abs(deltaX), Math.abs(deltaY)) < 8) {
+        return
+      }
+
+      if (Math.abs(deltaY) >= Math.abs(deltaX)) {
+        dragRef.current = EMPTY_DRAG
+        return
+      }
+
+      drag.active = true
+      event.currentTarget.setPointerCapture?.(event.pointerId)
+    }
+
+    const isPastStart = activeScreenIndex === 0 && deltaX > 0
+    const isPastEnd = activeScreenIndex === PRIMARY_SCREENS.length - 1 && deltaX < 0
+    const resistedOffset = isPastStart || isPastEnd ? deltaX * 0.22 : deltaX
+
+    positionTrack(activeScreenIndex, resistedOffset, false)
+  }
+
+  function finishPointerGesture(event: PointerEvent<HTMLElement>, cancelled = false) {
+    const drag = dragRef.current
+    dragRef.current = EMPTY_DRAG
+
+    if (drag.pointerId !== event.pointerId || !drag.active) {
+      return
+    }
+
+    event.currentTarget.releasePointerCapture?.(event.pointerId)
+
+    if (cancelled) {
+      positionTrack(activeScreenIndex)
+      return
+    }
+
+    const deltaX = event.clientX - drag.startX
+    const elapsed = Math.max(1, performance.now() - drag.startTime)
+    const velocity = Math.abs(deltaX) / elapsed
+    const viewportWidth = viewportRef.current?.clientWidth ?? 320
+    const distanceThreshold = Math.min(96, viewportWidth * 0.2)
+    const shouldAdvance = (
+      Math.abs(deltaX) >= distanceThreshold ||
+      (Math.abs(deltaX) >= MIN_SWIPE_DISTANCE && velocity >= VELOCITY_THRESHOLD)
+    )
+
+    if (!shouldAdvance) {
+      positionTrack(activeScreenIndex)
+      return
+    }
+
+    settleOnScreen(activeScreenIndex + (deltaX < 0 ? 1 : -1))
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (isInteractiveTarget(event.target)) {
+      return
+    }
+
+    if (event.key === 'ArrowLeft') {
+      settleOnScreen(activeScreenIndex - 1)
+    }
+
+    if (event.key === 'ArrowRight') {
+      settleOnScreen(activeScreenIndex + 1)
+    }
+  }
+
   return (
-    <div className="app-shell">
-      <header className="app-header">
-        <div className={styles.headerTop}>
-          <div>
-            <Eyebrow>{t('app.name')}</Eyebrow>
-            <h1>{t('app.tagline')}</h1>
-          </div>
-          <Button
-            aria-label={t('nav.settings')}
-            className={styles.settingsButton}
-            variant="ghost"
-            onClick={() => setIsSettingsOpen(true)}
-          >
-            <SettingsIcon />
-          </Button>
+    <div className={styles.shell}>
+      <header className={styles.header}>
+        <div>
+          <Eyebrow>{t('app.name')}</Eyebrow>
+          <h1>{t(activeScreen.titleKey)}</h1>
         </div>
-        <nav className="app-nav" aria-label={t('nav.primary')}>
-          <NavLink to="/">{t('nav.today')}</NavLink>
-          <NavLink to="/forecast">{t('nav.forecast')}</NavLink>
-        </nav>
+        <div aria-live="polite" className={styles.screenMarker}>
+          <span className={styles.screenCount}>{activeScreenIndex + 1} / {PRIMARY_SCREENS.length}</span>
+          <div aria-hidden="true" className={styles.position}>
+            {PRIMARY_SCREENS.map((screen, index) => (
+              <span
+                className={index === activeScreenIndex ? styles.positionDotActive : styles.positionDot}
+                key={screen.id}
+              />
+            ))}
+          </div>
+        </div>
       </header>
-      <main className="app-main">
-        <Suspense fallback={<div className="card">{t('app.loadingScreen')}</div>}>
-          <Outlet />
-        </Suspense>
+
+      <main
+        ref={viewportRef}
+        aria-label={t('nav.primary')}
+        className={styles.viewport}
+        onKeyDown={handleKeyDown}
+        onPointerCancel={(event) => finishPointerGesture(event, true)}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={finishPointerGesture}
+        tabIndex={0}
+      >
+        <div
+          ref={trackRef}
+          className={styles.track}
+          data-dragging="false"
+          data-testid="screen-track"
+          style={{ transform: `translate3d(${-activeScreenIndex * 100}%, 0, 0)` }}
+        >
+          {PRIMARY_SCREENS.map(({ id, titleKey, Screen }, index) => (
+            <section
+              aria-hidden={index !== activeScreenIndex}
+              aria-label={t(titleKey)}
+              className={styles.page}
+              data-testid={`screen-page-${id}`}
+              inert={index !== activeScreenIndex}
+              key={id}
+            >
+              <Suspense fallback={<div className="card">{t('app.loadingScreen')}</div>}>
+                <Screen />
+              </Suspense>
+            </section>
+          ))}
+        </div>
       </main>
+
+      <nav aria-label={t('nav.utilities')} className={styles.floatingMenu}>
+        <button className={styles.menuButton} type="button" onClick={() => setOpenPanel('settings')}>
+          <SettingsIcon />
+          <span>{t('nav.settings')}</span>
+        </button>
+        <button className={styles.menuButton} type="button" onClick={() => setOpenPanel('history')}>
+          <HistoryIcon />
+          <span>{t('nav.history')}</span>
+        </button>
+      </nav>
+
       <BottomSheetModal
         closeLabel={t('settings.close')}
-        open={isSettingsOpen}
+        open={openPanel === 'settings'}
         title={t('screen.settings.title')}
-        onOpenChange={setIsSettingsOpen}
+        onOpenChange={(open) => setOpenPanel(open ? 'settings' : null)}
       >
         <Suspense fallback={<div className="card">{t('app.loadingScreen')}</div>}>
           <SettingsScreen />
+        </Suspense>
+      </BottomSheetModal>
+
+      <BottomSheetModal
+        closeLabel={t('history.close')}
+        open={openPanel === 'history'}
+        title={t('forecast.history.title')}
+        onOpenChange={(open) => setOpenPanel(open ? 'history' : null)}
+      >
+        <Suspense fallback={<div className="card">{t('app.loadingScreen')}</div>}>
+          <HistoryPanel />
         </Suspense>
       </BottomSheetModal>
     </div>

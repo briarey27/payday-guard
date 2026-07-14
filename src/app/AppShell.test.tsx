@@ -1,6 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppShell } from '@/app/AppShell'
@@ -52,22 +52,24 @@ vi.mock('@/app/state/app-store', () => ({
   useAppStore: vi.fn((selector: (state: AppStore) => unknown) => selector(store)),
 }))
 
-function renderAppShell(route = '/forecast') {
+function LocationProbe() {
+  const location = useLocation()
+
+  return <output data-testid="location">{location.pathname}</output>
+}
+
+function renderAppShell(route = '/kept-location') {
   render(
     <LocaleProvider locale="en">
       <MemoryRouter initialEntries={[route]}>
-        <Routes>
-          <Route element={<AppShell />} path="/">
-            <Route index element={<p>Today route</p>} />
-            <Route path="forecast" element={<p>Forecast route</p>} />
-          </Route>
-        </Routes>
+        <AppShell />
+        <LocationProbe />
       </MemoryRouter>
     </LocaleProvider>,
   )
 }
 
-describe('AppShell settings modal', () => {
+describe('AppShell mobile navigation', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
@@ -77,7 +79,8 @@ describe('AppShell settings modal', () => {
 
     renderAppShell()
 
-    expect(screen.getByText('Forecast route')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
+    expect(screen.getByText('1 / 3')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Settings' }))
@@ -90,5 +93,50 @@ describe('AppShell settings modal', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'Settings' })).not.toBeInTheDocument()
     })
+  })
+
+  it('opens history from the floating menu', async () => {
+    const user = userEvent.setup()
+
+    renderAppShell()
+    await user.click(screen.getByRole('button', { name: 'History' }))
+
+    expect(await screen.findByRole('dialog', { name: 'History' })).toBeInTheDocument()
+    expect(await screen.findByText('No check-ins or corrections yet.')).toBeInTheDocument()
+  })
+
+  it('follows the pointer and settles on the adjacent panel without changing the URL', () => {
+    renderAppShell()
+    const main = screen.getByRole('main')
+    const track = screen.getByTestId('screen-track')
+
+    expect(screen.getByTestId('screen-page-dashboard')).toHaveAttribute('aria-hidden', 'false')
+    expect(screen.getByTestId('screen-page-forecast')).toHaveAttribute('aria-hidden', 'true')
+
+    fireEvent.pointerDown(main, { clientX: 280, clientY: 100, pointerId: 1 })
+    fireEvent.pointerMove(main, { clientX: 180, clientY: 104, pointerId: 1 })
+
+    expect(track).toHaveAttribute('data-dragging', 'true')
+    expect(track).toHaveStyle({ transform: 'translate3d(calc(0% + -100px), 0, 0)' })
+
+    fireEvent.pointerUp(main, { clientX: 100, clientY: 108, pointerId: 1 })
+
+    expect(screen.getByRole('heading', { name: 'Forecast' })).toBeInTheDocument()
+    expect(screen.getByText('2 / 3')).toBeInTheDocument()
+    expect(screen.getByTestId('screen-page-dashboard')).toHaveAttribute('aria-hidden', 'true')
+    expect(screen.getByTestId('screen-page-forecast')).toHaveAttribute('aria-hidden', 'false')
+    expect(screen.getByTestId('location')).toHaveTextContent('/kept-location')
+  })
+
+  it('keeps the active panel during a vertical gesture', () => {
+    renderAppShell()
+    const main = screen.getByRole('main')
+
+    fireEvent.pointerDown(main, { clientX: 220, clientY: 100, pointerId: 2 })
+    fireEvent.pointerMove(main, { clientX: 205, clientY: 180, pointerId: 2 })
+    fireEvent.pointerUp(main, { clientX: 190, clientY: 240, pointerId: 2 })
+
+    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
+    expect(screen.getByText('1 / 3')).toBeInTheDocument()
   })
 })

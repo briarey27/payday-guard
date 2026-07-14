@@ -4,14 +4,14 @@ Use /docs/ux-principles.md.
 
 Screens:
 1. Setup
-2. Today
+2. Dashboard
 3. Daily Check-In
 4. Balance Correction
 5. Can I Afford It
 6. Simple Forecast/History
 7. Settings / Backup
 
-Today screen must show:
+Dashboard must show:
 - today's safe daily limit as the hero number,
 - next checkpoint,
 - days remaining,

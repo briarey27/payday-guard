@@ -4,6 +4,8 @@ This documentation is the source of truth for the MVP.
 
 The product direction is now **check-in-first**, not expense-tracking-first.
 
+Current delivery plan: [mobile redesign](./mobile-redesign-plan.md).
+
 ## Core idea
 
 The app answers one question:

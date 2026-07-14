@@ -39,7 +39,7 @@ Build in this order:
 1. domain types and validation schemas,
 2. pure calculation engine,
 3. IndexedDB storage layer,
-4. Today screen,
+4. Dashboard,
 5. daily check-in flow,
 6. balance correction flow,
 7. affordability check,

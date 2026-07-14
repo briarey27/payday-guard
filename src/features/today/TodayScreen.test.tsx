@@ -8,7 +8,7 @@ import { DEFAULT_SETTINGS } from '@/domain/constants'
 import type { CalculationSnapshot } from '@/domain/engine/calculation-engine'
 import { TodayScreen } from '@/features/today/TodayScreen'
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider'
-import { formatDateForDisplay, todayKey } from '@/shared/lib/date'
+import { todayKey } from '@/shared/lib/date'
 
 const addBalanceCorrection = vi.fn()
 const addCheckpoint = vi.fn()
@@ -198,51 +198,6 @@ describe('TodayScreen daily check-in', () => {
       status: 'over_limit',
       dailyLimitSnapshot: 20,
       deltaAmount: 10,
-    })
-  })
-})
-
-describe('TodayScreen recurring payments', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    resolveCheckpointOccurrence.mockResolvedValue(undefined)
-    store.snapshot = {
-      ...setupSnapshot,
-      currentBalance: 100_000,
-      dailySafeLimit: 100,
-      dailySafeToSpend: 100,
-      dangerReasons: [],
-      riskLevel: 'safe',
-      setupIncomplete: false,
-    }
-    store.checkpointOccurrenceResolutions = []
-    store.dailyCheckIns = []
-    store.financialCheckpoints = [{
-      id: 'rent-monthly',
-      title: 'Rent',
-      kind: 'rent',
-      effect: 'outflow',
-      amount: 95_000,
-      dayOfMonth: Number(todayKey().slice(-2)),
-      recurrence: 'monthly',
-      status: 'planned',
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
-    }]
-  })
-
-  it('pays the next recurring outflow from the upcoming checkpoints card', async () => {
-    const user = userEvent.setup()
-
-    renderTodayScreen()
-
-    expect(screen.getByText(`Next occurrence: ${formatDateForDisplay(todayKey(), 'en-US')}`)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Pay now' }))
-
-    expect(resolveCheckpointOccurrence).toHaveBeenCalledWith({
-      checkpointId: 'rent-monthly',
-      occurrenceDate: todayKey(),
-      status: 'completed',
     })
   })
 })

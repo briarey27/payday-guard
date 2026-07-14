@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { AppStore } from '@/app/state/app-store.types'
 import { DEFAULT_SETTINGS } from '@/domain/constants'
 import { calculateFinancialSnapshot } from '@/domain/engine/calculation-engine'
-import type { CheckpointOccurrenceResolution, FinancialCheckpoint } from '@/domain/types'
+import type { FinancialCheckpoint } from '@/domain/types'
 import { ForecastScreen } from '@/features/forecast/ForecastScreen'
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider'
 
@@ -23,14 +23,6 @@ const rent: FinancialCheckpoint = {
   updatedAt: '2026-06-01T00:00:00.000Z',
 }
 
-const resolution: CheckpointOccurrenceResolution = {
-  id: 'rent-monthly:2026-07-15',
-  checkpointId: rent.id,
-  occurrenceDate: '2026-07-15',
-  status: 'completed',
-  resolvedAt: '2026-07-12T10:00:00.000Z',
-}
-
 const balanceCorrections = [{
   id: 'balance',
   amount: 100_000,
@@ -42,18 +34,19 @@ const balanceCorrections = [{
 const snapshot = calculateFinancialSnapshot({
   today: '2026-07-12',
   checkpoints: [rent],
-  checkpointOccurrenceResolutions: [resolution],
+  checkpointOccurrenceResolutions: [],
   balanceCorrections,
   dailyCheckIns: [],
   optionalExpenses: [],
   settings: DEFAULT_SETTINGS,
 })
 
-const undoLastHistoryAction = vi.fn()
+const resolveCheckpointOccurrence = vi.fn()
+const addBalanceCorrection = vi.fn()
 
 const store: AppStore = {
   actionErrorMessage: null,
-  addBalanceCorrection: vi.fn(),
+  addBalanceCorrection,
   addCategory: vi.fn(),
   addCheckpoint: vi.fn(),
   addOptionalExpense: vi.fn(),
@@ -61,7 +54,7 @@ const store: AppStore = {
   affordabilityResult: null,
   balanceCorrections,
   categories: [],
-  checkpointOccurrenceResolutions: [resolution],
+  checkpointOccurrenceResolutions: [],
   clearAffordabilityResult: vi.fn(),
   dailyCheckIns: [],
   deleteCategory: vi.fn(),
@@ -69,21 +62,7 @@ const store: AppStore = {
   errorMessage: null,
   exportBackupJson: vi.fn(),
   financialCheckpoints: [rent],
-  historyUndoEntries: [{
-    id: 'undo-payment',
-    action: 'checkpoint_occurrence_resolved',
-    entity: 'checkpointOccurrenceResolutions',
-    entityId: resolution.id,
-    sequence: 1,
-    createdAt: resolution.resolvedAt,
-  }, {
-    id: 'undo-balance',
-    action: 'balance_correction_saved',
-    entity: 'balanceCorrections',
-    entityId: 'balance',
-    sequence: 0,
-    createdAt: '2026-07-12T09:00:00.000Z',
-  }],
+  historyUndoEntries: [],
   importBackupJson: vi.fn(),
   initialize: vi.fn(),
   isCheckingAffordability: false,
@@ -91,7 +70,7 @@ const store: AppStore = {
   optionalExpenses: [],
   refresh: vi.fn(),
   resetAppData: vi.fn(),
-  resolveCheckpointOccurrence: vi.fn(),
+  resolveCheckpointOccurrence,
   saveDailyCheckIn: vi.fn(),
   settings: DEFAULT_SETTINGS,
   simulatePurchase: vi.fn(),
@@ -100,46 +79,52 @@ const store: AppStore = {
   updateCategory: vi.fn(),
   updateCheckpoint: vi.fn(),
   updateSettings: vi.fn(),
-  undoLastHistoryAction,
+  undoLastHistoryAction: vi.fn(),
 }
 
 vi.mock('@/app/state/app-store', () => ({
   useAppStore: vi.fn((selector: (state: AppStore) => unknown) => selector(store)),
 }))
 
-describe('ForecastScreen history', () => {
-  it('shows a completed recurring payment with its payment and due dates', () => {
-    render(
-      <LocaleProvider locale="en">
-        <MemoryRouter>
-          <ForecastScreen />
-        </MemoryRouter>
-      </LocaleProvider>,
-    )
+function renderForecast() {
+  render(
+    <LocaleProvider locale="en">
+      <MemoryRouter>
+        <ForecastScreen />
+      </MemoryRouter>
+    </LocaleProvider>,
+  )
+}
 
-    expect(screen.getByText('Recurring checkpoint')).toBeInTheDocument()
-    expect(screen.getByText('Jul 12, 2026 · Rent · due Jul 15, 2026 · completed · 95,000')).toBeInTheDocument()
+describe('ForecastScreen', () => {
+  it('shows event dates and completes a recurring occurrence now', async () => {
+    const user = userEvent.setup()
+    resolveCheckpointOccurrence.mockResolvedValue(undefined)
+
+    renderForecast()
+
+    expect(screen.getAllByText('Rent')).not.toHaveLength(0)
+    await user.click(screen.getAllByRole('button', { name: 'Complete now' })[0])
+
+    expect(resolveCheckpointOccurrence).toHaveBeenCalledWith({
+      checkpointId: 'rent-monthly',
+      occurrenceDate: '2026-07-15',
+      status: 'completed',
+    })
   })
 
-  it('enables undo for the latest history item and locks older undoable items', async () => {
+  it('keeps balance correction at the bottom of forecast', async () => {
     const user = userEvent.setup()
-    undoLastHistoryAction.mockResolvedValue(undefined)
+    addBalanceCorrection.mockResolvedValue(undefined)
 
-    render(
-      <LocaleProvider locale="en">
-        <MemoryRouter>
-          <ForecastScreen />
-        </MemoryRouter>
-      </LocaleProvider>,
-    )
+    renderForecast()
 
-    const latestUndo = screen.getByRole('button', { name: 'Undo this action' })
-    const lockedUndo = screen.getByRole('button', { name: 'Undo newer actions first' })
+    await user.type(screen.getByLabelText('Current real balance'), '88000')
+    await user.click(screen.getByRole('button', { name: 'Update balance' }))
 
-    expect(latestUndo).toBeEnabled()
-    expect(lockedUndo).toBeDisabled()
-    await user.click(latestUndo)
-
-    expect(undoLastHistoryAction).toHaveBeenCalledOnce()
+    expect(addBalanceCorrection).toHaveBeenCalledWith({
+      amount: 88_000,
+      reason: 'manual_correction',
+    })
   })
 })

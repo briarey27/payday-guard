@@ -9,6 +9,12 @@ No auth.
 No bank integrations.
 No server sync.
 
+The primary UI is one mobile workspace rendered by `AppShell`. Dashboard,
+Forecast, and Events stay mounted as three panels in a translated horizontal
+track. `AppShell` owns the active panel and pointer gesture state; changing the
+panel does not navigate or write browser history. Settings and History remain
+global shell-owned bottom sheets.
+
 ## Frontend stack
 
 - React

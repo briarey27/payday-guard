@@ -93,13 +93,15 @@ The MVP must prove or disprove this behavioral hypothesis:
 
 ## MVP screens
 
-1. First setup.
-2. Today.
-3. Daily check-in.
-4. Balance correction.
-5. Can I afford it?
-6. Simple forecast/history.
-7. Settings/export-import.
+After first setup, the phone-first workspace has three primary screens:
+
+1. Dashboard with the safe daily limit, daily check-in, and affordability check.
+2. Forecast with event dates, projected balances, and balance correction.
+3. Events with planned checkpoint management.
+
+Settings and History are global bottom sheets available from every primary
+screen. All three primary screens stay mounted in one workspace and move inside
+a smooth horizontal pager. Swiping does not change the URL.
 
 ## MVP success criteria
 

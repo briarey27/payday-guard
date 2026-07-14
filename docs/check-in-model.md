@@ -163,7 +163,7 @@ Recommended MVP rule:
 
 ## UX requirements
 
-- Check-in should be available from the Today screen.
+- Check-in should be available from the Dashboard.
 - The default path should take one tap.
 - Amount entry should be approximate and fast.
 - User should never feel they failed the app.

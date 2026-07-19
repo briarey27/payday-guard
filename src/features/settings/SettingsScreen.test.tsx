@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -60,11 +61,11 @@ vi.mock('@/app/state/app-store', () => ({
   useAppStore: vi.fn((selector: (state: AppStore) => unknown) => selector(store)),
 }))
 
-function renderSettingsScreen() {
+function renderSettingsScreen(props: ComponentProps<typeof SettingsScreen> = {}) {
   render(
     <LocaleProvider locale="en">
       <MemoryRouter>
-        <SettingsScreen />
+        <SettingsScreen {...props} />
       </MemoryRouter>
     </LocaleProvider>,
   )
@@ -198,5 +199,32 @@ describe('SettingsScreen backup panel', () => {
 
     expect(details).toHaveAttribute('open')
     expect(screen.getByLabelText('Reserve buffer')).toBeVisible()
+  })
+
+  it('shows only language and theme during onboarding and continues after saving', async () => {
+    const user = userEvent.setup()
+    const onPreferencesSaved = vi.fn()
+
+    renderSettingsScreen({ onboarding: true, onPreferencesSaved })
+
+    expect(screen.getByText('Before we begin')).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Choose your language and theme' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continue to setup' }).closest('form')).not.toHaveClass('card')
+    expect(screen.getByLabelText('Language')).toBeVisible()
+    expect(screen.getByText('Dark')).toBeVisible()
+    expect(screen.queryByLabelText('Your name')).not.toBeInTheDocument()
+    expect(screen.queryByText('Calculation mode')).not.toBeInTheDocument()
+    expect(screen.queryByText('Export or import JSON')).not.toBeInTheDocument()
+
+    await user.click(screen.getByText('Dark'))
+    await user.click(screen.getByRole('button', { name: 'Continue to setup' }))
+
+    await waitFor(() => {
+      expect(updateSettings).toHaveBeenCalledWith(expect.objectContaining({
+        locale: 'en',
+        theme: 'dark',
+      }))
+      expect(onPreferencesSaved).toHaveBeenCalledOnce()
+    })
   })
 })

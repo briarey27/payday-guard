@@ -185,6 +185,7 @@ describe('ForecastScreen', () => {
 
     renderForecast()
 
+    await user.click(screen.getByRole('button', { name: 'Update' }))
     await user.type(screen.getByLabelText('Current real balance'), '88000')
     await user.click(screen.getByRole('button', { name: 'Update balance' }))
 

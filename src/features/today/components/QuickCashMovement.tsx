@@ -1,7 +1,6 @@
 import type { TodayScreenController } from '@/features/today/hooks/useTodayScreenController'
 import { Button } from '@/shared/ui/Button'
 import { TextInput } from '@/shared/ui/TextInput'
-import { Eyebrow } from '@/shared/ui/Typography'
 
 import styles from '../TodayScreen.module.css'
 
@@ -32,10 +31,9 @@ export function QuickCashMovement({ cashMovementForm, i18n, isSaving }: QuickCas
     <section className={`card ${styles.quickMovementCard}`}>
       <div className={styles.quickMovementHeading}>
         <div>
-          <Eyebrow>{t('today.cashMovement.eyebrow')}</Eyebrow>
           <h3>{t('today.cashMovement.title')}</h3>
+          <p>{t('today.cashMovement.eyebrow')}</p>
         </div>
-        <span>{t('today.cashMovement.now')}</span>
       </div>
 
       <div className={styles.quickMovementChoices}>

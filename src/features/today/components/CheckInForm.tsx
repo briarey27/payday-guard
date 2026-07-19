@@ -2,7 +2,6 @@ import type { TodayScreenController } from '@/features/today/hooks/useTodayScree
 import { formatAmount } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { TextInput } from '@/shared/ui/TextInput'
-import { Eyebrow } from '@/shared/ui/Typography'
 
 import styles from '../TodayScreen.module.css'
 
@@ -24,11 +23,10 @@ export function CheckInForm({ checkInForm, i18n, isSaving }: CheckInFormProps) {
 
   if (checkInForm.existing && !checkInForm.isEditing) {
     return (
-      <section className={`card ${styles.formGrid}`}>
-        <Eyebrow>{t('today.checkIn.eyebrow')}</Eyebrow>
+      <section className={styles.checkInCard}>
         <h3>{t('today.checkIn.savedTitle')}</h3>
-        <p>{existingSummary}</p>
-        <Button disabled={isSaving} variant="ghost" onClick={checkInForm.startEditing}>
+        <p className={styles.checkInHelper}>{existingSummary}</p>
+        <Button className={styles.checkInEdit} disabled={isSaving} variant="ghost" onClick={checkInForm.startEditing}>
           {t('today.checkIn.edit')}
         </Button>
       </section>
@@ -36,18 +34,18 @@ export function CheckInForm({ checkInForm, i18n, isSaving }: CheckInFormProps) {
   }
 
   return (
-    <form className={`card ${styles.formGrid}`} onSubmit={checkInForm.submit}>
-      <Eyebrow>{t('today.checkIn.eyebrow')}</Eyebrow>
+    <form className={styles.checkInCard} onSubmit={checkInForm.submit}>
       <h3>{checkInForm.isEditing ? t('today.checkIn.editTitle') : t('today.checkIn.title')}</h3>
-      <div className={styles.segmentedActions}>
-        <Button disabled={isSaving} onClick={() => void checkInForm.saveWithinLimit()}>
-          {t('today.checkIn.within')}
+      <p className={styles.checkInHelper}>{t('today.checkIn.approximate')}</p>
+      <div className={styles.checkInChoices}>
+        <Button className={styles.checkInPrimary} disabled={isSaving} onClick={() => void checkInForm.saveWithinLimit()}>
+          ✓ {t('today.checkIn.within')}
         </Button>
-        <Button disabled={isSaving} variant="ghost" onClick={() => checkInForm.setStatus('under_limit')}>
-          {t('today.checkIn.under')}
+        <Button aria-pressed={checkInForm.status === 'under_limit'} className={styles.checkInChoice} disabled={isSaving} variant="ghost" onClick={() => checkInForm.setStatus('under_limit')}>
+          − {t('today.checkIn.under')}
         </Button>
-        <Button disabled={isSaving} variant="ghost" onClick={() => checkInForm.setStatus('over_limit')}>
-          {t('today.checkIn.over')}
+        <Button aria-pressed={checkInForm.status === 'over_limit'} className={styles.checkInChoice} disabled={isSaving} variant="ghost" onClick={() => checkInForm.setStatus('over_limit')}>
+          + {t('today.checkIn.over')}
         </Button>
       </div>
       {checkInForm.status ? (
@@ -60,14 +58,14 @@ export function CheckInForm({ checkInForm, i18n, isSaving }: CheckInFormProps) {
       ) : null}
       {checkInForm.status ? (
         <>
-          <div className={styles.segmentedActions}>
+          <div className={styles.deltaChoices}>
             {[5, 10, 25, 50].map((amount) => (
               <Button disabled={isSaving} variant="ghost" key={amount} onClick={() => checkInForm.setDelta(String(amount))}>
                 {formatAmount(amount, intlLocale)}
               </Button>
             ))}
           </div>
-          <Button disabled={isSaving} type="submit">
+          <Button className={styles.fullAction} disabled={isSaving} type="submit">
             {checkInForm.isEditing ? t('today.checkIn.saveChanges') : t('today.checkIn.save')}
           </Button>
         </>

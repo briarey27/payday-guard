@@ -1,144 +1,189 @@
-.summaryGrid {
+.balanceSummary,
+.timelineCard,
+.correctionCard {
+  border-radius: 1.25rem;
+}
+
+.balanceSummary {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+  background: var(--color-accent-soft);
+  padding: 1.1rem;
+}
+
+.balanceHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 0.75rem;
 }
 
-.summaryCard {
-  display: grid;
+.confidencePill {
+  display: inline-flex;
+  align-items: center;
   gap: 0.35rem;
-  border: 1px solid var(--color-border);
-  border-radius: 1.1rem;
-  background: var(--color-bg-elevated);
-  padding: 0.9rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-bg-elevated) 80%, transparent);
+  color: var(--color-success);
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 0.42rem 0.65rem;
 }
 
-.summaryCard h3,
-.summaryCard p {
+.confidencePill > span {
+  width: 0.44rem;
+  height: 0.44rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.balanceValue {
+  font-size: clamp(2.25rem, 13vw, 3.25rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+
+.balanceSummary p {
+  margin: 0.15rem 0 0;
+  color: #506158;
+  font-size: 0.78rem;
+}
+
+.timelineCard {
+  display: grid;
+  gap: 0.85rem;
+  min-height: 20rem;
+  background: var(--color-bg-elevated);
+  box-shadow: 0 14px 32px var(--color-shadow);
+  padding: 1.1rem;
+}
+
+.timelineHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.timelineHeader h2 {
   margin: 0;
+  font-size: 1.35rem;
+  letter-spacing: -0.035em;
+}
+
+.timelineHeader > span {
+  color: var(--color-muted);
+  font-size: 0.78rem;
+  white-space: nowrap;
 }
 
 .timeline {
   display: grid;
   gap: 0;
+  max-height: min(52dvh, 31rem);
   margin: 0;
-  padding: 0;
+  overflow-y: auto;
+  padding: 0 0.15rem 0 0;
   list-style: none;
+  scrollbar-color: #d8ded9 transparent;
+  scrollbar-width: thin;
 }
 
-.eventDay {
+.timelineItem,
+.timelineItemRisky {
   position: relative;
   display: grid;
-  gap: 0.75rem;
-  border: 1px solid var(--color-border);
-  border-radius: 1.2rem;
-  background: var(--color-bg-elevated);
-  box-shadow: 0 14px 35px var(--color-shadow);
-  padding: 1rem;
+  grid-template-columns: 1.2rem minmax(0, 1fr) auto;
+  gap: 0.55rem;
+  min-height: 4.25rem;
+  padding: 0.45rem 0 0.65rem;
 }
 
-.eventDayRisky {
-  border-color: color-mix(in srgb, var(--color-danger) 38%, var(--color-border));
-}
-
-.eventHeader {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.eventHeader strong {
-  font-size: 1.05rem;
-}
-
-.endingBalance {
-  display: grid;
-  justify-items: end;
-  gap: 0.15rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.endingBalance span {
-  color: var(--color-muted);
-  font-size: 0.75rem;
-}
-
-.movementList {
-  display: grid;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.movement {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.75rem;
-  border-top: 1px solid var(--color-border);
-  padding-top: 0.55rem;
-}
-
-.movementCopy {
-  display: grid;
-  gap: 0.15rem;
-}
-
-.movementCopy span {
-  color: var(--color-muted);
-  font-size: 0.85rem;
-}
-
-.movementAmount {
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-}
-
-.inflow {
-  color: #4f8758;
-}
-
-.outflow {
-  color: #b86d32;
-}
-
-.reserveAmount {
-  color: #4f8191;
-}
-
-.interval {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.65rem;
-  min-height: 3.4rem;
-  color: var(--color-muted);
-  font-size: 0.85rem;
-  padding-inline: 0.45rem;
-}
-
-.interval::before,
-.interval::after {
-  height: 1px;
-  background: var(--color-border);
+.timelineItem::before,
+.timelineItemRisky::before {
+  position: absolute;
+  top: 1.35rem;
+  bottom: -0.45rem;
+  left: 0.42rem;
+  width: 2px;
+  background: #d7ddd7;
   content: '';
 }
 
-.interval::before {
-  width: 1.3rem;
+.timelineItem:last-child::before,
+.timelineItemRisky:last-child::before {
+  display: none;
 }
 
-.interval strong {
-  color: var(--color-text);
-  font-weight: 600;
+.timelineDot {
+  position: relative;
+  z-index: 1;
+  width: 0.72rem;
+  height: 0.72rem;
+  margin-top: 0.38rem;
+  border: 2px solid var(--color-bg-elevated);
+  border-radius: 50%;
+  background: #8bd3a7;
+  box-shadow: 0 0 0 2px #8bd3a7;
 }
 
-.actions {
+.timelineItemRisky .timelineDot {
+  background: #f1b38e;
+  box-shadow: 0 0 0 2px #f1b38e;
+}
+
+.timelineCopy {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.timelineMeta {
   display: flex;
-  grid-column: 1 / -1;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  color: var(--color-muted);
+  font-size: 0.72rem;
+}
+
+.timelineMeta strong {
+  color: var(--color-muted);
+}
+
+.checkpointStack {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.checkpointLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+
+.completeButton {
+  min-height: 1.85rem;
+  border-radius: 999px;
+  padding: 0.25rem 0.55rem;
+  font-size: 0.62rem;
+}
+
+.baseline {
+  color: var(--color-text);
+  font-size: 0.82rem;
+}
+
+.timelineBalance {
+  align-self: center;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .notice {
@@ -148,21 +193,58 @@
   padding: 0.75rem;
 }
 
-.correctionForm {
+.correctionCard {
   display: grid;
+  gap: 0.8rem;
+  background: var(--color-bg-elevated);
+  box-shadow: 0 14px 32px var(--color-shadow);
+  padding: 1.05rem;
+}
+
+.correctionHeading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   gap: 0.75rem;
 }
 
-@media (max-width: 420px) {
-  .summaryGrid {
-    grid-template-columns: 1fr;
+.correctionHeading h3,
+.correctionHeading p {
+  margin: 0;
+}
+
+.correctionHeading h3 {
+  font-size: 1.05rem;
+}
+
+.correctionHeading p {
+  margin-top: 0.18rem;
+  color: var(--color-muted);
+  font-size: 0.72rem;
+}
+
+.correctionHeading button {
+  min-height: 3.25rem;
+  border-radius: 1rem;
+  color: var(--color-accent);
+}
+
+.correctionFields {
+  display: grid;
+  gap: 0.65rem;
+  border-top: 1px solid var(--color-border);
+  padding-top: 0.8rem;
+}
+
+@media (max-width: 360px) {
+  .confidencePill {
+    max-width: 9rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .eventHeader {
-    display: grid;
-  }
-
-  .endingBalance {
-    justify-items: start;
+  .timelineBalance {
+    font-size: 0.84rem;
   }
 }

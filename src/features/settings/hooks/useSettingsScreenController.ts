@@ -17,7 +17,13 @@ import {
   toSettingsDraft,
 } from '@/features/settings/lib/settings-screen-model'
 
-export function useSettingsScreenController() {
+interface UseSettingsScreenControllerOptions {
+  onPreferencesSaved?: () => Promise<void> | void
+}
+
+export function useSettingsScreenController(
+  options: UseSettingsScreenControllerOptions = {},
+) {
   const { intlLocale, localizeMessage, t } = useI18n()
   const settings = useAppStore(appStoreSelectors.settings)
   const checkpoints = useAppStore(appStoreSelectors.financialCheckpoints)
@@ -79,6 +85,7 @@ export function useSettingsScreenController() {
       missedCheckInPolicy: effectiveDraft.missedCheckInPolicy,
     })
     setNotice(createTranslator(effectiveDraft.locale)('message.settingsSaved'))
+    await options.onPreferencesSaved?.()
   }
 
   async function handleResolveCheckpoint(checkpoint: FinancialCheckpoint, status: FinancialCheckpoint['status']) {

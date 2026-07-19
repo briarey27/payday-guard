@@ -25,6 +25,18 @@ version was dismissed. Existing users are migrated with the first-launch
 campaigns already resolved, so an application update does not replay initial
 onboarding.
 
+The first-run sequence is deliberately ordered:
+
+1. the welcome animation settles and stays visible until the user chooses
+   **Let's get started**;
+2. a non-dismissible preferences sheet asks only for language and light/dark
+   theme;
+3. saving those preferences records the `onboarding-preferences@1` milestone
+   and reveals the financial setup form.
+
+The preferences step applies only while financial setup is incomplete. Users
+who have already completed setup are not interrupted by this milestone.
+
 ## Targets and coordinates
 
 Targets use globally unique, language-independent DOM anchors such as:
@@ -61,5 +73,5 @@ completed or dismissed presentation state. Guidance progress is device-local:
 - JSON import preserves the current device's guidance progress;
 - JSON and CSV exports omit it because it is not financial user data.
 
-Closing a coachmark records `dismissed`. Finishing the automatic welcome intro
-or a workflow milestone records `completed`.
+Closing a coachmark records `dismissed`. Choosing the welcome start action or
+finishing a workflow milestone records `completed`.

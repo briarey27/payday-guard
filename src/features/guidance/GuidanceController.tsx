@@ -163,13 +163,18 @@ export function GuidanceController({
     return () => abortController.abort()
   }, [activeSurface, campaign, campaignKey, onRequestSurface, surfaceSettled])
 
-  const finishCampaign = useCallback((status: 'completed' | 'dismissed') => {
+  const finishCampaign = useCallback((
+    status: 'completed' | 'dismissed',
+    hideImmediately = true,
+  ) => {
     if (!campaign || !campaignKey) {
       return
     }
 
-    setResolvedTarget(null)
-    setHiddenCampaignIds((current) => new Set(current).add(campaignKey))
+    if (hideImmediately) {
+      setResolvedTarget(null)
+      setHiddenCampaignIds((current) => new Set(current).add(campaignKey))
+    }
     void recordProgress({
       campaignId: campaign.id,
       version: campaign.version,
@@ -183,7 +188,7 @@ export function GuidanceController({
     }).catch(() => undefined)
   }, [campaign, campaignKey, recordProgress])
 
-  const completeWelcome = useCallback(() => finishCampaign('completed'), [finishCampaign])
+  const startWelcome = useCallback(() => finishCampaign('completed', false), [finishCampaign])
   const dismissCoachmark = useCallback(() => finishCampaign('dismissed'), [finishCampaign])
 
   if (!campaign) {
@@ -194,8 +199,9 @@ export function GuidanceController({
     return (
       <WelcomeIntro
         body={t(campaign.bodyKey)}
+        startLabel={t('guidance.welcome.start')}
         title={t(campaign.titleKey)}
-        onComplete={completeWelcome}
+        onStart={startWelcome}
       />
     )
   }

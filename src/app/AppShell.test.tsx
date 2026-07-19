@@ -6,11 +6,48 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppShell } from '@/app/AppShell'
 import type { AppStore } from '@/app/state/app-store.types'
 import { DEFAULT_SETTINGS } from '@/domain/constants'
+import type { CalculationSnapshot } from '@/domain/engine/calculation-engine'
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider'
 
 const initialize = vi.fn()
 
-const store = {
+const setupSnapshot = {
+  activeTargetReserve: null,
+  balanceConfidence: 'unknown',
+  currentBalance: 0,
+  dailySafeLimit: 0,
+  dailySafeToSpend: 0,
+  dangerReasons: ['Current balance is missing.'],
+  divisor: 1,
+  firstNegativeDate: null,
+  firstRiskyDate: null,
+  forecast: [],
+  missedCheckInDates: [],
+  minProjectedSurplus: 0,
+  overduePlannedOutflows: [],
+  planningWindow: {
+    mode: 'fallback',
+    startDate: '2026-07-14',
+    endDate: '2026-08-18',
+    daysUntilEnd: 35,
+    nextInflowDate: null,
+  },
+  protectedAmount: 0,
+  recurringMonthly: {
+    incomeTotal: 0,
+    outflowTotal: 0,
+    targetReserveTotal: 0,
+    net: 0,
+    shortfall: 0,
+  },
+  riskLevel: 'danger',
+  setupIncomplete: true,
+  shouldAskForBalanceCorrection: true,
+  today: '2026-07-14',
+  warningReasons: [],
+} satisfies CalculationSnapshot
+
+const store: AppStore = {
   actionErrorMessage: null,
   addBalanceCorrection: vi.fn(),
   addCashMovement: vi.fn(),
@@ -51,7 +88,7 @@ const store = {
   updateCheckpoint: vi.fn(),
   updateSettings: vi.fn(),
   undoLastHistoryAction: vi.fn(),
-} satisfies AppStore
+}
 
 vi.mock('@/app/state/app-store', () => ({
   useAppStore: vi.fn((selector: (state: AppStore) => unknown) => selector(store)),
@@ -77,7 +114,9 @@ function renderAppShell(route = '/kept-location') {
 describe('AppShell mobile navigation', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    store.guidanceProgress = []
     store.settings = DEFAULT_SETTINGS
+    store.snapshot = null
   })
 
   it('opens settings in a bottom sheet from any app screen', async () => {
@@ -152,5 +191,25 @@ describe('AppShell mobile navigation', () => {
     renderAppShell()
 
     expect(screen.getByText('Payday Guard · Alex')).toBeInTheDocument()
+  })
+
+  it('opens non-dismissible language and theme settings before financial setup', async () => {
+    store.snapshot = setupSnapshot
+    store.guidanceProgress = [{
+      id: 'welcome@1',
+      campaignId: 'welcome',
+      version: 1,
+      status: 'completed',
+      shownAt: '2026-07-14T10:00:00.000Z',
+      updatedAt: '2026-07-14T10:00:00.000Z',
+    }]
+
+    renderAppShell()
+
+    expect(await screen.findByRole('dialog', { name: 'Choose your language and theme' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Language')).toBeVisible()
+    expect(screen.getByText('Dark')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Close settings' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Drag down to close' })).not.toBeInTheDocument()
   })
 })

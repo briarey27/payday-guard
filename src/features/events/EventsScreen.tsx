@@ -99,6 +99,51 @@ function getAccentClass(checkpoint: FinancialCheckpoint) {
   return styles.outflow
 }
 
+function EventKindIcon({ checkpoint }: { checkpoint: FinancialCheckpoint }) {
+  if (checkpoint.effect === 'target_reserve') {
+    return (
+      <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="8" stroke="currentColor" strokeWidth="1.8" />
+        <circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="1.8" />
+        <circle cx="12" cy="12" r="1.3" fill="currentColor" />
+      </svg>
+    )
+  }
+
+  const isInflow = checkpoint.effect === 'inflow'
+
+  return (
+    <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
+      <path d={isInflow ? 'M12 19V5m0 0-5 5m5-5 5 5' : 'M12 5v14m0 0-5-5m5 5 5-5'} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
+    </svg>
+  )
+}
+
+function EditIcon() {
+  return (
+    <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
+      <path d="m4.5 16.8-.7 3.4 3.4-.7L18.4 8.3l-2.7-2.7L4.5 16.8Z" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.8" />
+      <path d="m14.6 6.7 2.7 2.7" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  )
+}
+
+function ArchiveIcon() {
+  return (
+    <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
+      <path d="M5 8h14v11H5V8Zm-1-4h16v4H4V4Zm5 8h6" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
+    </svg>
+  )
+}
+
+function DeleteIcon() {
+  return (
+    <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
+      <path d="M5 7h14m-9-3h4l1 3H9l1-3Zm-3 3 1 13h8l1-13M10 11v5m4-5v5" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
+    </svg>
+  )
+}
+
 export function EventsScreen() {
   const checkpoints = useAppStore(appStoreSelectors.financialCheckpoints)
   const settings = useAppStore(appStoreSelectors.settings)
@@ -121,6 +166,15 @@ export function EventsScreen() {
   )
   const activeCheckpoints = sortedCheckpoints.filter((checkpoint) => checkpoint.status !== 'archived')
   const archivedCheckpoints = sortedCheckpoints.filter((checkpoint) => checkpoint.status === 'archived')
+  const incomeTotal = activeCheckpoints.reduce(
+    (total, checkpoint) => total + (checkpoint.effect === 'inflow' ? checkpoint.amount : 0),
+    0,
+  )
+  const protectedTotal = activeCheckpoints.reduce(
+    (total, checkpoint) => total + (checkpoint.effect === 'inflow' ? 0 : checkpoint.amount),
+    0,
+  )
+  const monthLabel = new Intl.DateTimeFormat(intlLocale, { month: 'long' }).format(new Date())
 
   function openCreate() {
     setEditingId(null)
@@ -269,23 +323,31 @@ export function EventsScreen() {
       : t(`enum.effect.${checkpoint.effect}`)
 
     return (
-      <li className={`${styles.eventCard} ${getAccentClass(checkpoint)}`} key={checkpoint.id}>
+      <li className={`${styles.eventRow} ${getAccentClass(checkpoint)}`} key={checkpoint.id}>
+        <span className={styles.eventIcon}><EventKindIcon checkpoint={checkpoint} /></span>
         <div className={styles.eventMain}>
           <strong>{checkpoint.title}</strong>
           <span className={styles.eventMeta}>{effectLabel} · {date}</span>
-          <div className={styles.actions}>
-            <Button variant="ghost" onClick={() => openEdit(checkpoint)}>{t('events.edit')}</Button>
-            <Button variant="ghost" onClick={() => void setArchived(checkpoint, checkpoint.status !== 'archived')}>
-              {checkpoint.status === 'archived' ? t('events.restore') : t('common.archived')}
-            </Button>
-            <Button variant="ghost" onClick={() => void remove(checkpoint)}>{t('common.delete')}</Button>
-          </div>
-        </div>
-        <div className={styles.eventSide}>
-          <span className={styles.amount}>{checkpoint.effect === 'inflow' ? '+' : checkpoint.effect === 'outflow' ? '−' : ''}{formatAmount(checkpoint.amount, intlLocale)}</span>
           {settings?.activePlanningTargetId === checkpoint.id ? (
-            <span className={styles.eventMeta}>{t('settings.activeTargetSuffix')}</span>
+            <span className={styles.activeTarget}>{t('settings.activeTargetSuffix')}</span>
           ) : null}
+        </div>
+        <span className={styles.amount}>{checkpoint.effect === 'inflow' ? '+' : checkpoint.effect === 'outflow' ? '−' : ''}{formatAmount(checkpoint.amount, intlLocale)}</span>
+        <div className={styles.actions}>
+          <button aria-label={t('events.edit')} className={styles.iconButton} type="button" onClick={() => openEdit(checkpoint)}>
+            <EditIcon />
+          </button>
+          <button
+            aria-label={checkpoint.status === 'archived' ? t('events.restore') : t('common.archived')}
+            className={styles.iconButton}
+            type="button"
+            onClick={() => void setArchived(checkpoint, checkpoint.status !== 'archived')}
+          >
+            <ArchiveIcon />
+          </button>
+          <button aria-label={t('common.delete')} className={`${styles.iconButton} ${styles.deleteButton}`} type="button" onClick={() => void remove(checkpoint)}>
+            <DeleteIcon />
+          </button>
         </div>
         {debtProjection ? (
           <section className={styles.debtInsight} aria-label={t('events.credit.detailsTitle')}>
@@ -330,12 +392,20 @@ export function EventsScreen() {
 
   return (
     <Screen>
-      <section className={styles.intro}>
-        <div className={styles.introCopy}>
-          <h2>{t('events.title')}</h2>
-          <p>{t('events.description')}</p>
+      <button aria-label={t('events.add')} className={styles.addAction} type="button" onClick={openCreate}>
+        <span>{t('events.add')}</span>
+        <span aria-hidden="true">+</span>
+      </button>
+
+      <section className={styles.monthSummary}>
+        <div>
+          <span>{t('events.incomeSummary')} · {monthLabel}</span>
+          <strong>+{formatAmount(incomeTotal, intlLocale)}</strong>
         </div>
-        <Button aria-label={t('events.add')} className={styles.addButton} onClick={openCreate}>+</Button>
+        <div>
+          <span>{t('events.protectedSummary')}</span>
+          <strong>−{formatAmount(protectedTotal, intlLocale)}</strong>
+        </div>
       </section>
 
       {notice ? <p className={styles.notice}>{notice}</p> : null}
@@ -346,14 +416,20 @@ export function EventsScreen() {
           <Button onClick={openCreate}>{t('events.add')}</Button>
         </article>
       ) : (
-        <ul className={styles.list}>{activeCheckpoints.map(renderEvent)}</ul>
+        <section className={styles.eventsCard}>
+          <header className={styles.eventsHeader}>
+            <h2>{monthLabel}</h2>
+            <span>{t('events.visibleCount', { count: activeCheckpoints.length })}</span>
+          </header>
+          <ul className={styles.list}>{activeCheckpoints.map(renderEvent)}</ul>
+        </section>
       )}
 
       {archivedCheckpoints.length > 0 ? (
-        <>
+        <section className={styles.eventsCard}>
           <h3 className={styles.sectionTitle}>{t('events.archived')}</h3>
           <ul className={styles.list}>{archivedCheckpoints.map(renderEvent)}</ul>
-        </>
+        </section>
       ) : null}
 
       <BottomSheetModal

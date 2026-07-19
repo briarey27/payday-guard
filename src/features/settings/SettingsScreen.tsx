@@ -8,12 +8,37 @@ import { useSettingsScreenController } from '@/features/settings/hooks/useSettin
 
 import styles from './SettingsScreen.module.css'
 
-export function SettingsScreen() {
-  const controller = useSettingsScreenController()
+interface SettingsScreenProps {
+  onboarding?: boolean
+  onPreferencesSaved?: () => Promise<void> | void
+}
+
+export function SettingsScreen({
+  onboarding = false,
+  onPreferencesSaved,
+}: SettingsScreenProps) {
+  const controller = useSettingsScreenController({ onPreferencesSaved })
   const { t } = controller.i18n
 
   if (!controller.settings) {
     return <div className="card">{t('message.settingsNotLoaded')}</div>
+  }
+
+  if (onboarding) {
+    return (
+      <>
+        <SettingsPreferencesForm
+          i18n={controller.i18n}
+          onboarding
+          settingsForm={controller.settingsForm}
+        />
+        <SettingsFeedback
+          actionErrorMessage={controller.actionErrorMessage}
+          i18n={controller.i18n}
+          notice={null}
+        />
+      </>
+    )
   }
 
   return (

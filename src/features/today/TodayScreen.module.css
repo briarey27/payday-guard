@@ -1,21 +1,392 @@
 .heroCard {
+  position: relative;
   display: grid;
-  gap: 0.75rem;
-  border: 1px solid var(--color-border);
+  gap: 0;
+  overflow: hidden;
+  min-height: 11.45rem;
   border-radius: 1.25rem;
-  box-shadow: 0 18px 45px var(--color-shadow);
+  background: linear-gradient(135deg, #17392b, #255742);
+  color: #fff;
+  padding: 1.15rem 1.25rem 1rem;
+}
+
+.heroCard::after {
+  position: absolute;
+  top: -3.4rem;
+  right: -3.4rem;
+  width: 9.5rem;
+  height: 9.5rem;
+  border-radius: 50%;
+  background: rgba(185, 255, 102, 0.08);
+  content: '';
+}
+
+.heroTopline {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.heroCardLabel,
+.heroCardValue,
+.heroHelper,
+.heroCardMeta {
+  margin: 0;
+}
+
+.heroCardLabel {
+  color: #dce9d9;
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.heroCardValue {
+  position: relative;
+  z-index: 1;
+  margin-top: 0.15rem;
+  font-size: clamp(3.7rem, 18vw, 4.7rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -0.055em;
+  line-height: 0.98;
+}
+
+.heroHelper {
+  position: relative;
+  z-index: 1;
+  color: #dce9d9;
+  font-size: 0.95rem;
+}
+
+.heroCardMeta {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 0.65rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.22);
+  padding-top: 0.65rem;
+}
+
+.heroCardMeta > div {
+  display: grid;
+  gap: 0.06rem;
+}
+
+.heroCardMeta > div:last-child {
+  justify-items: end;
+  text-align: right;
+}
+
+.heroCardMeta span {
+  color: #b8c9c0;
+  font-size: 0.72rem;
+}
+
+.heroCardMeta strong {
+  font-size: 0.96rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.riskPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  border-radius: 999px;
+  padding: 0.42rem 0.72rem;
+  font-size: 0.7rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.riskPillSafe {
+  background: var(--color-accent);
+  color: #17392b;
+}
+
+.riskPillWarning {
+  background: #f7d6bf;
+  color: #6f3d21;
+}
+
+.riskPillDanger {
+  background: #ffb7ad;
+  color: #6d2019;
+}
+
+.riskDot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.checkInCard,
+.upcomingCard {
+  display: grid;
+  gap: 0.55rem;
+  border-radius: 1.25rem;
+  background: var(--color-bg-elevated);
+  box-shadow: 0 12px 28px var(--color-shadow);
   padding: 1rem;
-  background: linear-gradient(135deg, var(--color-primary), var(--color-primary-strong));
-  color: var(--color-on-primary);
+}
+
+.checkInCard h3,
+.quickMovementHeading h3,
+.upcomingCard p {
+  margin: 0;
+}
+
+.checkInCard h3 {
+  font-size: 1.08rem;
+  line-height: 1.15;
+}
+
+.checkInHelper {
+  margin: -0.2rem 0 0;
+  color: var(--color-muted);
+  font-size: 0.74rem;
+}
+
+.checkInChoices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.42rem;
+}
+
+.checkInPrimary,
+.checkInChoice {
+  min-width: 0;
+  min-height: 2.9rem;
+  padding-inline: 0.45rem;
+  border-radius: 1rem;
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+
+.checkInChoice {
+  border: 0;
+  background: var(--color-chip);
+}
+
+.checkInChoice[aria-pressed='true'] {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.checkInEdit {
+  justify-self: start;
+}
+
+.deltaChoices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.deltaChoices button {
+  min-width: 0;
+  padding-inline: 0.35rem;
+}
+
+.fullAction {
+  width: 100%;
+}
+
+.affordabilityTrigger {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  width: 100%;
+  min-height: 5.15rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+  cursor: pointer;
+  padding: 0.75rem 0.65rem 0.75rem 1.1rem;
+  text-align: left;
+  transition: transform 160ms ease, background-color 160ms ease;
+}
+
+.affordabilityTrigger:hover {
+  background: color-mix(in srgb, var(--color-accent-soft) 75%, var(--color-accent));
+}
+
+.affordabilityTrigger:active {
+  transform: scale(0.985);
+}
+
+.affordabilityTrigger > span:first-child {
+  display: grid;
+}
+
+.affordabilityTrigger strong {
+  font-size: 1.08rem;
+}
+
+.affordabilityTrigger small {
+  color: #4e5d54;
+  font-size: 0.74rem;
+}
+
+.affordabilityQuestion {
+  display: grid;
+  place-items: center;
+  width: 3.4rem;
+  height: 3.4rem;
+  border-radius: 50%;
+  background: #17221e;
+  color: var(--color-accent);
+  font-size: 1.75rem;
+  font-weight: 800;
+}
+
+.affordabilitySheet {
+  display: grid;
+  gap: 1rem;
+}
+
+.purchaseAmountField label {
+  gap: 0.75rem;
+  color: var(--color-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.purchaseAmountInput {
+  min-height: 4.5rem;
+  border: 2px solid var(--color-accent);
+  border-radius: 1.25rem;
+  background: var(--color-bg-soft);
+  font-size: 1.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  padding-inline: 1rem;
+}
+
+.purchaseResult {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 1rem;
+  min-height: 5.8rem;
+  border-radius: 1.25rem;
+  background: linear-gradient(135deg, #17392b, #255742);
+  color: #fff;
+  padding: 1rem;
+}
+
+.purchaseResultSafe {
+  background: linear-gradient(135deg, #17392b, #255742);
+}
+
+.purchaseResultDanger {
+  background: linear-gradient(135deg, #6d2f29, #9c3e31);
+}
+
+.purchaseResultState {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--color-accent);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+}
+
+.purchaseResultState span {
+  width: 0.48rem;
+  height: 0.48rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.purchaseNewLimit {
+  display: grid;
+  justify-items: end;
+  align-content: center;
+  text-align: right;
+}
+
+.purchaseNewLimit span {
+  color: #bbd0c5;
+  font-size: 0.78rem;
+}
+
+.purchaseNewLimit strong {
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
+
+.purchaseDetails {
+  display: grid;
+  gap: 0;
+  margin: 0;
+}
+
+.purchaseDetails > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid var(--color-border);
+  padding: 0.55rem 0;
+}
+
+.purchaseDetails dt {
+  color: var(--color-muted);
+  font-size: 0.78rem;
+}
+
+.purchaseDetails dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+}
+
+.purchaseDetails > div:last-child dd {
+  color: var(--color-success);
+}
+
+.purchaseBackButton,
+.purchaseCheckButton,
+.purchaseSaveButton {
+  min-height: 3.75rem;
+  border-radius: 1.25rem;
+  font-weight: 750;
+}
+
+.purchaseBackButton,
+.purchaseCheckButton {
+  background: var(--color-accent);
+  color: #17221e;
+}
+
+.purchaseSaveButton {
+  background: #17221e;
+  color: #f2f2f7;
+}
+
+.simulationNote {
+  margin: -0.25rem 0 0;
+  color: var(--color-muted);
+  font-size: 0.68rem;
+  text-align: center;
 }
 
 .quickMovementCard {
-  display: grid;
-  gap: 1rem;
-  overflow: hidden;
-  background:
-    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--color-primary) 11%, transparent), transparent 45%),
-    var(--color-bg-soft);
+  gap: 0.8rem;
+  border-radius: 1.25rem;
+  box-shadow: 0 12px 28px var(--color-shadow);
 }
 
 .quickMovementHeading {
@@ -26,72 +397,56 @@
 }
 
 .quickMovementHeading h3 {
-  margin: 0.18rem 0 0;
+  font-size: 1.08rem;
 }
 
-.quickMovementHeading > span {
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  padding: 0.3rem 0.55rem;
+.quickMovementHeading p {
+  margin: 0.12rem 0 0;
   color: var(--color-muted);
-  font-size: 0.75rem;
+  font-size: 0.74rem;
 }
 
 .quickMovementChoices {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.65rem;
+  gap: 1.7rem;
 }
 
 .quickMovementInflow,
 .quickMovementOutflow {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  min-height: 3.5rem;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 1rem;
-  padding: 0.7rem 0.85rem;
-  background: color-mix(in srgb, var(--color-bg) 82%, transparent);
-  color: var(--color-text);
+  min-height: 3.45rem;
+  border: 0;
+  border-radius: 999px;
+  color: #17221e;
   cursor: pointer;
-  transition: border-color 180ms ease, background 180ms ease, transform 180ms ease;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.quickMovementInflow {
+  background: #a8ddb9;
+}
+
+.quickMovementOutflow {
+  background: #f3c3a5;
 }
 
 .quickMovementInflow svg,
 .quickMovementOutflow svg {
-  width: 1.8rem;
-  height: 1.8rem;
-  border-radius: 0.65rem;
-  padding: 0.3rem;
-}
-
-.quickMovementInflow svg {
-  background: var(--color-success-soft);
-  color: var(--color-success);
-}
-
-.quickMovementOutflow svg {
-  background: var(--color-warning-soft);
-  color: var(--color-warning);
+  display: none;
 }
 
 .quickMovementInflow[aria-pressed='true'],
 .quickMovementOutflow[aria-pressed='true'] {
-  border-color: var(--color-primary);
-  background: var(--color-chip);
-}
-
-.quickMovementInflow:active,
-.quickMovementOutflow:active {
-  transform: scale(0.98);
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 .quickMovementForm {
   display: grid;
   gap: 0.8rem;
   border-top: 1px solid var(--color-border);
-  padding-top: 1rem;
+  padding-top: 0.9rem;
   animation: quickMovementReveal 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -101,62 +456,51 @@
   gap: 0.65rem;
 }
 
-@keyframes quickMovementReveal {
-  from {
-    opacity: 0;
-    transform: translateY(-0.35rem);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.upcomingCard {
+  gap: 0.7rem;
 }
 
-.heroCardLabel,
-.heroCardValue,
-.heroCardMeta {
-  margin: 0;
+.upcomingMain {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.75rem;
 }
 
-.heroCardLabel {
-  opacity: 0.8;
+.upcomingMain > div:first-child {
+  display: grid;
+  gap: 0.2rem;
 }
 
-.heroCardValue {
-  margin-top: 0.35rem;
-  font-size: clamp(2.4rem, 8vw, 4rem);
-  line-height: 0.95;
+.upcomingMain > div:first-child strong {
+  font-size: 1.05rem;
 }
 
-.heroCardMeta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  margin-top: 0.9rem;
-  opacity: 0.84;
+.upcomingDate {
+  color: var(--color-muted);
+  font-size: 0.76rem;
 }
 
-.riskPill {
-  display: inline-flex;
-  width: fit-content;
-  margin-top: 1rem;
-  border-radius: 999px;
-  padding: 0.35rem 0.7rem;
-  font-size: 0.85rem;
-  text-transform: capitalize;
+.upcomingSide {
+  display: grid;
+  justify-items: end;
 }
 
-.riskPillSafe {
-  background: var(--color-success-soft);
+.upcomingSide strong {
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
 }
 
-.riskPillWarning {
-  background: var(--color-warning-soft);
+.upcomingSide span {
+  color: var(--color-success);
+  font-size: 0.72rem;
+  font-weight: 700;
 }
 
-.riskPillDanger {
-  background: var(--color-danger-soft);
+.upcomingPayNow {
+  grid-column: 1 / -1;
+  justify-self: start;
 }
 
 .monthlyShortfallAlert {
@@ -175,7 +519,8 @@
   margin: 0;
 }
 
-.monthlyShortfallNumbers {
+.monthlyShortfallNumbers,
+.cardGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
@@ -184,8 +529,6 @@
 .monthlyShortfallNumbers div {
   display: grid;
   gap: 0.25rem;
-  border-top: 1px solid color-mix(in srgb, var(--color-danger) 28%, transparent);
-  padding-top: 0.65rem;
 }
 
 .monthlyShortfallNumbers dt {
@@ -199,40 +542,17 @@
   font-weight: 700;
 }
 
-.cardGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-}
-
 .formGrid {
   display: grid;
   gap: 0.75rem;
 }
 
-.formGrid label {
-  display: grid;
-  gap: 0.35rem;
-}
-
-.formGrid input,
-.formGrid select,
-.formGrid textarea {
-  width: 100%;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 0.75rem;
-  background: var(--color-bg-soft);
-  color: var(--color-text);
-  min-height: 2.7rem;
-  padding: 0.65rem 0.75rem;
-}
-
 .plainList {
   display: grid;
   gap: 0.65rem;
-  list-style: none;
   margin: 0;
   padding: 0;
+  list-style: none;
 }
 
 .plainList li {
@@ -243,51 +563,47 @@
 }
 
 .actionRow,
-.segmentedActions,
 .inlineControls {
   display: flex;
   flex-wrap: wrap;
-}
-
-.actionRow {
-  gap: 0.75rem;
-}
-
-.segmentedActions,
-.inlineControls {
   gap: 0.5rem;
 }
 
-.segmentedActions button,
-.inlineControls button {
-  flex: 1 1 auto;
-}
-
-.inlineControls input {
-  flex: 1 1 9rem;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 0.75rem;
-  background: var(--color-bg-soft);
-  color: var(--color-text);
-  min-height: 2.7rem;
-  padding: 0.65rem 0.75rem;
-}
-
+.inlineControls input,
 .inlineControls > div {
   flex: 1 1 9rem;
 }
 
-@media (max-width: 520px) {
-  .cardGrid,
-  .monthlyShortfallNumbers {
-    grid-template-columns: 1fr;
+@keyframes quickMovementReveal {
+  from {
+    opacity: 0;
+    transform: translateY(-0.35rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 360px) {
+  .checkInChoices {
+    gap: 0.3rem;
+  }
+
+  .checkInPrimary,
+  .checkInChoice {
+    font-size: 0.64rem;
+  }
+
+  .quickMovementChoices {
+    gap: 0.65rem;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .quickMovementForm,
-  .quickMovementInflow,
-  .quickMovementOutflow {
+  .affordabilityTrigger {
     animation-duration: 1ms;
     transition-duration: 1ms;
   }

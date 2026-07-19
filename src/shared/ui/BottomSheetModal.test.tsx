@@ -64,11 +64,17 @@ describe('BottomSheetModal', () => {
 
   it('keeps the sheet mounted while the close animation runs', () => {
     vi.useFakeTimers()
+    const onAfterClose = vi.fn()
     function ModalHarness() {
       const [open, setOpen] = useState(true)
 
       return (
-        <BottomSheetModal open={open} title="Edit payment" onOpenChange={setOpen}>
+        <BottomSheetModal
+          open={open}
+          title="Edit payment"
+          onAfterClose={onAfterClose}
+          onOpenChange={setOpen}
+        >
           <p>Payment form</p>
         </BottomSheetModal>
       )
@@ -85,6 +91,7 @@ describe('BottomSheetModal', () => {
     })
 
     expect(screen.queryByRole('dialog', { name: 'Edit payment' })).not.toBeInTheDocument()
+    expect(onAfterClose).toHaveBeenCalledOnce()
   })
 
   it('moves focus into the sheet, traps it, and restores the trigger focus', async () => {
@@ -120,5 +127,23 @@ describe('BottomSheetModal', () => {
 
     await user.click(screen.getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(trigger).toHaveFocus())
+  })
+
+  it('cannot be dismissed when it contains a required onboarding step', () => {
+    const onOpenChange = vi.fn()
+
+    render(
+      <BottomSheetModal dismissible={false} open title="Choose language" onOpenChange={onOpenChange}>
+        <button type="button">Continue</button>
+      </BottomSheetModal>,
+    )
+
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Drag down to close' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Close modal backdrop' })).not.toBeInTheDocument()
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+
+    expect(onOpenChange).not.toHaveBeenCalled()
   })
 })

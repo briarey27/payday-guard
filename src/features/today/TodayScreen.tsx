@@ -8,7 +8,7 @@ import { OverdueOutflowsCard } from '@/features/today/components/OverdueOutflows
 import { TodayFeedback } from '@/features/today/components/TodayFeedback'
 import { TodayHero } from '@/features/today/components/TodayHero'
 import { TodaySetupForm } from '@/features/today/components/TodaySetupForm'
-import { TodaySummaryCards } from '@/features/today/components/TodaySummaryCards'
+import { UpcomingCheckpointsCard } from '@/features/today/components/UpcomingCheckpointsCard'
 import { useTodayScreenController } from '@/features/today/hooks/useTodayScreenController'
 
 export function TodayScreen() {
@@ -44,12 +44,6 @@ export function TodayScreen() {
   return (
     <Screen>
       <TodayHero i18n={controller.i18n} snapshot={controller.snapshot} />
-      <TodaySummaryCards i18n={controller.i18n} snapshot={controller.snapshot} />
-      <QuickCashMovement
-        cashMovementForm={controller.cashMovementForm}
-        i18n={controller.i18n}
-        isSaving={controller.isSaving}
-      />
       <AttentionCard i18n={controller.i18n} snapshot={controller.snapshot} />
       <MonthlyShortfallAlert i18n={controller.i18n} summary={controller.snapshot.recurringMonthly} />
       <OverdueOutflowsCard
@@ -58,13 +52,24 @@ export function TodayScreen() {
         snapshot={controller.snapshot}
         today={controller.today}
       />
+      <CheckInForm checkInForm={controller.checkInForm} i18n={controller.i18n} isSaving={controller.isSaving} />
       <AffordabilityForm
         affordabilityResult={controller.affordabilityResult}
         i18n={controller.i18n}
         isCheckingAffordability={controller.isCheckingAffordability}
         purchaseForm={controller.purchaseForm}
       />
-      <CheckInForm checkInForm={controller.checkInForm} i18n={controller.i18n} isSaving={controller.isSaving} />
+      <QuickCashMovement
+        cashMovementForm={controller.cashMovementForm}
+        i18n={controller.i18n}
+        isSaving={controller.isSaving}
+      />
+      <UpcomingCheckpointsCard
+        i18n={controller.i18n}
+        isSaving={controller.isSaving}
+        upcomingCheckpointActions={controller.upcomingCheckpointActions}
+        upcomingCheckpoints={controller.upcomingCheckpoints}
+      />
       <TodayFeedback
         actionErrorMessage={controller.actionErrorMessage}
         i18n={controller.i18n}

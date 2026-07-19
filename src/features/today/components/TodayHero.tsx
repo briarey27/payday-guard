@@ -1,5 +1,4 @@
 import type { TodayScreenController } from '@/features/today/hooks/useTodayScreenController'
-import { formatDateForDisplay } from '@/shared/lib/date'
 import { formatAmount } from '@/shared/lib/format'
 
 import styles from '../TodayScreen.module.css'
@@ -28,14 +27,25 @@ export function TodayHero({ i18n, snapshot }: TodayHeroProps) {
 
   return (
     <article className={styles.heroCard} data-guide-anchor="dashboard.safe-limit">
-      <p className={styles.heroCardLabel}>{t('today.hero.label')}</p>
-      <p className={styles.heroCardValue}>{formatAmount(snapshot.dailySafeLimit, intlLocale)}</p>
-      <div className={styles.heroCardMeta}>
-        <span>{t(`enum.planningMode.${snapshot.planningWindow.mode}`)}</span>
-        <span>{t('today.hero.until', { date: formatDateForDisplay(snapshot.planningWindow.endDate, intlLocale) })}</span>
-        <span>{t('today.hero.spendDays', { count: snapshot.divisor })}</span>
+      <div className={styles.heroTopline}>
+        <p className={styles.heroCardLabel}>{t('today.hero.label')}</p>
+        <span className={getRiskPillClassName(snapshot.riskLevel)}>
+          <span aria-hidden="true" className={styles.riskDot} />
+          {t(`today.hero.state.${snapshot.riskLevel}`)}
+        </span>
       </div>
-      <span className={getRiskPillClassName(snapshot.riskLevel)}>{t(`enum.riskLevel.${snapshot.riskLevel}`)}</span>
+      <p className={styles.heroCardValue}>{formatAmount(snapshot.dailySafeLimit, intlLocale)}</p>
+      <p className={styles.heroHelper}>{t('today.hero.dailyExpenses')}</p>
+      <div className={styles.heroCardMeta}>
+        <div>
+          <span>{t('today.hero.untilBoundary')}</span>
+          <strong>{t('today.hero.days', { count: snapshot.planningWindow.daysUntilEnd })}</strong>
+        </div>
+        <div>
+          <span>{t('today.protected.eyebrow')}</span>
+          <strong>{formatAmount(snapshot.protectedAmount, intlLocale)}</strong>
+        </div>
+      </div>
     </article>
   )
 }

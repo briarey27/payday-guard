@@ -1,116 +1,222 @@
-.intro {
+.addAction {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  width: 100%;
+  min-height: 4rem;
+  border: 0;
+  border-radius: 1.25rem;
+  background: var(--color-accent);
+  color: #17221e;
+  cursor: pointer;
+  padding: 0.7rem 0.7rem 0.7rem 1.15rem;
+  font-size: 1.08rem;
+  font-weight: 750;
+  text-align: left;
 }
 
-.intro h2,
-.intro p {
-  margin: 0;
+.addAction > span:last-child {
+  display: grid;
+  place-items: center;
+  width: 2.7rem;
+  height: 2.7rem;
+  border-radius: 50%;
+  background: #17221e;
+  color: var(--color-accent);
+  font-size: 1.65rem;
 }
 
-.introCopy {
+.monthSummary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-radius: 1.25rem;
+  background: #17392b;
+  color: #fff;
+  padding: 0.95rem 1.1rem;
+}
+
+.monthSummary > div {
   display: grid;
   gap: 0.35rem;
 }
 
-.introCopy p {
-  color: var(--color-muted);
+.monthSummary > div:last-child {
+  justify-items: end;
+  border-left: 1px solid rgba(255, 255, 255, 0.2);
+  text-align: right;
 }
 
-.addButton {
-  flex: 0 0 auto;
-  min-width: 3rem;
-  padding-inline: 0;
-  font-size: 1.5rem;
+.monthSummary span {
+  color: #afc7ba;
+  font-size: 0.65rem;
+  text-transform: uppercase;
+}
+
+.monthSummary strong {
+  font-size: 1.3rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.eventsCard {
+  display: grid;
+  gap: 0.65rem;
+  max-height: min(55dvh, 32rem);
+  overflow-y: auto;
+  border-radius: 1.25rem;
+  background: var(--color-bg-elevated);
+  box-shadow: 0 14px 32px var(--color-shadow);
+  padding: 1rem;
+  scrollbar-color: #d8ded9 transparent;
+  scrollbar-width: thin;
+}
+
+.eventsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.eventsHeader h2,
+.eventsHeader span,
+.sectionTitle {
+  margin: 0;
+}
+
+.eventsHeader h2 {
+  font-size: 1.2rem;
+  text-transform: capitalize;
+}
+
+.eventsHeader span {
+  color: var(--color-muted);
+  font-size: 0.76rem;
 }
 
 .list {
   display: grid;
-  gap: 0.75rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.eventCard {
-  position: relative;
+.eventRow {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.85rem;
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: 1.2rem;
-  background: var(--color-bg-elevated);
-  box-shadow: 0 14px 35px var(--color-shadow);
-  padding: 1rem 1rem 1rem 1.2rem;
+  grid-template-columns: 2.35rem minmax(0, 1fr) auto;
+  gap: 0.4rem 0.65rem;
+  min-width: 0;
+  border-bottom: 1px solid var(--color-border);
+  padding: 0.68rem 0;
 }
 
-.eventCard::before {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 0.3rem;
-  background: var(--event-accent, var(--color-muted));
-  content: '';
+.eventIcon {
+  grid-row: 1 / span 2;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.8rem;
+  background: #f3c3a5;
+  color: #9b5f38;
 }
 
-.inflow {
-  --event-accent: #5f9b66;
+.eventIcon svg {
+  width: 1.45rem;
+  height: 1.45rem;
 }
 
-.outflow {
-  --event-accent: #d28a4a;
+.inflow .eventIcon {
+  background: #a8ddb9;
+  color: #286342;
 }
 
-.reserve {
-  --event-accent: #4f8191;
+.reserve .eventIcon {
+  background: #d8e7d9;
+  color: #52675a;
 }
 
-.debt {
-  --event-accent: #ba6652;
+.debt .eventIcon {
+  background: #f3c3a5;
+  color: #9b5f38;
 }
 
 .eventMain {
   display: grid;
-  gap: 0.35rem;
+  gap: 0.12rem;
   min-width: 0;
 }
 
-.eventMain strong {
-  font-size: 1.05rem;
+.eventMain > strong {
+  overflow: hidden;
+  font-size: 0.95rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.eventMeta {
+.eventMeta,
+.activeTarget {
+  overflow: hidden;
   color: var(--color-muted);
-  font-size: 0.9rem;
+  font-size: 0.7rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.eventSide {
-  display: grid;
-  justify-items: end;
-  align-content: space-between;
-  gap: 0.7rem;
-}
-
-.amount {
-  font-size: 1.25rem;
-  font-variant-numeric: tabular-nums;
+.activeTarget {
+  color: var(--color-success);
   font-weight: 700;
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
+.amount {
+  align-self: start;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+  white-space: nowrap;
 }
 
-.debtInsight {
+.actions {
+  grid-column: 2 / 4;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.15rem;
+  margin-top: -0.15rem;
+}
+
+.iconButton {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: 0.55rem;
+  background: transparent;
+  color: #17392b;
+  cursor: pointer;
+  padding: 0.28rem;
+}
+
+.iconButton:hover {
+  background: var(--color-chip);
+}
+
+.iconButton svg {
+  width: 100%;
+  height: 100%;
+}
+
+.deleteButton {
+  color: #d62828;
+}
+
+.debtInsight,
+.creditCardNote {
   grid-column: 1 / -1;
   display: grid;
-  gap: 0.7rem;
-  border-top: 1px solid var(--color-border);
-  padding-top: 0.85rem;
+  gap: 0.65rem;
+  border-radius: 0.85rem;
+  background: var(--color-bg-soft);
+  padding: 0.75rem;
 }
 
 .debtInsightHeader {
@@ -121,29 +227,30 @@
 }
 
 .debtInsightHeader > span {
-  border-radius: 999px;
-  background: var(--color-chip);
-  padding: 0.28rem 0.55rem;
   color: var(--color-muted);
-  font-size: 0.78rem;
+  font-size: 0.7rem;
 }
 
 .debtInsight dl {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.55rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
   margin: 0;
 }
 
 .debtInsight dl > div {
   display: grid;
-  gap: 0.2rem;
-  border-radius: 0.8rem;
-  background: var(--color-bg-soft);
-  padding: 0.65rem;
+  gap: 0.15rem;
+  border-radius: 0.7rem;
+  background: var(--color-bg-elevated);
+  padding: 0.55rem;
 }
 
-.debtInsight dt {
+.debtInsight dt,
+.debtInsight p,
+.debtFields p,
+.creditCardNote {
+  margin: 0;
   color: var(--color-muted);
   font-size: 0.72rem;
 }
@@ -154,52 +261,11 @@
   font-weight: 700;
 }
 
-.debtInsight p,
-.debtFields p {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: 0.82rem;
-  line-height: 1.4;
-}
-
 .debtInsight .debtWarning {
   color: var(--color-warning);
 }
 
-.creditCardNote {
-  grid-column: 1 / -1;
-  margin: 0;
-  border-top: 1px solid var(--color-border);
-  padding-top: 0.8rem;
-  color: var(--color-muted);
-  font-size: 0.82rem;
-  line-height: 1.4;
-}
-
-.debtFields {
-  display: grid;
-  gap: 0.85rem;
-  min-width: 0;
-  margin: 0;
-  border: 1px solid var(--color-border);
-  border-radius: 1rem;
-  padding: 0.9rem;
-  background: var(--color-bg-soft);
-}
-
-.debtFields legend {
-  padding-inline: 0.35rem;
-  font-weight: 700;
-}
-
-.debtFields .creditCardHint {
-  border-radius: 0.8rem;
-  background: var(--color-bg-elevated);
-  padding: 0.75rem;
-}
-
 .sectionTitle {
-  margin: 0.25rem 0 0;
   color: var(--color-muted);
   font-size: 0.82rem;
   letter-spacing: 0.08em;
@@ -216,23 +282,31 @@
   gap: 0.65rem;
 }
 
+.debtFields {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  background: var(--color-bg-soft);
+  padding: 0.9rem;
+}
+
+.debtFields legend {
+  padding-inline: 0.35rem;
+  font-weight: 700;
+}
+
+.creditCardHint {
+  border-radius: 0.8rem;
+  background: var(--color-bg-elevated);
+  padding: 0.75rem;
+}
+
 .notice {
   margin: 0;
   border-radius: 0.9rem;
   background: var(--color-chip);
   padding: 0.75rem;
-}
-
-@media (max-width: 420px) {
-  .eventCard {
-    grid-template-columns: 1fr;
-  }
-
-  .eventSide {
-    justify-items: start;
-  }
-
-  .debtInsight dl {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }

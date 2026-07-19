@@ -190,6 +190,7 @@ describe('TodayScreen daily check-in', () => {
 
     renderTodayScreen()
 
+    await user.click(screen.getByRole('button', { name: /Test a purchase/ }))
     expect(screen.getByLabelText('Purchase amount')).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite')
     expect(screen.getByRole('alert')).toHaveAttribute('aria-live', 'assertive')

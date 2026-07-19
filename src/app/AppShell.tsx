@@ -20,16 +20,20 @@ import { useAppStore } from '@/app/state/app-store'
 import { appStoreSelectors } from '@/app/state/app-store.selectors'
 import { useI18n } from '@/shared/i18n/useI18n'
 import { GuidanceController } from '@/features/guidance/GuidanceController'
+import { needsOnboardingPreferences } from '@/features/guidance/guidance-campaigns'
 import type { GuidanceSurface } from '@/features/guidance/guidance-types'
+import {
+  ONBOARDING_PREFERENCES_MILESTONE_ID,
+  ONBOARDING_PREFERENCES_MILESTONE_VERSION,
+} from '@/shared/guidance'
 import { BottomSheetModal } from '@/shared/ui/BottomSheetModal'
-import { Eyebrow } from '@/shared/ui/Typography'
 
 import styles from './AppShell.module.css'
 
 const PRIMARY_SCREENS = [
-  { id: 'dashboard', titleKey: 'screen.today.title', Screen: TodayScreen },
-  { id: 'forecast', titleKey: 'screen.forecast.title', Screen: ForecastScreen },
-  { id: 'events', titleKey: 'screen.events.title', Screen: EventsScreen },
+  { id: 'dashboard', navKey: 'nav.today', titleKey: 'screen.today.title', Screen: TodayScreen },
+  { id: 'forecast', navKey: 'nav.forecast', titleKey: 'screen.forecast.title', Screen: ForecastScreen },
+  { id: 'events', navKey: 'screen.events.title', titleKey: 'screen.events.title', Screen: EventsScreen },
 ] as const
 
 const MIN_SWIPE_DISTANCE = 32
@@ -85,6 +89,9 @@ export function AppShell() {
   const initialize = useAppStore(appStoreSelectors.initialize)
   const status = useAppStore(appStoreSelectors.status)
   const settings = useAppStore(appStoreSelectors.settings)
+  const snapshot = useAppStore(appStoreSelectors.snapshot)
+  const guidanceProgress = useAppStore(appStoreSelectors.guidanceProgress)
+  const recordGuidanceProgress = useAppStore(appStoreSelectors.recordGuidanceProgress)
   const { t } = useI18n()
   const trackRef = useRef<HTMLDivElement>(null)
   const viewportRef = useRef<HTMLElement>(null)
@@ -93,7 +100,17 @@ export function AppShell() {
   const [activeScreenIndex, setActiveScreenIndex] = useState(0)
   const [surfaceSettled, setSurfaceSettled] = useState(true)
   const [openPanel, setOpenPanel] = useState<OpenPanel>(null)
+  const [keepOnboardingPreferencesContent, setKeepOnboardingPreferencesContent] = useState(false)
   const activeScreen = PRIMARY_SCREENS[activeScreenIndex] ?? PRIMARY_SCREENS[0]
+  const onboardingPreferencesRequired = (
+    status === 'ready' &&
+    snapshot !== null &&
+    needsOnboardingPreferences(guidanceProgress, snapshot.setupIncomplete)
+  )
+  const effectiveOpenPanel: OpenPanel = onboardingPreferencesRequired ? 'settings' : openPanel
+  const showOnboardingPreferences = (
+    onboardingPreferencesRequired || keepOnboardingPreferencesContent
+  )
 
   useEffect(() => {
     if (status === 'idle') {
@@ -135,6 +152,20 @@ export function AppShell() {
       setSurfaceSettled(true)
     }
   }, [settleOnScreen])
+
+  const completeOnboardingPreferences = useCallback(async () => {
+    setKeepOnboardingPreferencesContent(true)
+    await recordGuidanceProgress({
+      campaignId: ONBOARDING_PREFERENCES_MILESTONE_ID,
+      version: ONBOARDING_PREFERENCES_MILESTONE_VERSION,
+      status: 'completed',
+    })
+    setOpenPanel(null)
+  }, [recordGuidanceProgress])
+
+  const finishOnboardingPreferencesClose = useCallback(() => {
+    setKeepOnboardingPreferencesContent(false)
+  }, [])
 
   function handlePointerDown(event: PointerEvent<HTMLElement>) {
     if (isInteractiveTarget(event.target)) {
@@ -236,26 +267,29 @@ export function AppShell() {
     }
   }
 
-  const activeSurface: GuidanceSurface = openPanel ?? activeScreen.id
+  const activeSurface: GuidanceSurface = effectiveOpenPanel ?? activeScreen.id
 
   return (
     <div className={styles.shell}>
       <header className={styles.header}>
-        <div>
-          <Eyebrow>{settings?.displayName ? `${t('app.name')} · ${settings.displayName}` : t('app.name')}</Eyebrow>
-          <h1>{t(activeScreen.titleKey)}</h1>
-        </div>
-        <div aria-live="polite" className={styles.screenMarker}>
-          <span className={styles.screenCount}>{activeScreenIndex + 1} / {PRIMARY_SCREENS.length}</span>
-          <div aria-hidden="true" className={styles.position}>
-            {PRIMARY_SCREENS.map((screen, index) => (
-              <span
-                className={index === activeScreenIndex ? styles.positionDotActive : styles.positionDot}
-                key={screen.id}
-              />
-            ))}
-          </div>
-        </div>
+        <span className="sr-only">
+          {settings?.displayName ? `${t('app.name')} · ${settings.displayName}` : t('app.name')}
+        </span>
+        <h1 className="sr-only">{t(activeScreen.titleKey)}</h1>
+        <nav aria-label={t('nav.primary')} className={styles.primaryTabs}>
+          {PRIMARY_SCREENS.map((screen, index) => (
+            <button
+              aria-current={index === activeScreenIndex ? 'page' : undefined}
+              className={index === activeScreenIndex ? styles.primaryTabActive : styles.primaryTab}
+              data-no-swipe
+              key={screen.id}
+              type="button"
+              onClick={() => settleOnScreen(index)}
+            >
+              {t(screen.navKey)}
+            </button>
+          ))}
+        </nav>
       </header>
 
       <main
@@ -294,31 +328,48 @@ export function AppShell() {
         </div>
       </main>
 
+      <div aria-live="polite" className={styles.screenMarker}>
+        <span className="sr-only">{activeScreenIndex + 1} / {PRIMARY_SCREENS.length}</span>
+        <div aria-hidden="true" className={styles.position}>
+          {PRIMARY_SCREENS.map((screen, index) => (
+            <span
+              className={index === activeScreenIndex ? styles.positionDotActive : styles.positionDot}
+              key={screen.id}
+            />
+          ))}
+        </div>
+      </div>
+
       <nav aria-label={t('nav.utilities')} className={styles.floatingMenu}>
-        <button className={styles.menuButton} type="button" onClick={() => setOpenPanel('settings')}>
-          <SettingsIcon />
-          <span>{t('nav.settings')}</span>
-        </button>
         <button className={styles.menuButton} type="button" onClick={() => setOpenPanel('history')}>
           <HistoryIcon />
           <span>{t('nav.history')}</span>
+        </button>
+        <button className={styles.menuButton} type="button" onClick={() => setOpenPanel('settings')}>
+          <SettingsIcon />
+          <span>{t('nav.settings')}</span>
         </button>
       </nav>
 
       <BottomSheetModal
         closeLabel={t('settings.close')}
-        open={openPanel === 'settings'}
-        title={t('screen.settings.title')}
+        dismissible={!showOnboardingPreferences}
+        open={effectiveOpenPanel === 'settings'}
+        title={t(showOnboardingPreferences ? 'guidance.preferences.title' : 'screen.settings.title')}
+        onAfterClose={finishOnboardingPreferencesClose}
         onOpenChange={(open) => setOpenPanel(open ? 'settings' : null)}
       >
         <Suspense fallback={<div className="card">{t('app.loadingScreen')}</div>}>
-          <SettingsScreen />
+          <SettingsScreen
+            onboarding={showOnboardingPreferences}
+            onPreferencesSaved={completeOnboardingPreferences}
+          />
         </Suspense>
       </BottomSheetModal>
 
       <BottomSheetModal
         closeLabel={t('history.close')}
-        open={openPanel === 'history'}
+        open={effectiveOpenPanel === 'history'}
         title={t('forecast.history.title')}
         onOpenChange={(open) => setOpenPanel(open ? 'history' : null)}
       >

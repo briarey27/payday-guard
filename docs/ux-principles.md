@@ -116,8 +116,11 @@ home screen. Many users do not know this browser capability exists.
 
 ## 13. Onboarding and feature guidance
 
-First-launch animation should be brief, calm, and separate from the required
-financial setup form. Existing users must not receive first-launch onboarding
+First-launch animation should be brief and calm, then remain on its completed
+state until the user explicitly starts. Before the required financial setup
+form appears, the user must choose a language and light/dark theme in a focused,
+non-dismissible step. This prevents the setup form from appearing in an
+unfamiliar language. Existing users must not receive first-launch onboarding
 after a routine application update.
 
 Feature coachmarks must explain one idea at a time, point to the actual UI

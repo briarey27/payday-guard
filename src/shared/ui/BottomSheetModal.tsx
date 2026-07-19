@@ -6,7 +6,9 @@ import styles from './BottomSheetModal.module.css'
 interface BottomSheetModalProps extends PropsWithChildren {
   backdropLabel?: string
   closeLabel?: string
+  dismissible?: boolean
   open: boolean
+  onAfterClose?: () => void
   onOpenChange: (open: boolean) => void
   title: string
 }
@@ -27,7 +29,9 @@ export function BottomSheetModal({
   backdropLabel = 'Close modal backdrop',
   children,
   closeLabel = 'Close',
+  dismissible = true,
   open,
+  onAfterClose,
   onOpenChange,
   title,
 }: BottomSheetModalProps) {
@@ -80,10 +84,11 @@ export function BottomSheetModal({
       setDragOffset(0)
       setIsDragging(false)
       dragStartY.current = null
+      onAfterClose?.()
     }, SHEET_ANIMATION_MS)
 
     return () => window.clearTimeout(timeout)
-  }, [open])
+  }, [onAfterClose, open])
 
   useEffect(() => {
     if (!isRendered) {
@@ -99,7 +104,7 @@ export function BottomSheetModal({
     sheet?.focus({ preventScroll: true })
 
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && dismissible) {
         event.preventDefault()
         onOpenChange(false)
         return
@@ -135,7 +140,7 @@ export function BottomSheetModal({
 
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [isRendered, onOpenChange, open])
+  }, [dismissible, isRendered, onOpenChange, open])
 
   useEffect(() => {
     if (!isRendered) {
@@ -165,6 +170,10 @@ export function BottomSheetModal({
   const renderedSheetState = open ? sheetState : 'closing'
 
   function close() {
+    if (!dismissible) {
+      return
+    }
+
     setDragOffset(0)
     setIsDragging(false)
     setSheetState('closing')
@@ -173,6 +182,10 @@ export function BottomSheetModal({
   }
 
   function handlePointerDown(event: PointerEvent<HTMLButtonElement>) {
+    if (!dismissible) {
+      return
+    }
+
     dragStartY.current = event.clientY
     setIsDragging(true)
     event.currentTarget.setPointerCapture?.(event.pointerId)
@@ -201,7 +214,11 @@ export function BottomSheetModal({
 
   return createPortal(
     <div className={styles.root} data-state={renderedSheetState}>
-      <button aria-label={backdropLabel} className={styles.backdrop} type="button" onClick={close} />
+      {dismissible ? (
+        <button aria-label={backdropLabel} className={styles.backdrop} type="button" onClick={close} />
+      ) : (
+        <div aria-hidden="true" className={styles.backdrop} />
+      )}
       <section
         ref={sheetRef}
         aria-labelledby={titleId}
@@ -213,21 +230,25 @@ export function BottomSheetModal({
         tabIndex={-1}
       >
         <header className={styles.header}>
-          <button
-            aria-label="Drag down to close"
-            className={styles.dragHandle}
-            tabIndex={-1}
-            type="button"
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerUp}
-          >
-            <span aria-hidden="true" className={styles.handleBar} />
-          </button>
+          {dismissible ? (
+            <button
+              aria-label="Drag down to close"
+              className={styles.dragHandle}
+              tabIndex={-1}
+              type="button"
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
+            >
+              <span aria-hidden="true" className={styles.handleBar} />
+            </button>
+          ) : null}
           <div className={styles.titleRow}>
             <h3 className={styles.title} id={titleId}>{title}</h3>
-            <button aria-label={closeLabel} className={styles.closeButton} type="button" onClick={close}>x</button>
+            {dismissible ? (
+              <button aria-label={closeLabel} className={styles.closeButton} type="button" onClick={close}>×</button>
+            ) : null}
           </div>
         </header>
         <div className={styles.content}>{children}</div>

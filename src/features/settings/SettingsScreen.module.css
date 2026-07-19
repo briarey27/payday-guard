@@ -79,6 +79,12 @@
     var(--color-bg-soft);
 }
 
+.onboardingPreferencesForm {
+  display: grid;
+  gap: 1rem;
+  padding: 0.15rem 0 0;
+}
+
 .preferencesIntro {
   display: flex;
   align-items: start;

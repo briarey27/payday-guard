@@ -11,11 +11,11 @@
 .input {
   width: 100%;
   border: 1px solid var(--color-border-strong);
-  border-radius: 0.75rem;
+  border-radius: 1rem;
   background: var(--color-bg-soft);
   color: var(--color-text);
-  min-height: 2.7rem;
-  padding: 0.65rem 0.75rem;
+  min-height: 3rem;
+  padding: 0.7rem 0.85rem;
 }
 
 .hint {

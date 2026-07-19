@@ -4,6 +4,8 @@ import type {
 } from '@/features/guidance/guidance-types'
 import {
   guidanceProgressId,
+  ONBOARDING_PREFERENCES_MILESTONE_ID,
+  ONBOARDING_PREFERENCES_MILESTONE_VERSION,
   SAFE_LIMIT_CAMPAIGN_ID,
   SAFE_LIMIT_CAMPAIGN_VERSION,
   SETUP_COMPLETED_MILESTONE_ID,
@@ -11,6 +13,8 @@ import {
   WELCOME_CAMPAIGN_ID,
   WELCOME_CAMPAIGN_VERSION,
 } from '@/shared/guidance'
+
+import type { GuidanceProgress } from '@/domain/types'
 
 export const GUIDANCE_CAMPAIGNS: GuidanceCampaign[] = [
   {
@@ -68,4 +72,27 @@ export function selectNextGuidanceCampaign(
       !completedIds.has(guidanceProgressId(campaign.id, campaign.version)) &&
       isCampaignEligible(campaign, context)
     )) ?? null
+}
+
+export function needsOnboardingPreferences(
+  progress: GuidanceProgress[],
+  setupIncomplete: boolean,
+) {
+  if (!setupIncomplete) {
+    return false
+  }
+
+  const completedIds = new Set(
+    progress
+      .filter((entry) => entry.status === 'completed')
+      .map((entry) => entry.id),
+  )
+
+  return (
+    completedIds.has(guidanceProgressId(WELCOME_CAMPAIGN_ID, WELCOME_CAMPAIGN_VERSION)) &&
+    !completedIds.has(guidanceProgressId(
+      ONBOARDING_PREFERENCES_MILESTONE_ID,
+      ONBOARDING_PREFERENCES_MILESTONE_VERSION,
+    ))
+  )
 }

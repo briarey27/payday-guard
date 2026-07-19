@@ -5,7 +5,7 @@ import { appStoreSelectors } from '@/app/state/app-store.selectors'
 import type { FinancialCheckpoint } from '@/domain/types'
 import { getVisibleForecastDays } from '@/features/forecast/lib/forecast-screen-model'
 import { useI18n } from '@/shared/i18n/useI18n'
-import { diffInCalendarDays, formatDateForDisplay } from '@/shared/lib/date'
+import { formatDateForDisplay } from '@/shared/lib/date'
 import { formatAmount } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { Screen } from '@/shared/ui/Screen'
@@ -24,6 +24,7 @@ export function ForecastScreen() {
   const isSaving = useAppStore(appStoreSelectors.isSaving)
   const { intlLocale, t } = useI18n()
   const [correctionAmount, setCorrectionAmount] = useState('')
+  const [isCorrectionOpen, setIsCorrectionOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
 
   const checkpointLookup = useMemo(
@@ -60,99 +61,99 @@ export function ForecastScreen() {
 
     await addBalanceCorrection({ amount, reason: 'manual_correction' })
     setCorrectionAmount('')
+    setIsCorrectionOpen(false)
     setNotice(t('message.balanceUpdated'))
   }
 
   return (
     <Screen>
-      <section className={styles.summaryGrid}>
-        <article className={styles.summaryCard}>
-          <Eyebrow>{t('forecast.windowEnd')}</Eyebrow>
-          <h3>{formatDateForDisplay(snapshot.planningWindow.endDate, intlLocale)}</h3>
-          <p>{t(`enum.planningMode.${snapshot.planningWindow.mode}`)}</p>
-        </article>
-        <article className={styles.summaryCard}>
-          <Eyebrow>{t('forecast.firstRiskyDay')}</Eyebrow>
-          <h3>{snapshot.firstRiskyDate ? formatDateForDisplay(snapshot.firstRiskyDate, intlLocale) : t('common.none')}</h3>
-          <p>{t(`enum.riskLevel.${snapshot.riskLevel}`)}</p>
-        </article>
+      <section className={styles.balanceSummary}>
+        <div className={styles.balanceHeading}>
+          <Eyebrow>{t('today.balance.eyebrow')}</Eyebrow>
+          <span className={styles.confidencePill}>
+            <span aria-hidden="true" />
+            {t('today.balance.confidence', {
+              confidence: t(`enum.balanceConfidence.${snapshot.balanceConfidence}`),
+            })}
+          </span>
+        </div>
+        <strong className={styles.balanceValue}>{formatAmount(snapshot.currentBalance, intlLocale)}</strong>
+        <p>{t('today.protected.minimumSurplus', { amount: formatAmount(snapshot.minProjectedSurplus, intlLocale) })}</p>
+        <span className="sr-only">{t(`enum.planningMode.${snapshot.planningWindow.mode}`)}</span>
       </section>
 
       {notice ? <p className={styles.notice}>{notice}</p> : null}
 
-      <ol className={styles.timeline}>
-        {visibleDays.map((day, index) => {
-          const dayCheckpoints = [...new Set(day.checkpointIds)]
-            .map((id) => checkpointLookup.get(id))
-            .filter((checkpoint): checkpoint is FinancialCheckpoint => Boolean(checkpoint))
-          const nextDay = visibleDays[index + 1]
-          const intervalDays = nextDay ? Math.max(0, diffInCalendarDays(nextDay.date, day.date) - 1) : 0
+      <section className={styles.timelineCard}>
+        <header className={styles.timelineHeader}>
+          <h2>{t('forecast.toWindowEnd')}</h2>
+          <span>{t('today.hero.days', { count: snapshot.planningWindow.daysUntilEnd })}</span>
+        </header>
+        <ol className={styles.timeline}>
+          {visibleDays.map((day) => {
+            const dayCheckpoints = [...new Set(day.checkpointIds)]
+              .map((id) => checkpointLookup.get(id))
+              .filter((checkpoint): checkpoint is FinancialCheckpoint => Boolean(checkpoint))
+            const dayDelta = day.inflowsTotal - day.outflowsTotal - day.optionalExpensesTotal
 
-          return (
-            <li key={day.date}>
-              <article className={`${styles.eventDay} ${day.isRisky ? styles.eventDayRisky : ''}`}>
-                <header className={styles.eventHeader}>
-                  <strong>{formatDateForDisplay(day.date, intlLocale)}</strong>
-                  <div className={styles.endingBalance}>
-                    <span>{t('forecast.balanceAfterEvents')}</span>
-                    <strong>{formatAmount(day.endingBalance, intlLocale)}</strong>
+            return (
+              <li className={day.isRisky ? styles.timelineItemRisky : styles.timelineItem} key={day.date}>
+                <span aria-hidden="true" className={styles.timelineDot} />
+                <div className={styles.timelineCopy}>
+                  <div className={styles.timelineMeta}>
+                    <strong>{formatDateForDisplay(day.date, intlLocale)}</strong>
+                    <span>{dayDelta > 0 ? '+' : dayDelta < 0 ? '−' : ''}{formatAmount(Math.abs(dayDelta), intlLocale)}</span>
                   </div>
-                </header>
-
-                {dayCheckpoints.length > 0 ? (
-                  <ul className={styles.movementList}>
-                    {dayCheckpoints.map((checkpoint) => (
-                      <li className={styles.movement} key={checkpoint.id}>
-                        <div className={styles.movementCopy}>
-                          <strong>{checkpoint.title}</strong>
-                          <span>{t(`enum.effect.${checkpoint.effect}`)}</span>
-                        </div>
-                        <span className={`${styles.movementAmount} ${checkpoint.effect === 'inflow' ? styles.inflow : checkpoint.effect === 'outflow' ? styles.outflow : styles.reserveAmount}`}>
-                          {checkpoint.effect === 'inflow' ? '+' : checkpoint.effect === 'outflow' ? '−' : ''}{formatAmount(checkpoint.amount, intlLocale)}
-                        </span>
-                        {checkpoint.effect !== 'target_reserve' ? (
-                          <div className={styles.actions}>
-                            <Button disabled={isSaving} variant="ghost" onClick={() => void completeNow(checkpoint, day.date)}>
+                  {dayCheckpoints.length > 0 ? (
+                    <div className={styles.checkpointStack}>
+                      {dayCheckpoints.map((checkpoint) => (
+                        <div className={styles.checkpointLine} key={checkpoint.id}>
+                          <span>{checkpoint.title}</span>
+                          {checkpoint.effect !== 'target_reserve' ? (
+                            <Button
+                              className={styles.completeButton}
+                              disabled={isSaving}
+                              variant="ghost"
+                              onClick={() => void completeNow(checkpoint, day.date)}
+                            >
                               {t('forecast.completeNow')}
                             </Button>
-                          </div>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p>{t('forecast.baselineDay')}</p>
-                )}
-
-                {day.optionalExpensesTotal > 0 ? (
-                  <p>{t('forecast.exactExpenses', { amount: formatAmount(day.optionalExpensesTotal, intlLocale) })}</p>
-                ) : null}
-              </article>
-
-              {nextDay ? (
-                <div className={styles.interval}>
-                  <span>
-                    <strong>{formatAmount(snapshot.dailySafeLimit, intlLocale)}</strong>
-                    {' · '}
-                    {t('forecast.daysBetween', { count: intervalDays })}
-                  </span>
+                          ) : null}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className={styles.baseline}>{t('forecast.baselineDay')}</span>
+                  )}
                 </div>
-              ) : null}
-            </li>
-          )
-        })}
-      </ol>
+                <strong className={styles.timelineBalance}>{formatAmount(day.endingBalance, intlLocale)}</strong>
+              </li>
+            )
+          })}
+        </ol>
+      </section>
 
-      <form className={`card ${styles.correctionForm}`} onSubmit={submitCorrection}>
-        <Eyebrow>{t('today.correction.eyebrow')}</Eyebrow>
-        <h3>{t('today.correction.title')}</h3>
-        <TextInput
-          inputMode="decimal"
-          label={t('today.correction.placeholder')}
-          value={correctionAmount}
-          onChange={(event) => setCorrectionAmount(event.target.value)}
-        />
-        <Button disabled={isSaving} type="submit">{t('today.correction.update')}</Button>
+      <form className={styles.correctionCard} onSubmit={submitCorrection}>
+        <div className={styles.correctionHeading}>
+          <div>
+            <h3>{t('today.correction.confirmTitle')}</h3>
+            <p>{t('today.correction.confirmHint')}</p>
+          </div>
+          <Button type="button" onClick={() => setIsCorrectionOpen((current) => !current)}>
+            {t('today.correction.updateShort')}
+          </Button>
+        </div>
+        {isCorrectionOpen ? (
+          <div className={styles.correctionFields}>
+            <TextInput
+              inputMode="decimal"
+              label={t('today.correction.placeholder')}
+              value={correctionAmount}
+              onChange={(event) => setCorrectionAmount(event.target.value)}
+            />
+            <Button disabled={isSaving} type="submit">{t('today.correction.update')}</Button>
+          </div>
+        ) : null}
       </form>
     </Screen>
   )

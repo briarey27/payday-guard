@@ -1,6 +1,6 @@
 .button {
   border: 0;
-  border-radius: 999px;
+  border-radius: 1rem;
   cursor: pointer;
   min-height: 2.75rem;
   padding: 0.7rem 1rem;
@@ -22,8 +22,8 @@
 }
 
 .primary {
-  background: var(--color-primary);
-  color: var(--color-on-primary);
+  background: #17221e;
+  color: #fff;
 }
 
 .secondary {

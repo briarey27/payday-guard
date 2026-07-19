@@ -21,47 +21,55 @@ export function UpcomingCheckpointsCard({
   upcomingCheckpoints,
 }: UpcomingCheckpointsCardProps) {
   const { intlLocale, t } = i18n
+  const checkpoint = upcomingCheckpoints[0]
 
   return (
-    <article className="card">
+    <article className={styles.upcomingCard}>
       <Eyebrow>{t('today.upcoming.eyebrow')}</Eyebrow>
-      {upcomingCheckpoints.length === 0 ? (
+      {!checkpoint ? (
         <p>{t('today.upcoming.empty')}</p>
       ) : (
-        <ul className={styles.plainList}>
-          {upcomingCheckpoints.map((checkpoint) => {
-            const occurrenceDate = upcomingCheckpointActions.getOccurrenceDate(checkpoint)
-            const canPayNow = (
-              checkpoint.effect === 'outflow' &&
-              checkpoint.recurrence === 'monthly' &&
-              occurrenceDate !== null
-            )
+        (() => {
+          const occurrenceDate = upcomingCheckpointActions.getOccurrenceDate(checkpoint)
+          const canPayNow = (
+            checkpoint.effect === 'outflow' &&
+            checkpoint.recurrence === 'monthly' &&
+            occurrenceDate !== null
+          )
 
-            return (
-              <li key={checkpoint.id}>
+          return (
+            <div className={styles.upcomingMain}>
+              <div>
                 <strong>{checkpoint.title}</strong>
-                <span>{describeCheckpointDate(checkpoint, t, intlLocale)}</span>
-                {occurrenceDate ? (
-                  <span>
-                    {t('today.upcoming.nextOccurrence', {
+                <span className={styles.upcomingDate}>
+                  {describeCheckpointDate(checkpoint, t, intlLocale)}
+                  {occurrenceDate ? (
+                    <> · {t('today.upcoming.nextOccurrence', {
                       date: formatDateForDisplay(occurrenceDate, intlLocale),
-                    })}
-                  </span>
-                ) : null}
-                <span>{formatAmount(checkpoint.amount, intlLocale)}</span>
-                {canPayNow ? (
-                  <Button
-                    disabled={isSaving}
-                    variant="secondary"
-                    onClick={() => void upcomingCheckpointActions.payNow(checkpoint)}
-                  >
-                    {t('today.upcoming.payNow')}
-                  </Button>
-                ) : null}
-              </li>
-            )
-          })}
-        </ul>
+                    })}</>
+                  ) : null}
+                </span>
+              </div>
+              <div className={styles.upcomingSide}>
+                <strong>
+                  {checkpoint.effect === 'outflow' ? '−' : checkpoint.effect === 'inflow' ? '+' : ''}
+                  {formatAmount(checkpoint.amount, intlLocale)}
+                </strong>
+                <span>{t('today.upcoming.protected')}</span>
+              </div>
+              {canPayNow ? (
+                <Button
+                  className={styles.upcomingPayNow}
+                  disabled={isSaving}
+                  variant="ghost"
+                  onClick={() => void upcomingCheckpointActions.payNow(checkpoint)}
+                >
+                  {t('today.upcoming.payNow')}
+                </Button>
+              ) : null}
+            </div>
+          )
+        })()
       )}
     </article>
   )

@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import { GUIDANCE_CAMPAIGNS, selectNextGuidanceCampaign } from '@/features/guidance/guidance-campaigns'
+import {
+  GUIDANCE_CAMPAIGNS,
+  needsOnboardingPreferences,
+  selectNextGuidanceCampaign,
+} from '@/features/guidance/guidance-campaigns'
 import {
   guidanceProgressId,
+  ONBOARDING_PREFERENCES_MILESTONE_ID,
+  ONBOARDING_PREFERENCES_MILESTONE_VERSION,
   SETUP_COMPLETED_MILESTONE_ID,
   SETUP_COMPLETED_MILESTONE_VERSION,
   WELCOME_CAMPAIGN_ID,
@@ -49,5 +55,34 @@ describe('guidance schedule', () => {
       progress,
       setupIncomplete: false,
     })).toBeNull()
+  })
+
+  it('requires preferences after welcome and before incomplete setup', () => {
+    const welcomeProgress = [{
+      id: guidanceProgressId(WELCOME_CAMPAIGN_ID, WELCOME_CAMPAIGN_VERSION),
+      campaignId: WELCOME_CAMPAIGN_ID,
+      version: WELCOME_CAMPAIGN_VERSION,
+      status: 'completed' as const,
+      shownAt: '2026-07-14T10:00:00.000Z',
+      updatedAt: '2026-07-14T10:00:00.000Z',
+    }]
+
+    expect(needsOnboardingPreferences(welcomeProgress, true)).toBe(true)
+    expect(needsOnboardingPreferences(welcomeProgress, false)).toBe(false)
+
+    expect(needsOnboardingPreferences([
+      ...welcomeProgress,
+      {
+        id: guidanceProgressId(
+          ONBOARDING_PREFERENCES_MILESTONE_ID,
+          ONBOARDING_PREFERENCES_MILESTONE_VERSION,
+        ),
+        campaignId: ONBOARDING_PREFERENCES_MILESTONE_ID,
+        version: ONBOARDING_PREFERENCES_MILESTONE_VERSION,
+        status: 'completed',
+        shownAt: '2026-07-14T10:01:00.000Z',
+        updatedAt: '2026-07-14T10:01:00.000Z',
+      },
+    ], true)).toBe(false)
   })
 })

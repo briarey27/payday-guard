@@ -19,6 +19,7 @@ import {
   recordGuidanceProgress,
   resetAppDataAndRecalculate,
   resolveCheckpointOccurrenceAndRecalculate,
+  resolveGoalContributionAndRecalculate,
   saveDailyCheckInAndRecalculate,
   simulatePurchaseWithPlan,
   type AppDataWithPlan,
@@ -159,6 +160,12 @@ export const useAppStore = create<AppStore>((set) => {
     resolveCheckpointOccurrence: async (input) => {
       await runMutation(() => resolveCheckpointOccurrenceAndRecalculate(input), {
         errorFallbackMessage: 'Unknown checkpoint occurrence update error',
+        onSuccess: { affordabilityResult: null },
+      })
+    },
+    resolveGoalContribution: async (input) => {
+      await runMutation(() => resolveGoalContributionAndRecalculate(input), {
+        errorFallbackMessage: 'Unknown savings contribution update error',
         onSuccess: { affordabilityResult: null },
       })
     },

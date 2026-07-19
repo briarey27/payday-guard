@@ -18,10 +18,12 @@ ordered panels:
 3. Events.
 
 All three panels stay mounted inside one horizontal track. The user moves
-between them with a left or right swipe: the track follows the finger and then
-smoothly settles on the selected panel. The header and floating menu do not
-move. The header shows both the panel name and its visible position, for example
-`Forecast · 2 / 3`.
+between them with a left or right swipe using native CSS scroll snapping: the
+track follows the finger with browser momentum and then settles on the selected
+panel. Swipes may begin on buttons or inside vertical scroll areas; the browser
+locks the gesture to its dominant axis, so taps and vertical scrolling keep
+their native behavior. The header and floating menu do not move. The header
+shows both the panel name and its visible position, for example `Forecast · 2 / 3`.
 
 A floating bottom menu is visible on every primary screen. It has exactly two
 actions:

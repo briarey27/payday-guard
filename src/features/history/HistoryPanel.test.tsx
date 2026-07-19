@@ -99,6 +99,7 @@ const store: AppStore = {
   recordGuidanceProgress: vi.fn(),
   resetAppData: vi.fn(),
   resolveCheckpointOccurrence: vi.fn(),
+  resolveGoalContribution: vi.fn(),
   saveDailyCheckIn: vi.fn(),
   settings: DEFAULT_SETTINGS,
   simulatePurchase: vi.fn(),
@@ -186,5 +187,51 @@ describe('HistoryPanel', () => {
 
     expect(screen.getByText('Jul 12, 2026 · Bonus · due Jul 14, 2026 · completed · 25,000')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Undo this action' })).toBeEnabled()
+  })
+
+  it('shows a goal contribution with its own fixed amount instead of the full goal total', () => {
+    const goal: FinancialCheckpoint = {
+      id: 'goal',
+      title: 'Emergency fund',
+      kind: 'saving_goal',
+      effect: 'target_reserve',
+      amount: 600,
+      date: '2026-12-20',
+      recurrence: 'none',
+      status: 'planned',
+      goal: { initialSavedAmount: 100 },
+      createdAt: '2026-07-01T00:00:00.000Z',
+      updatedAt: '2026-07-01T00:00:00.000Z',
+    }
+    const goalResolution: CheckpointOccurrenceResolution = {
+      id: 'goal:goal:2026-07-01',
+      checkpointId: goal.id,
+      occurrenceDate: '2026-07-01',
+      status: 'completed',
+      resolutionKind: 'goal_contribution',
+      amount: 83.34,
+      plannedDate: '2026-07-15',
+      resolvedAt: '2026-07-15T12:00:00.000Z',
+    }
+    store.financialCheckpoints = [goal]
+    store.checkpointOccurrenceResolutions = [goalResolution]
+    store.cashMovements = []
+    store.historyUndoEntries = [{
+      id: 'undo-goal-contribution',
+      action: 'checkpoint_occurrence_resolved',
+      entity: 'checkpointOccurrenceResolutions',
+      entityId: goalResolution.id,
+      sequence: 4,
+      createdAt: goalResolution.resolvedAt,
+    }]
+
+    render(
+      <LocaleProvider locale="en">
+        <HistoryPanel />
+      </LocaleProvider>,
+    )
+
+    expect(screen.getByText('Savings contribution')).toBeInTheDocument()
+    expect(screen.getByText('Jul 15, 2026 · Emergency fund · planned Jul 15, 2026 · completed · 83.34')).toBeInTheDocument()
   })
 })

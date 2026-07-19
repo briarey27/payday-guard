@@ -13,6 +13,8 @@
 
 .control {
   width: 100%;
+  min-width: var(--space-0);
+  max-width: 100%;
   min-height: var(--control-height-lg);
   border: var(--border-width) solid var(--color-border-strong);
   border-radius: var(--radius-md);
@@ -50,7 +52,6 @@
   border-color: var(--color-accent);
   border-radius: var(--radius-lg);
   padding-inline: var(--space-4);
-  font-size: var(--font-size-title);
   font-variant-numeric: tabular-nums;
   font-weight: var(--font-weight-bold);
 }

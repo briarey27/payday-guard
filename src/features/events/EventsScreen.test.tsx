@@ -1,9 +1,10 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AppStore } from '@/app/state/app-store.types'
 import { DEFAULT_SETTINGS } from '@/domain/constants'
+import { calculateFinancialSnapshot } from '@/domain/engine/calculation-engine'
 import type { FinancialCheckpoint } from '@/domain/types'
 import { EventsScreen } from '@/features/events/EventsScreen'
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider'
@@ -11,6 +12,7 @@ import { LocaleProvider } from '@/shared/i18n/LocaleProvider'
 const addCheckpoint = vi.fn()
 const deleteCheckpoint = vi.fn()
 const updateCheckpoint = vi.fn()
+const resolveGoalContribution = vi.fn()
 
 const rent: FinancialCheckpoint = {
   id: 'rent',
@@ -75,6 +77,7 @@ const store: AppStore = {
   recordGuidanceProgress: vi.fn(),
   resetAppData: vi.fn(),
   resolveCheckpointOccurrence: vi.fn(),
+  resolveGoalContribution,
   saveDailyCheckIn: vi.fn(),
   settings: DEFAULT_SETTINGS,
   simulatePurchase: vi.fn(),
@@ -102,6 +105,43 @@ describe('EventsScreen', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     store.financialCheckpoints = []
+    store.checkpointOccurrenceResolutions = []
+    store.snapshot = null
+  })
+
+  it('separates recurring income and payments without counting a reserve goal as a payment', () => {
+    store.financialCheckpoints = [
+      rent,
+      {
+        ...rent,
+        id: 'salary',
+        title: 'Salary',
+        kind: 'income',
+        effect: 'inflow',
+        amount: 160_000,
+      },
+      {
+        ...rent,
+        id: 'reserve-goal',
+        title: 'Reserve goal',
+        kind: 'saving_goal',
+        effect: 'target_reserve',
+        amount: 40_000,
+        recurrence: 'none',
+        date: '2026-08-18',
+        dayOfMonth: undefined,
+      },
+    ]
+
+    renderEvents()
+
+    const monthlySummary = screen.getByText('Monthly income').closest('section')
+    expect(monthlySummary).not.toBeNull()
+    expect(within(monthlySummary!).getByText('+160,000')).toBeInTheDocument()
+    expect(within(monthlySummary!).getByText('Monthly payments')).toBeInTheDocument()
+    expect(within(monthlySummary!).getByText('−95,000')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Active events' })).toBeInTheDocument()
+    expect(screen.queryByText('Protected')).not.toBeInTheDocument()
   })
 
   it('creates a monthly event from the dedicated screen', async () => {
@@ -130,6 +170,77 @@ describe('EventsScreen', () => {
       recurrence: 'monthly',
       title: 'Salary',
     })
+  })
+
+  it('creates a savings goal with an existing saved amount', async () => {
+    const user = userEvent.setup()
+    addCheckpoint.mockResolvedValue(undefined)
+
+    renderEvents()
+    await user.click(screen.getAllByRole('button', { name: 'Add event' })[0])
+    await screen.findByRole('dialog', { name: 'New event' })
+    await user.type(screen.getByLabelText('Title'), 'Emergency fund')
+    await user.type(screen.getByLabelText('Amount'), '600')
+    await user.selectOptions(screen.getByLabelText('Type'), 'target_reserve')
+    await user.type(screen.getByLabelText('Date'), '2026-12-20')
+    await user.clear(screen.getByLabelText('Already saved'))
+    await user.type(screen.getByLabelText('Already saved'), '100')
+    await user.click(screen.getByRole('button', { name: 'Create event' }))
+
+    expect(addCheckpoint).toHaveBeenCalledWith({
+      amount: 600,
+      date: '2026-12-20',
+      dayOfMonth: undefined,
+      effect: 'target_reserve',
+      goal: { initialSavedAmount: 100 },
+      kind: 'saving_goal',
+      recurrence: 'none',
+      title: 'Emergency fund',
+    })
+  })
+
+  it('shows goal progress and lets the user confirm the current contribution', async () => {
+    const user = userEvent.setup()
+    const goal: FinancialCheckpoint = {
+      id: 'goal',
+      title: 'Emergency fund',
+      kind: 'saving_goal',
+      effect: 'target_reserve',
+      amount: 600,
+      date: '2026-12-20',
+      recurrence: 'none',
+      status: 'planned',
+      goal: { initialSavedAmount: 100 },
+      createdAt: '2026-07-01T08:00:00.000Z',
+      updatedAt: '2026-07-01T08:00:00.000Z',
+    }
+    store.financialCheckpoints = [goal]
+    store.settings = { ...DEFAULT_SETTINGS, activePlanningTargetId: 'goal' }
+    store.snapshot = calculateFinancialSnapshot({
+      today: '2026-07-10',
+      checkpoints: [goal],
+      checkpointOccurrenceResolutions: [],
+      balanceCorrections: [{
+        id: 'balance',
+        amount: 1000,
+        dateTime: '2026-07-10T08:00:00.000Z',
+        reason: 'manual_correction',
+        createdAt: '2026-07-10T08:00:00.000Z',
+      }],
+      dailyCheckIns: [],
+      cashMovements: [],
+      optionalExpenses: [],
+      settings: store.settings,
+    })
+    resolveGoalContribution.mockResolvedValue(undefined)
+
+    renderEvents()
+
+    expect(screen.getByText('100 of 600')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: 'Progress for Emergency fund' })).toHaveAttribute('value', '100')
+    expect(screen.getByText(/Save 83.34 after income/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'I saved it' }))
+    expect(resolveGoalContribution).toHaveBeenCalledWith({ goalId: 'goal', status: 'completed' })
   })
 
   it('edits an existing event without changing its specific kind', async () => {

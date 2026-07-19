@@ -4,6 +4,11 @@ import {
   getDailyCheckInSpendAmount,
   normalizeDailyCheckIns,
 } from '@/domain/daily-check-ins'
+import {
+  getGoalContributionRequirement,
+  isGoalContributionResolution,
+  isSavingsGoal,
+} from '@/domain/goal-contributions'
 import type {
   BalanceConfidence,
   BalanceCorrection,
@@ -35,7 +40,8 @@ export const ENGINE_ASSUMPTIONS = [
   'The latest balance correction is the calculation anchor.',
   'Check-ins before the latest correction local date never affect the post-anchor estimate.',
   'Same-day correction and check-in ordering is determined by DailyCheckIn.recordedAt.',
-  'MVP protects only the target reserve referenced by settings.activePlanningTargetId.',
+  'MVP plans contributions only for the savings goal referenced by settings.activePlanningTargetId.',
+  'Savings contributions are scheduled only after mandatory payments remain covered.',
   'Overdue planned outflows stay protected and force riskLevel = danger until resolved.',
   'Completed cash movements after the latest correction immediately affect the balance estimate.',
   'Completed one-time checkpoints apply at their explicit resolution timestamp.',
@@ -50,6 +56,24 @@ export interface FinancialPlanInput {
   cashMovements?: CashMovement[]
   optionalExpenses: OptionalExpense[]
   settings?: Settings
+}
+
+export type GoalContributionDifficulty = 'feasible' | 'hard' | 'unfunded'
+
+export interface ActiveGoalContributionPlan {
+  goalId: string
+  title: string
+  targetAmount: number
+  targetDate: ISODateString
+  savedAmount: number
+  remainingAmount: number
+  progressPercent: number
+  period: ISODateString
+  periodCount: number
+  contributionAmount: number
+  contributionDate: ISODateString | null
+  status: 'planned' | 'completed' | 'skipped' | 'complete' | 'overdue'
+  difficulty: GoalContributionDifficulty
 }
 
 export type FinancialSnapshotInput = FinancialPlanInput
@@ -138,6 +162,7 @@ export interface CalculationSnapshot {
   shouldAskForBalanceCorrection: boolean
   planningWindow: PlanningWindow
   activeTargetReserve: CheckpointOccurrence | null
+  activeGoalContribution?: ActiveGoalContributionPlan | null
   overduePlannedOutflows: CheckpointOccurrence[]
   protectedAmount: number
   dailySafeLimit: number
@@ -603,6 +628,14 @@ export function getCurrentBalanceEstimate(input: FinancialPlanInput): BalanceEst
   const completedOccurrences = getCompletedOccurrencesAfterAnchor(occurrences, anchor, today)
   const completedInflows = completedOccurrences.filter((occurrence) => occurrence.effect === 'inflow')
   const completedOutflows = completedOccurrences.filter((occurrence) => occurrence.effect === 'outflow')
+  const completedGoalContributions = (input.checkpointOccurrenceResolutions ?? []).filter(
+    (resolution) =>
+      isGoalContributionResolution(resolution) &&
+      resolution.status === 'completed' &&
+      resolution.amount !== undefined &&
+      compareDateKeys(toDateKey(resolution.resolvedAt), today) <= 0 &&
+      isAfterTimestamp(resolution.resolvedAt, anchor.dateTime),
+  )
   const missedCheckInDates = getMissedCheckInDates(anchor, dailyCheckIns, exactOutflowsAfterAnchor, today)
   const confidence = getBalanceConfidence(anchor, dailyCheckIns, missedCheckInDates, today, settings)
 
@@ -610,6 +643,7 @@ export function getCurrentBalanceEstimate(input: FinancialPlanInput): BalanceEst
     anchor.amount +
     sumAmounts(completedInflows, (occurrence) => occurrence.amount) -
     sumAmounts(completedOutflows, (occurrence) => occurrence.amount) -
+    sumAmounts(completedGoalContributions, (resolution) => resolution.amount ?? 0) -
     sumAmounts(cashOutflowsAfterAnchor, (movement) => movement.amount) +
     sumAmounts(cashInflowsAfterAnchor, (movement) => movement.amount) -
     sumAmounts(eligibleCheckIns, (checkIn) => checkIn.estimatedSpendAmount) -
@@ -649,6 +683,7 @@ function getActiveTargetOccurrence(
     (occurrence) =>
       occurrence.checkpointId === settings.activePlanningTargetId &&
       occurrence.effect === 'target_reserve' &&
+      !isSavingsGoal(occurrence.source) &&
       occurrence.status === 'planned',
   )
 
@@ -799,6 +834,152 @@ function getWindowInflows(occurrences: CheckpointOccurrence[], today: ISODateStr
   )
 }
 
+function getActiveSavingsGoal(input: FinancialPlanInput, settings: Settings) {
+  if (!settings.activePlanningTargetId) {
+    return null
+  }
+
+  return input.checkpoints.find(
+    (checkpoint) =>
+      checkpoint.id === settings.activePlanningTargetId &&
+      checkpoint.status === 'planned' &&
+      checkpoint.date &&
+      isSavingsGoal(checkpoint),
+  ) ?? null
+}
+
+function getContributionDateChoice(input: {
+  today: ISODateString
+  targetDate: ISODateString
+  amount: number
+  balance: BalanceEstimate
+  settings: Settings
+  occurrences: CheckpointOccurrence[]
+  optionalExpenses: OptionalExpense[]
+  overdueProtectedTotal: number
+}) {
+  const periodEnd = minDateKey(getMonthEnd(input.today), input.targetDate)
+  const plannedInflows = getWindowInflows(input.occurrences, input.today, periodEnd)
+  const plannedOutflows = getWindowOutflows(input.occurrences, input.today, periodEnd)
+  const inflowDates = [...new Set(plannedInflows.map((occurrence) => occurrence.date))]
+    .sort(compareDateKeys)
+  const candidates = inflowDates.length > 0 ? inflowDates : [input.today]
+  const inflowLookup = buildLookup(plannedInflows)
+  const outflowLookup = buildLookup(plannedOutflows)
+  const optionalExpenseLookup = new Map<ISODateString, number>()
+
+  for (const expense of input.optionalExpenses) {
+    const date = toDateKey(expense.dateTime)
+    if (compareDateKeys(date, input.today) >= 0 && compareDateKeys(date, periodEnd) <= 0) {
+      optionalExpenseLookup.set(date, (optionalExpenseLookup.get(date) ?? 0) + expense.amount)
+    }
+  }
+
+  let rollingBalance = input.balance.amount
+  const baselineByDate = new Map<ISODateString, number>()
+
+  for (const date of listDateRange(input.today, periodEnd)) {
+    rollingBalance += sumAmounts(inflowLookup.get(date) ?? [], (occurrence) => occurrence.amount)
+    rollingBalance -= sumAmounts(outflowLookup.get(date) ?? [], (occurrence) => occurrence.amount)
+    rollingBalance -= optionalExpenseLookup.get(date) ?? 0
+    baselineByDate.set(date, rollingBalance)
+  }
+
+  const requiredFloor = input.settings.reserveBuffer + input.overdueProtectedTotal + input.amount
+  const affordableDate = candidates.find((candidate, index) => {
+    const nextIncomeDate = candidates[index + 1] ?? addDays(periodEnd, 1)
+
+    return listDateRange(candidate, periodEnd)
+      .filter((date) => compareDateKeys(date, nextIncomeDate) < 0)
+      .every((date) => (baselineByDate.get(date) ?? Number.NEGATIVE_INFINITY) >= requiredFloor)
+  })
+
+  return {
+    date: affordableDate ?? candidates.at(-1) ?? input.today,
+    affordable: affordableDate !== undefined,
+  }
+}
+
+function getActiveGoalContributionPlan(
+  input: FinancialPlanInput,
+  balance: BalanceEstimate,
+  occurrences: CheckpointOccurrence[],
+): ActiveGoalContributionPlan | null {
+  const settings = getSettings(input.settings)
+  const today = toDateKey(input.today)
+  const goal = getActiveSavingsGoal(input, settings)
+
+  if (!goal?.date) {
+    return null
+  }
+
+  const requirement = getGoalContributionRequirement(
+    goal,
+    input.checkpointOccurrenceResolutions ?? [],
+    today,
+  )
+  const overdueProtectedTotal = sumAmounts(
+    getOverduePlannedOutflows(input, today),
+    (occurrence) => occurrence.amount,
+  )
+  const needsDate = requirement.status === 'planned' || requirement.status === 'overdue'
+  const choice = needsDate && requirement.amount > 0
+    ? getContributionDateChoice({
+        today,
+        targetDate: compareDateKeys(goal.date, today) < 0 ? today : toDateKey(goal.date),
+        amount: requirement.amount,
+        balance,
+        settings,
+        occurrences,
+        optionalExpenses: input.optionalExpenses,
+        overdueProtectedTotal,
+      })
+    : null
+
+  return {
+    goalId: goal.id,
+    title: goal.title,
+    targetAmount: goal.amount,
+    targetDate: toDateKey(goal.date),
+    savedAmount: requirement.savedAmount,
+    remainingAmount: requirement.remainingAmount,
+    progressPercent: requirement.progressPercent,
+    period: requirement.period,
+    periodCount: requirement.periodCount,
+    contributionAmount: requirement.amount,
+    contributionDate: choice?.date ?? requirement.resolution?.plannedDate ?? null,
+    status: requirement.status,
+    difficulty: choice && !choice.affordable ? 'unfunded' : 'feasible',
+  }
+}
+
+function goalContributionToOccurrence(
+  plan: ActiveGoalContributionPlan | null,
+  goal: FinancialCheckpoint | null,
+): CheckpointOccurrence | null {
+  if (
+    !plan ||
+    !goal ||
+    !plan.contributionDate ||
+    plan.contributionAmount <= 0 ||
+    (plan.status !== 'planned' && plan.status !== 'overdue')
+  ) {
+    return null
+  }
+
+  return {
+    id: `${goal.id}:goal-contribution:${plan.period}`,
+    checkpointId: goal.id,
+    title: goal.title,
+    kind: 'saving_goal',
+    effect: 'outflow',
+    amount: plan.contributionAmount,
+    date: plan.contributionDate,
+    status: 'planned',
+    source: goal,
+  }
+}
+
 function getActiveTargetRequirement(
   activeTarget: CheckpointOccurrence | null,
   date: ISODateString,
@@ -923,7 +1104,11 @@ function getOneTimeCheckpointsInMonthlyPool(input: FinancialPlanInput, today: IS
   )
 }
 
-function getRecurringMonthlySummary(input: FinancialPlanInput, settings: Settings): RecurringMonthlySummary {
+function getRecurringMonthlySummary(
+  input: FinancialPlanInput,
+  settings: Settings,
+  activeGoalContribution: ActiveGoalContributionPlan | null = null,
+): RecurringMonthlySummary {
   const monthlyCheckpoints = getMonthlyCheckpoints(input)
   const incomeTotal = sumAmounts(
     monthlyCheckpoints.filter((checkpoint) => checkpoint.effect === 'inflow'),
@@ -933,7 +1118,7 @@ function getRecurringMonthlySummary(input: FinancialPlanInput, settings: Setting
     monthlyCheckpoints.filter((checkpoint) => checkpoint.effect === 'outflow'),
     (checkpoint) => checkpoint.amount,
   )
-  const targetReserveTotal = sumAmounts(
+  const legacyTargetReserveTotal = sumAmounts(
     monthlyCheckpoints.filter(
       (checkpoint) =>
         checkpoint.id === settings.activePlanningTargetId &&
@@ -941,6 +1126,12 @@ function getRecurringMonthlySummary(input: FinancialPlanInput, settings: Setting
         checkpoint.status === 'planned',
     ),
     (checkpoint) => checkpoint.amount,
+  )
+  const targetReserveTotal = legacyTargetReserveTotal + (
+    activeGoalContribution &&
+    (activeGoalContribution.status === 'planned' || activeGoalContribution.status === 'overdue')
+      ? activeGoalContribution.contributionAmount
+      : 0
   )
   const net = incomeTotal - outflowTotal - targetReserveTotal
 
@@ -957,6 +1148,7 @@ function getRecurringPeriodCap(
   input: FinancialPlanInput,
   settings: Settings,
   today: ISODateString,
+  activeGoalContribution: ActiveGoalContributionPlan | null,
 ): DailyLimitCap | null {
   const monthlyCheckpoints = getMonthlyCheckpoints(input)
   const monthlyInflows = monthlyCheckpoints.filter((checkpoint) => checkpoint.effect === 'inflow')
@@ -974,9 +1166,10 @@ function getRecurringPeriodCap(
     (checkpoint) =>
       checkpoint.id === settings.activePlanningTargetId &&
       checkpoint.effect === 'target_reserve' &&
+      !isSavingsGoal(checkpoint) &&
       checkpoint.status === 'planned',
   )
-  const monthlyNet = getRecurringMonthlySummary(input, settings).net
+  const monthlyNet = getRecurringMonthlySummary(input, settings, activeGoalContribution).net
   const currentMonthOneTimeNet =
     sumAmounts(oneTimeInflows, (checkpoint) => checkpoint.amount) -
     sumAmounts(oneTimeOutflows, (checkpoint) => checkpoint.amount) -
@@ -1134,12 +1327,18 @@ export function calculateSafeDailyLimit(input: FinancialPlanInput): SafeDailyLim
   const horizonDays = diffInCalendarDays(horizonEnd, today)
   const occurrences = buildCheckpointOccurrences(input, horizonDays)
   const activeTarget = getActiveTargetOccurrence(occurrences, settings, today)
+  const activeGoalContribution = getActiveGoalContributionPlan(input, balance, occurrences)
+  const activeGoal = getActiveSavingsGoal(input, settings)
+  const goalContributionOccurrence = goalContributionToOccurrence(activeGoalContribution, activeGoal)
   const overdueProtectedTotal = sumAmounts(
     getOverduePlannedOutflows(input, today),
     (occurrence) => occurrence.amount,
   )
   const inflows = getWindowInflows(occurrences, today, horizonEnd)
-  const outflows = getWindowOutflows(occurrences, today, horizonEnd)
+  const outflows = [
+    ...getWindowOutflows(occurrences, today, horizonEnd),
+    ...(goalContributionOccurrence ? [goalContributionOccurrence] : []),
+  ]
   const optionalExpenses = getFutureOptionalExpenses(input, today, horizonEnd)
   const prefixLiquidityCap = getPrefixLiquidityCap({
     today,
@@ -1164,7 +1363,7 @@ export function calculateSafeDailyLimit(input: FinancialPlanInput): SafeDailyLim
     outflows,
     optionalExpenses,
   })
-  const recurringPeriodCap = getRecurringPeriodCap(input, settings, today)
+  const recurringPeriodCap = getRecurringPeriodCap(input, settings, today, activeGoalContribution)
   const caps = [prefixLiquidityCap, activeTargetCap, recurringPeriodCap].filter(
     (cap): cap is DailyLimitCap => cap !== null,
   )
@@ -1186,6 +1385,9 @@ export function buildDailyForecast(input: FinancialPlanInput): DailyForecastItem
   const horizonDays = diffInCalendarDays(horizonEnd, today)
   const occurrences = buildCheckpointOccurrences(input, horizonDays)
   const activeTarget = getActiveTargetOccurrence(occurrences, settings, today)
+  const activeGoalContribution = getActiveGoalContributionPlan(input, balance, occurrences)
+  const activeGoal = getActiveSavingsGoal(input, settings)
+  const goalContributionOccurrence = goalContributionToOccurrence(activeGoalContribution, activeGoal)
   const overdueProtectedTotal = sumAmounts(
     getOverduePlannedOutflows(input, today),
     (occurrence) => occurrence.amount,
@@ -1202,7 +1404,10 @@ export function buildDailyForecast(input: FinancialPlanInput): DailyForecastItem
     activeTarget,
     overdueProtectedTotal,
     inflows: getWindowInflows(occurrences, today, horizonEnd),
-    outflows: getWindowOutflows(occurrences, today, horizonEnd),
+    outflows: [
+      ...getWindowOutflows(occurrences, today, horizonEnd),
+      ...(goalContributionOccurrence ? [goalContributionOccurrence] : []),
+    ],
     optionalExpenses: getFutureOptionalExpenses(input, today, horizonEnd),
   })
 }
@@ -1235,7 +1440,10 @@ export function getRiskState(input: FinancialPlanInput): RiskState {
   const dangerReasons: string[] = []
   const dailyLimit = calculateSafeDailyLimit(input)
   const hasRecurringIncome = hasMonthlyRecurringIncome(input)
-  const recurringMonthly = getRecurringMonthlySummary(input, settings)
+  const horizonDays = diffInCalendarDays(getCalculationHorizonEnd(input), today)
+  const occurrences = buildCheckpointOccurrences(input, horizonDays)
+  const activeGoalContribution = getActiveGoalContributionPlan(input, balance, occurrences)
+  const recurringMonthly = getRecurringMonthlySummary(input, settings, activeGoalContribution)
 
   if (balance.setupIncomplete) {
     dangerReasons.push('Current balance is missing.')
@@ -1257,6 +1465,10 @@ export function getRiskState(input: FinancialPlanInput): RiskState {
 
   if (overduePlannedOutflows.length > 0) {
     dangerReasons.push('An overdue planned payment needs resolution.')
+  }
+
+  if (activeGoalContribution?.difficulty === 'unfunded') {
+    warningReasons.push('The current savings contribution does not fit after mandatory payments.')
   }
 
   if (dailyLimit.amount < settings.lowDailyThreshold) {
@@ -1287,13 +1499,29 @@ export function createFinancialPlan(input: FinancialPlanInput): CalculationSnaps
   const activeTargetReserve = getActiveTargetOccurrence(occurrences, settings, today)
   const overduePlannedOutflows = getOverduePlannedOutflows(input, today)
   const dailyLimit = calculateSafeDailyLimit(input)
+  const activeGoalContributionBase = getActiveGoalContributionPlan(input, balance, occurrences)
+  const activeGoalContribution = activeGoalContributionBase
+    ? {
+        ...activeGoalContributionBase,
+        difficulty: activeGoalContributionBase.difficulty === 'feasible' &&
+          activeGoalContributionBase.status !== 'complete' &&
+          dailyLimit.amount < settings.lowDailyThreshold
+          ? 'hard' as const
+          : activeGoalContributionBase.difficulty,
+      }
+    : null
   const forecast = buildDailyForecast(input)
   const riskState = getRiskState(input)
-  const recurringMonthly = getRecurringMonthlySummary(input, settings)
+  const recurringMonthly = getRecurringMonthlySummary(input, settings, activeGoalContribution)
+  const pendingGoalContribution = activeGoalContribution &&
+    (activeGoalContribution.status === 'planned' || activeGoalContribution.status === 'overdue')
+    ? activeGoalContribution.contributionAmount
+    : 0
   const protectedAmount =
     settings.reserveBuffer +
     sumAmounts(overduePlannedOutflows, (occurrence) => occurrence.amount) +
-    (activeTargetReserve ? activeTargetReserve.amount : 0)
+    (activeTargetReserve ? activeTargetReserve.amount : 0) +
+    pendingGoalContribution
 
   return {
     today,
@@ -1304,6 +1532,7 @@ export function createFinancialPlan(input: FinancialPlanInput): CalculationSnaps
     shouldAskForBalanceCorrection: balance.shouldAskForBalanceCorrection,
     planningWindow,
     activeTargetReserve,
+    activeGoalContribution,
     overduePlannedOutflows,
     protectedAmount,
     dailySafeLimit: dailyLimit.amount,

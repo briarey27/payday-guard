@@ -108,13 +108,24 @@ export function HistoryPanel() {
             return []
           }
 
+          const isGoalContribution = resolution.resolutionKind === 'goal_contribution'
+
           return [{
             id: resolution.id,
             undoEntity: 'checkpointOccurrenceResolutions' as const,
-            title: t('forecast.history.checkpointOccurrence'),
-            description: t('forecast.history.checkpointOccurrenceDescription', {
-              amount: formatAmount(checkpoint.amount, intlLocale),
-              occurrenceDate: formatDateForDisplay(resolution.occurrenceDate, intlLocale),
+            title: t(isGoalContribution
+              ? 'forecast.history.goalContribution'
+              : 'forecast.history.checkpointOccurrence'),
+            description: t(isGoalContribution
+              ? 'forecast.history.goalContributionDescription'
+              : 'forecast.history.checkpointOccurrenceDescription', {
+              amount: formatAmount(resolution.amount ?? checkpoint.amount, intlLocale),
+              occurrenceDate: formatDateForDisplay(
+                isGoalContribution
+                  ? resolution.plannedDate ?? resolution.occurrenceDate
+                  : resolution.occurrenceDate,
+                intlLocale,
+              ),
               resolvedDate: formatDateForDisplay(resolution.resolvedAt, intlLocale),
               status: t(`enum.status.${resolution.status}`),
               title: checkpoint.title,

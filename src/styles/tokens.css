@@ -15,11 +15,11 @@
   --font-weight-regular: 400;
   --font-weight-semibold: 700;
   --font-weight-bold: 800;
-  --font-size-caption: 0.75rem;
-  --font-size-body: 0.875rem;
-  --font-size-label: 1rem;
-  --font-size-title: 1.25rem;
-  --font-size-display: clamp(2.75rem, 13vw, 3.75rem);
+  --font-size-caption: 12px;
+  --font-size-body: 14px;
+  --font-size-label: 16px;
+  --font-size-title: 20px;
+  --font-size-display: 48px;
   --line-height-tight: 1;
   --line-height-heading: 1.15;
   --line-height-body: 1.4;
@@ -72,8 +72,8 @@
   --opacity-disabled: 0.58;
   --opacity-visible: 1;
   --brightness-hover: 0.96;
-  --tracking-caps: 0.08em;
-  --tracking-tight: -0.04em;
+  --tracking-caps: 1px;
+  --tracking-tight: -0.8px;
   --rotation-full: 1turn;
 
   --color-text: #17221e;

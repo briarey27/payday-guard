@@ -8,7 +8,6 @@ import { Typography } from '@/shared/ui/Typography'
 import styles from '../TodayScreen.module.css'
 
 interface TodaySetupFormProps {
-  actionErrorMessage: TodayScreenController['actionErrorMessage']
   i18n: TodayScreenController['i18n']
   isSaving: boolean
   notice: TodayScreenController['notice']
@@ -16,13 +15,12 @@ interface TodaySetupFormProps {
 }
 
 export function TodaySetupForm({
-  actionErrorMessage,
   i18n,
   isSaving,
   notice,
   setupForm,
 }: TodaySetupFormProps) {
-  const { localizeMessage, t } = i18n
+  const { t } = i18n
 
   return (
     <Surface as="form" className={styles.formGrid} elevation="elevated" padding="md" radius="lg" onSubmit={setupForm.submit}>
@@ -43,11 +41,6 @@ export function TodaySetupForm({
       {notice ? (
         <Notice tone="warning">
           <Typography tone="warning">{notice}</Typography>
-        </Notice>
-      ) : null}
-      {actionErrorMessage ? (
-        <Notice role="alert" tone="danger">
-          <Typography tone="danger">{localizeMessage(actionErrorMessage)}</Typography>
         </Notice>
       ) : null}
     </Surface>

@@ -23,6 +23,7 @@ import {
   WELCOME_CAMPAIGN_ID,
   WELCOME_CAMPAIGN_VERSION,
 } from '@/shared/guidance'
+import { createId } from '@/shared/lib/id'
 
 export class PaydayGuardDatabase extends Dexie {
   financialCheckpoints!: EntityTable<FinancialCheckpoint, 'id'>
@@ -168,7 +169,7 @@ export class PaydayGuardDatabase extends Dexie {
         .slice(0, 5)
         .map((entry, index) => ({
           ...entry,
-          id: crypto.randomUUID(),
+          id: createId(),
           sequence: Date.now() - index,
         }))
 
@@ -229,7 +230,7 @@ export class PaydayGuardDatabase extends Dexie {
         .slice(0, 5)
         .map((entry, index) => ({
           ...entry,
-          id: crypto.randomUUID(),
+          id: createId(),
           sequence: Date.now() - index,
         }))
 

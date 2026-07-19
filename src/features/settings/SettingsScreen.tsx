@@ -36,8 +36,7 @@ export function SettingsScreen({
           settingsForm={controller.settingsForm}
         />
         <SettingsFeedback
-          actionErrorMessage={controller.actionErrorMessage}
-          i18n={controller.i18n}
+          dismissNotice={controller.dismissNotice}
           notice={null}
         />
       </>
@@ -63,8 +62,7 @@ export function SettingsScreen({
       <SettingsBackupPanel backup={controller.backup} i18n={controller.i18n} />
       <SettingsResetPanel i18n={controller.i18n} isSaving={controller.isSaving} reset={controller.reset} />
       <SettingsFeedback
-        actionErrorMessage={controller.actionErrorMessage}
-        i18n={controller.i18n}
+        dismissNotice={controller.dismissNotice}
         notice={controller.notice}
       />
     </>

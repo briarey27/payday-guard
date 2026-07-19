@@ -28,6 +28,8 @@ Use this checklist before calling the check-in-first MVP done.
 
 - Confirm the primary screen order is Dashboard, Forecast, Events.
 - Drag left and right and confirm the panel follows the finger before settling.
+- Start swipes on a button and inside each vertical scroll area; confirm horizontal
+  movement changes panels while taps and vertical movement keep their normal behavior.
 - Confirm the header and floating menu do not move with the panel track.
 - Confirm mostly vertical gestures do not change screens.
 - Confirm swiping does not change the URL or browser history.

@@ -46,6 +46,7 @@ const store = {
   recordGuidanceProgress: vi.fn(),
   resetAppData: vi.fn(),
   resolveCheckpointOccurrence: vi.fn(),
+  resolveGoalContribution: vi.fn(),
   saveDailyCheckIn: vi.fn(),
   settings: DEFAULT_SETTINGS,
   simulatePurchase: vi.fn(),
@@ -62,7 +63,7 @@ vi.mock('@/app/state/app-store', () => ({
 }))
 
 function renderSettingsScreen(props: ComponentProps<typeof SettingsScreen> = {}) {
-  render(
+  return render(
     <LocaleProvider locale="en">
       <MemoryRouter>
         <SettingsScreen {...props} />
@@ -91,8 +92,8 @@ describe('SettingsScreen backup panel', () => {
   it('renders JSON backup actions and a separate read-only CSV export', () => {
     renderSettingsScreen()
 
-    expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite')
-    expect(screen.getByRole('alert')).toHaveAttribute('aria-live', 'assertive')
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     const panel = screen.getByRole('heading', { name: 'Export or import JSON' }).closest('article')
 
     expect(panel).not.toBeNull()
@@ -162,7 +163,7 @@ describe('SettingsScreen backup panel', () => {
   it('saves the display name and theme while keeping detailed mode unavailable', async () => {
     const user = userEvent.setup()
 
-    renderSettingsScreen()
+    const { container } = renderSettingsScreen()
 
     await user.type(screen.getByLabelText('Your name'), 'Alex')
     await user.click(screen.getByText('Dark'))
@@ -180,6 +181,9 @@ describe('SettingsScreen backup panel', () => {
         theme: 'dark',
       }))
     })
+    const status = screen.getByRole('status')
+    expect(status).toHaveTextContent('Settings saved.')
+    expect(container).not.toContainElement(status)
   })
 
   it('keeps engine rules in a collapsed additional settings section', async () => {

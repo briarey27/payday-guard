@@ -24,6 +24,7 @@ import type {
   CreateOptionalExpenseInput,
   PurchaseSimulationInput,
   ResolveCheckpointOccurrenceInput,
+  ResolveGoalContributionInput,
   SaveDailyCheckInInput,
   UpdateCategoryInput,
   UpdateCheckpointInput,
@@ -62,6 +63,7 @@ export interface AppStoreActions {
   addCheckpoint: (input: CreateCheckpointInput) => Promise<void>
   updateCheckpoint: (input: UpdateCheckpointInput) => Promise<void>
   resolveCheckpointOccurrence: (input: ResolveCheckpointOccurrenceInput) => Promise<void>
+  resolveGoalContribution: (input: ResolveGoalContributionInput) => Promise<void>
   deleteCheckpoint: (id: string) => Promise<void>
   addBalanceCorrection: (input: CreateBalanceCorrectionInput) => Promise<void>
   addCashMovement: (input: CreateCashMovementInput) => Promise<void>

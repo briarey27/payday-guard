@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -16,6 +16,8 @@ const addCheckpoint = vi.fn()
 const recordGuidanceProgress = vi.fn()
 const saveDailyCheckIn = vi.fn()
 const resolveCheckpointOccurrence = vi.fn()
+const resolveGoalContribution = vi.fn()
+const clearAffordabilityResult = vi.fn()
 
 const setupSnapshot = {
   activeTargetReserve: null,
@@ -66,7 +68,7 @@ const store: AppStore = {
   cashMovements: [],
   categories: [],
   checkpointOccurrenceResolutions: [],
-  clearAffordabilityResult: vi.fn(),
+  clearAffordabilityResult,
   dailyCheckIns: [],
   deleteCategory: vi.fn(),
   deleteCheckpoint: vi.fn(),
@@ -85,6 +87,7 @@ const store: AppStore = {
   recordGuidanceProgress,
   resetAppData: vi.fn(),
   resolveCheckpointOccurrence,
+  resolveGoalContribution,
   saveDailyCheckIn,
   settings: DEFAULT_SETTINGS,
   simulatePurchase: vi.fn(),
@@ -120,7 +123,7 @@ describe('TodayScreen setup', () => {
     recordGuidanceProgress.mockResolvedValue(undefined)
   })
 
-  it('saves first income and protected payment as monthly checkpoints', async () => {
+  it('saves first income and mandatory payment as monthly checkpoints', async () => {
     const user = userEvent.setup()
 
     const { container, rerender } = renderTodayScreen()
@@ -182,7 +185,7 @@ describe('TodayScreen setup', () => {
     )
 
     expect(screen.queryByText('Setup saved.')).not.toBeInTheDocument()
-    expect(container.querySelector('aside')?.className).toContain('todayAlertsIdle')
+    expect(container.querySelector('aside')).not.toBeInTheDocument()
   })
 })
 
@@ -211,22 +214,105 @@ describe('TodayScreen daily check-in', () => {
       createdAt: `${todayKey()}T20:00:00.000Z`,
       updatedAt: `${todayKey()}T20:00:00.000Z`,
     }]
+    store.financialCheckpoints = []
+  })
+
+  it('shows financial protection only when it covers at least one month of mandatory payments', () => {
+    store.snapshot = {
+      ...store.snapshot!,
+      minProjectedSurplus: 1000,
+      recurringMonthly: {
+        ...store.snapshot!.recurringMonthly,
+        outflowTotal: 30,
+      },
+    }
+
+    const { rerender } = renderTodayScreen()
+
+    expect(screen.getByLabelText('Your cushion covers about 33.3 months of mandatory payments')).toHaveTextContent('Cushion ≈33.3 mo.')
+    expect(screen.getByText('plan works')).toBeInTheDocument()
+    expect(screen.queryByText('Protected')).not.toBeInTheDocument()
+    expect(screen.queryByText('Until the next checkpoint')).not.toBeInTheDocument()
+
+    store.snapshot = {
+      ...store.snapshot,
+      minProjectedSurplus: 29.99,
+    }
+    rerender(
+      <LocaleProvider locale="en">
+        <MemoryRouter>
+          <TodayScreen />
+        </MemoryRouter>
+      </LocaleProvider>,
+    )
+
+    expect(screen.queryByText(/Your cushion covers/)).not.toBeInTheDocument()
+  })
+
+  it('keeps a persistent plan problem inside the hero card', () => {
+    store.financialCheckpoints = [{
+      id: 'rent',
+      title: 'Rent',
+      kind: 'rent',
+      effect: 'outflow',
+      amount: 500,
+      dayOfMonth: 26,
+      recurrence: 'monthly',
+      status: 'planned',
+      createdAt: '2026-07-01T00:00:00.000Z',
+      updatedAt: '2026-07-01T00:00:00.000Z',
+    }]
+    store.snapshot = {
+      ...store.snapshot!,
+      dailySafeLimit: 0,
+      dailySafeToSpend: 0,
+      dangerReasons: ['Projected balance turns negative on 2026-07-26.'],
+      firstNegativeDate: '2026-07-26',
+      firstRiskyDate: '2026-07-26',
+      forecast: [{
+        date: '2026-07-26',
+        startingBalance: 100,
+        inflowsTotal: 0,
+        outflowsTotal: 500,
+        optionalExpensesTotal: 0,
+        targetReserveRequired: 0,
+        overdueProtectedTotal: 0,
+        discretionarySpend: 0,
+        endingBalance: -400,
+        availableSurplus: -400,
+        projectedSurplus: -400,
+        checkpointIds: ['rent'],
+        isRisky: true,
+      }],
+      riskLevel: 'danger',
+    }
+
+    renderTodayScreen()
+
+    const issue = screen.getByText(/Short by 400 for “Rent”/)
+    const hero = screen.getByText('Safe to spend today').closest('article')
+
+    expect(hero).not.toBeNull()
+    expect(hero).toContainElement(issue)
+    expect(screen.queryByText('Monthly plan shortfall')).not.toBeInTheDocument()
   })
 
   it('shows a saved check-in and edits it instead of offering another new one', async () => {
     const user = userEvent.setup()
 
-    renderTodayScreen()
+    const { container } = renderTodayScreen()
 
     await user.click(screen.getByRole('button', { name: /Test a purchase/ }))
     expect(screen.getByLabelText('Purchase amount')).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite')
-    expect(screen.getByRole('alert')).toHaveAttribute('aria-live', 'assertive')
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Close purchase check' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Test a purchase' })).not.toBeInTheDocument())
     expect(screen.getByText("Today's check-in is saved")).toBeInTheDocument()
     expect(screen.getByText('Overspent by 5.')).toBeInTheDocument()
     expect(screen.queryByText('How did today go?')).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Edit check-in' }))
+    expect(screen.getByRole('dialog', { name: "Update today's check-in" })).toBeInTheDocument()
     const deltaInput = screen.getByLabelText('Roughly how much over?')
     await user.clear(deltaInput)
     await user.type(deltaInput, '10')
@@ -238,6 +324,57 @@ describe('TodayScreen daily check-in', () => {
       dailyLimitSnapshot: 20,
       deltaAmount: 10,
     })
+    const status = screen.getByRole('status')
+    expect(status).toHaveTextContent('Check-in saved.')
+    expect(container).not.toContainElement(status)
+  })
+
+  it('opens a new daily check-in in a modal and clears unfinished input after closing', async () => {
+    const user = userEvent.setup()
+    store.dailyCheckIns = []
+
+    renderTodayScreen()
+
+    const checkInCard = screen.getByText('How did today go?').closest('section')
+    expect(checkInCard).not.toBeNull()
+    expect(within(checkInCard as HTMLElement).getByRole('button', { name: 'Check in' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Spent less/ })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Check in' }))
+    expect(screen.getByRole('dialog', { name: 'How did today go?' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Spent less/ }))
+    const deltaInput = screen.getByLabelText('Roughly how much less?')
+    await user.clear(deltaInput)
+    await user.type(deltaInput, '15')
+    await user.click(screen.getByRole('button', { name: 'Close daily check-in' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'How did today go?' })).not.toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: 'Check in' }))
+    expect(screen.queryByLabelText('Roughly how much less?')).not.toBeInTheDocument()
+  })
+
+  it('selects the default zero and resets the purchase form after closing', async () => {
+    const user = userEvent.setup()
+
+    renderTodayScreen()
+
+    await user.click(screen.getByRole('button', { name: /Test a purchase/ }))
+    const amountInput = screen.getByLabelText('Purchase amount') as HTMLInputElement
+
+    fireEvent.focus(amountInput)
+    expect(amountInput.selectionStart).toBe(0)
+    expect(amountInput.selectionEnd).toBe(1)
+
+    await user.type(amountInput, '125')
+    expect(amountInput).toHaveValue('125')
+
+    await user.click(screen.getByRole('button', { name: 'Close purchase check' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Test a purchase' })).not.toBeInTheDocument())
+
+    expect(clearAffordabilityResult).toHaveBeenCalledOnce()
+
+    await user.click(screen.getByRole('button', { name: /Test a purchase/ }))
+    expect(screen.getByLabelText('Purchase amount')).toHaveValue('0')
   })
 
   it('saves a one-time income from the quick Dashboard action', async () => {
@@ -251,6 +388,7 @@ describe('TodayScreen daily check-in', () => {
     const moneyInButton = screen.getByRole('button', { name: 'Money in' })
     expect(moneyInButton).toHaveAttribute('aria-pressed', 'false')
     await user.click(moneyInButton)
+    expect(screen.getByRole('dialog', { name: 'Money in' })).toBeInTheDocument()
     expect(moneyInButton).toHaveAttribute('aria-pressed', 'true')
     const amountInput = screen.getByLabelText('Amount')
     expect(amountInput).not.toHaveFocus()
@@ -263,5 +401,24 @@ describe('TodayScreen daily check-in', () => {
       amount: 250,
       note: 'Refund',
     })
+  })
+
+  it('clears an unfinished one-time movement after the modal closes', async () => {
+    const user = userEvent.setup()
+
+    renderTodayScreen()
+
+    const moneyOutButton = screen.getByRole('button', { name: 'Money out' })
+    await user.click(moneyOutButton)
+    await user.type(screen.getByLabelText('Amount'), '75')
+    await user.type(screen.getByLabelText('Note (optional)'), 'Taxi')
+    await user.click(screen.getByRole('button', { name: 'Close money movement' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Money out' })).not.toBeInTheDocument())
+    expect(moneyOutButton).toHaveAttribute('aria-pressed', 'false')
+
+    await user.click(moneyOutButton)
+    expect(screen.getByLabelText('Amount')).toHaveValue('')
+    expect(screen.getByLabelText('Note (optional)')).toHaveValue('')
   })
 })

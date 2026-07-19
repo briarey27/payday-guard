@@ -142,7 +142,6 @@
   max-height: 44%;
   overflow-y: auto;
   overscroll-behavior-y: contain;
-  touch-action: pan-y;
 }
 
 .correctionHeading {

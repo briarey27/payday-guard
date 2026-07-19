@@ -9,7 +9,8 @@ buttons, fields, text styles, cards, badges, notices, or icons.
 `src/styles/tokens.css` is the source of truth for visual values:
 
 - Manrope is bundled locally from `src/assets/fonts`;
-- typography has five sizes and three weights;
+- typography has five fixed pixel-based sizes (12, 14, 16, 20, and 48 px) and
+  three weights;
 - colors are semantic and support light and dark themes;
 - spacing follows a four-pixel rhythm;
 - radii, control sizes, shadows, focus styles, and motion use named tokens.
@@ -25,6 +26,8 @@ of declaring colors, font sizes, font weights, spacing, or radii directly.
   loading state. `IconButton` is the accessible icon-only specialization.
 - `TextInput`, `Select`, `Checkbox`, `RadioGroup`, `Radio`, and `FileInput` own
   native form controls, labels, hints, errors, and accessibility attributes.
+  Text-entry controls use 20 px text and stay constrained to their parent width
+  even when their value is long.
 - `Surface` and `Card` own containers; `Badge` and `Notice` own compact and
   prominent status presentation.
 - `Stack`, `Inline`, `Divider`, and `ScrollArea` own recurring layout behavior.

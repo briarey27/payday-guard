@@ -50,6 +50,7 @@ export function AffordabilityForm({
         closeLabel={t('today.affordability.close')}
         open={isOpen}
         title={t('today.affordability.title')}
+        onAfterClose={purchaseForm.reset}
         onOpenChange={setIsOpen}
       >
         <form className={styles.affordabilitySheet} onSubmit={purchaseForm.submit}>
@@ -60,6 +61,11 @@ export function AffordabilityForm({
             variant="amount"
             value={purchaseForm.amount}
             onChange={(event) => purchaseForm.setAmount(event.target.value)}
+            onFocus={(event) => {
+              if (event.currentTarget.value === '0') {
+                event.currentTarget.select()
+              }
+            }}
           />
 
           {affordabilityResult ? (
@@ -71,7 +77,6 @@ export function AffordabilityForm({
                 elevation="card"
                 padding="md"
                 radius="lg"
-                role="status"
                 tone={affordabilityResult.isTechnicallyAffordable ? 'success' : 'danger'}
               >
                 <div>

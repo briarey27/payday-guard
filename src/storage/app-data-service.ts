@@ -29,6 +29,7 @@ import {
   getDailyCheckInId,
   getDailyCheckInSpendAmount,
 } from '@/domain/daily-check-ins'
+import { getGoalContributionResolutionId } from '@/domain/goal-contributions'
 import {
   exportBackupJson as exportLocalBackupJson,
   importBackupJson as importLocalBackupJson,
@@ -41,6 +42,7 @@ import { repositories } from '@/storage/repositories'
 import { appDatabase } from '@/storage/app-database'
 import { detectPreferredLocale } from '@/shared/i18n/locales'
 import { compareDateKeys, toDateKey, todayKey } from '@/shared/lib/date'
+import { createId } from '@/shared/lib/id'
 import { guidanceProgressId } from '@/shared/guidance'
 
 export interface AppDataWithPlan extends AppDataSnapshot {
@@ -63,6 +65,7 @@ export interface CreateCheckpointInput {
   recurrence: Recurrence
   status?: CheckpointStatus
   debt?: FinancialCheckpoint['debt']
+  goal?: FinancialCheckpoint['goal']
 }
 
 export interface UpdateCheckpointInput extends CreateCheckpointInput {
@@ -73,6 +76,12 @@ export interface UpdateCheckpointInput extends CreateCheckpointInput {
 export interface ResolveCheckpointOccurrenceInput {
   checkpointId: string
   occurrenceDate: ISODateString
+  status: CheckpointOccurrenceResolution['status']
+  resolvedAt?: string
+}
+
+export interface ResolveGoalContributionInput {
+  goalId: string
   status: CheckpointOccurrenceResolution['status']
   resolvedAt?: string
 }
@@ -153,7 +162,7 @@ async function pushHistoryUndoEntry(input: {
 }) {
   const entries = await repositories.historyUndoEntries.list()
   const entry: HistoryUndoEntry = {
-    id: crypto.randomUUID(),
+    id: createId(),
     action: input.action,
     entity: input.entity,
     entityId: input.entityId,
@@ -183,7 +192,7 @@ function buildCheckpointRecord(input: CreateCheckpointInput): FinancialCheckpoin
   const status = input.status ?? 'planned'
 
   return {
-    id: crypto.randomUUID(),
+    id: createId(),
     title: normalizeText(input.title),
     kind: input.kind,
     effect: input.effect,
@@ -193,6 +202,9 @@ function buildCheckpointRecord(input: CreateCheckpointInput): FinancialCheckpoin
     recurrence: input.recurrence,
     status,
     debt: input.kind === 'debt_payment' ? input.debt : undefined,
+    goal: input.kind === 'saving_goal'
+      ? { initialSavedAmount: Math.max(0, input.goal?.initialSavedAmount ?? 0) }
+      : undefined,
     resolvedAt: input.recurrence === 'none' && status === 'completed' ? timestamp : undefined,
     createdAt: timestamp,
     updatedAt: timestamp,
@@ -213,6 +225,9 @@ function buildUpdatedCheckpointRecord(current: FinancialCheckpoint, input: Updat
     recurrence: input.recurrence,
     status: input.status,
     debt: input.kind === 'debt_payment' ? input.debt ?? current.debt : undefined,
+    goal: input.kind === 'saving_goal'
+      ? { initialSavedAmount: Math.max(0, input.goal?.initialSavedAmount ?? current.goal?.initialSavedAmount ?? 0) }
+      : undefined,
     resolvedAt: input.recurrence === 'none' && input.status === 'completed'
       ? current.resolvedAt ?? timestamp
       : undefined,
@@ -224,7 +239,7 @@ function buildBalanceCorrectionRecord(input: CreateBalanceCorrectionInput): Bala
   const timestamp = input.dateTime ?? makeTimestamp()
 
   return {
-    id: crypto.randomUUID(),
+    id: createId(),
     amount: input.amount,
     dateTime: timestamp,
     reason: input.reason ?? 'manual_correction',
@@ -261,7 +276,7 @@ function buildOptionalExpenseRecord(input: CreateOptionalExpenseInput): Optional
   const timestamp = makeTimestamp()
 
   return {
-    id: crypto.randomUUID(),
+    id: createId(),
     amount: input.amount,
     dateTime: input.dateTime ?? timestamp,
     categoryId: input.categoryId,
@@ -276,7 +291,7 @@ function buildCashMovementRecord(input: CreateCashMovementInput): CashMovement {
   const timestamp = input.dateTime ?? makeTimestamp()
 
   return {
-    id: crypto.randomUUID(),
+    id: createId(),
     direction: input.direction,
     amount: input.amount,
     dateTime: timestamp,
@@ -572,6 +587,55 @@ export async function resolveCheckpointOccurrenceAndRecalculate(
   }, referenceDate)
 }
 
+export async function resolveGoalContributionAndRecalculate(
+  input: ResolveGoalContributionInput,
+  referenceDate = todayKey(),
+): Promise<AppDataWithPlan> {
+  const resolvedAt = input.resolvedAt ?? makeTimestamp()
+
+  return withLoadedDataAndReload(async (data) => {
+    const plan = buildPlanFromData(data, referenceDate).snapshot.activeGoalContribution
+
+    if (!plan || plan.goalId !== input.goalId) {
+      throw new Error('Active savings goal contribution was not found.')
+    }
+
+    if (
+      (plan.status !== 'planned' && plan.status !== 'overdue') ||
+      plan.contributionAmount <= 0 ||
+      !plan.contributionDate
+    ) {
+      throw new Error('Savings goal contribution is not waiting for a decision.')
+    }
+
+    const resolution: CheckpointOccurrenceResolution = {
+      id: getGoalContributionResolutionId(plan.goalId, plan.period),
+      checkpointId: plan.goalId,
+      occurrenceDate: plan.period,
+      status: input.status,
+      resolutionKind: 'goal_contribution',
+      amount: plan.contributionAmount,
+      plannedDate: plan.contributionDate,
+      resolvedAt,
+    }
+
+    await appDatabase.transaction(
+      'rw',
+      [appDatabase.checkpointOccurrenceResolutions, appDatabase.historyUndoEntries],
+      async () => {
+        const previous = await repositories.checkpointOccurrenceResolutions.get(resolution.id)
+        await repositories.checkpointOccurrenceResolutions.put(resolution)
+        await pushHistoryUndoEntry({
+          action: 'checkpoint_occurrence_resolved',
+          entity: 'checkpointOccurrenceResolutions',
+          entityId: resolution.id,
+          previousValue: previous,
+        })
+      },
+    )
+  }, referenceDate)
+}
+
 export async function addBalanceCorrectionAndRecalculate(
   input: CreateBalanceCorrectionInput,
   referenceDate = todayKey(),
@@ -705,7 +769,7 @@ export async function addCategoryAndRecalculate(
   return writeAndReload(
     () =>
       repositories.categories.put({
-        id: crypto.randomUUID(),
+        id: createId(),
         name: normalizeCategoryName(input.name),
         kind: input.kind,
         isSystem: false,

@@ -1,4 +1,6 @@
 import type { TodayScreenController } from '@/features/today/hooks/useTodayScreenController'
+import { HeroPlanIssue } from '@/features/today/components/HeroPlanIssue'
+import { getFinancialProtectionSummary } from '@/features/today/lib/today-screen-model'
 import { formatAmount } from '@/shared/lib/format'
 import { Badge, type BadgeTone } from '@/shared/ui/Badge'
 import { Card } from '@/shared/ui/Surface'
@@ -10,6 +12,7 @@ type Snapshot = NonNullable<TodayScreenController['snapshot']>
 
 interface TodayHeroProps {
   i18n: TodayScreenController['i18n']
+  planIssue: TodayScreenController['planIssue']
   snapshot: Snapshot
 }
 
@@ -25,8 +28,12 @@ function getRiskTone(riskLevel: Snapshot['riskLevel']): BadgeTone {
   return 'danger'
 }
 
-export function TodayHero({ i18n, snapshot }: TodayHeroProps) {
+export function TodayHero({ i18n, planIssue, snapshot }: TodayHeroProps) {
   const { intlLocale, t } = i18n
+  const financialProtection = getFinancialProtectionSummary(snapshot)
+  const formattedRunwayMonths = financialProtection
+    ? new Intl.NumberFormat(intlLocale, { maximumFractionDigits: 1 }).format(financialProtection.runwayMonths)
+    : null
 
   return (
     <Card className={styles.heroCard} data-guide-anchor="dashboard.safe-limit" elevation="none" padding="md">
@@ -41,21 +48,21 @@ export function TodayHero({ i18n, snapshot }: TodayHeroProps) {
       <Typography className={styles.heroValue} numeric size="display" tone="inverse" weight="bold">
         {formatAmount(snapshot.dailySafeLimit, intlLocale)}
       </Typography>
-      <Typography size="body" tone="inverse">{t('today.hero.dailyExpenses')}</Typography>
-      <div className={styles.heroCardMeta}>
-        <div>
-          <Typography as="span" size="caption" tone="inverse">{t('today.hero.untilBoundary')}</Typography>
-          <Typography as="strong" size="body" tone="inverse" weight="semibold">
-            {t('today.hero.days', { count: snapshot.planningWindow.daysUntilEnd })}
+      <div className={styles.heroContextLine}>
+        <Typography size="body" tone="inverse">{t('today.hero.dailyExpenses')}</Typography>
+        {financialProtection && formattedRunwayMonths ? (
+          <Typography
+            aria-label={t('today.protection.runway', { months: formattedRunwayMonths })}
+            as="span"
+            size="body"
+            tone="inverse"
+            weight="semibold"
+          >
+            {t('today.protection.short', { months: formattedRunwayMonths })}
           </Typography>
-        </div>
-        <div>
-          <Typography as="span" size="caption" tone="inverse">{t('today.protected.eyebrow')}</Typography>
-          <Typography as="strong" numeric size="body" tone="inverse" weight="semibold">
-            {formatAmount(snapshot.protectedAmount, intlLocale)}
-          </Typography>
-        </div>
+        ) : null}
       </div>
+      <HeroPlanIssue i18n={i18n} planIssue={planIssue} snapshot={snapshot} />
     </Card>
   )
 }

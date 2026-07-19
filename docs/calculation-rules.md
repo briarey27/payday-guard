@@ -4,7 +4,7 @@
 
 The calculation engine determines the maximum safe daily spending limit for today without requiring detailed transaction logging.
 
-The engine must protect mandatory outflows, the active target reserve, and the configured buffer across the current calculation horizon. It must not calculate an independent allowance only until the next payday.
+The engine must protect mandatory outflows, the active savings contribution, legacy target reserves, and the configured buffer across the current calculation horizon. It must not calculate an independent allowance only until the next payday.
 
 ## Core Principle
 
@@ -29,7 +29,7 @@ For each projected day, apply events in this order:
 
 1. inflows are available at the start of the day,
 2. mandatory outflows are protected before discretionary spending,
-3. the active target reserve requirement is enforced,
+3. the active savings contribution or legacy target reserve requirement is enforced,
 4. hypothetical purchase is applied, if simulating affordability,
 5. daily discretionary spending is applied.
 
@@ -81,6 +81,10 @@ When a one-time inflow or outflow is completed early, apply it at the
 checkpoint's `resolvedAt` timestamp if that timestamp is after the latest balance
 correction. Do not apply it again on the original checkpoint date.
 
+When a savings contribution is completed, subtract its fixed resolution amount
+at `resolvedAt` if that timestamp is after the latest balance correction. Remove
+the pending planned contribution for that month so it is never deducted twice.
+
 Undoing the latest history action restores or removes the affected source entity
 before recalculating the balance, limit, risk, and forecast. Undo never applies a
 compensating financial event because that would leave drift in the source data.
@@ -124,7 +128,29 @@ The engine must not return a local "you can spend everything until the next inco
 
 Goal mode exists when `settings.activePlanningTargetId` references a planned checkpoint.
 
-The active target reserve is protected by its date and remains protected after that date until resolved.
+For an active savings goal, the total target is divided into monthly
+contributions. Only the current unresolved contribution affects today's safe
+daily limit; the full goal total is not protected immediately.
+
+The current contribution is:
+
+```text
+savedAmount = initialSavedAmount + sum(completed fixed contributions)
+remainingAmount = max(0, goal.amount - savedAmount)
+remainingPeriods = calendar months from the current month through the target month
+currentContribution = ceilToCents(remainingAmount / remainingPeriods)
+```
+
+If the current month is already completed or skipped, it is not planned again.
+A skip leaves the balance unchanged and increases the amount distributed over
+future remaining months.
+
+Choose the earliest planned income in the current month after which the
+contribution and all mandatory outflows remain covered until the next income.
+If the advance does not meet that condition but the later salary does, schedule
+the contribution on the salary date. If no candidate fits, keep the last income
+date (or today when there is no future income) as the recommendation and mark
+the contribution as `unfunded`; never move it before mandatory payments.
 
 Selection rules:
 
@@ -177,30 +203,32 @@ When monthly recurring income exists, compute a normalized monthly cap.
 recurringMonthlyNet =
   sum(monthly recurring inflows)
   - sum(monthly recurring outflows)
-  - active recurring/monthly reserve requirement, if applicable
+  - current active savings contribution, if unresolved
+  - active recurring/monthly legacy reserve requirement, if applicable
 ```
 
-Adjust the current month with one-time events dated in the current month:
+Reduce the current month's recurring pool by one-time requirements dated in the
+current month:
 
 ```text
-currentMonthOneTimeNet =
-  sum(one-time inflows dated in the current month)
-  - sum(one-time mandatory outflows dated in the current month)
-  - one-time active target reserve due in the current month, if selected
+currentMonthOneTimeRequirements =
+  sum(one-time mandatory outflows dated in the current month)
+  + one-time active legacy target reserve due in the current month, if selected
 ```
 
 ```text
 recurringPeriodCap =
-  (recurringMonthlyNet + currentMonthOneTimeNet) / daysInCurrentMonth
+  (recurringMonthlyNet - currentMonthOneTimeRequirements) / daysInCurrentMonth
 ```
 
 Rules:
 
-- one-time income affects only the month where its date belongs,
-- one-time income must not be treated as recurring in future months,
-- one-time income dated earlier in the current month still belongs to the current month,
-- if that income did not actually arrive, the user should mark it skipped or archived,
-- already received income should also be reflected in the current balance,
+- one-time income must not increase `recurringPeriodCap`,
+- one-time income must not be treated as recurring income in the current or future months,
+- before it arrives, one-time income participates in prefix liquidity only on or after its date,
+- after it arrives, one-time income must be reflected in the current balance and may increase the financial protection indicator,
+- one-time income may restore a limit that was reduced by insufficient liquidity, but it must not raise the final daily limit above the recurring cap,
+- if planned one-time income does not arrive, the user should mark it skipped or archived,
 - this cap is not enough by itself because it does not know whether the user has enough cash before the next inflow.
 
 If no monthly recurring income exists, omit `recurringPeriodCap` and rely on prefix-safe simulation across the active calculation context and forecast horizon.
@@ -242,22 +270,97 @@ Relevant dates must include:
 - every day in the horizon, or at least every checkpoint date plus month end,
 - every income date,
 - every mandatory outflow date,
-- the active target reserve date,
+- the active savings contribution date or legacy target reserve date,
 - the forecast horizon end.
 
 A candidate daily limit is valid only if the forecast never becomes negative after applying that same daily limit to every spend day.
 
-### Active Target Cap
+## Financial Protection Indicator
+
+The Dashboard must show financial protection separately from the safe daily
+limit when it covers at least one full month of known recurring mandatory
+outflows. The safe daily limit remains the primary number and must not be
+replaced by this indicator.
+
+Use the existing forecast result:
+
+```text
+financialProtectionAmount = max(0, minProjectedSurplus)
+```
+
+`minProjectedSurplus` is the lowest projected surplus inside the calculation
+horizon after daily discretionary spending, mandatory outflows, the configured
+reserve buffer, overdue protected outflows, and the active target reserve have
+been accounted for.
+
+Estimate how long that protection can cover known recurring mandatory outflows:
+
+```text
+knownMandatoryRunwayMonths =
+  financialProtectionAmount / recurringMonthlyOutflowTotal
+```
+
+Rules:
+
+- calculate the duration only when `recurringMonthlyOutflowTotal > 0`,
+- round the displayed duration down to one decimal place,
+- treat protection as meaningful only when the unrounded duration is at least one month,
+- label the duration as an approximation based on known recurring mandatory payments,
+- do not include future income in the duration denominator,
+- do not describe the amount as protected savings or a savings goal,
+- do not describe the amount as money available to spend today,
+- if there are no recurring mandatory outflows, omit the indicator because its duration cannot be estimated,
+- if protection covers less than one full month, omit the indicator,
+- the indicator is informational and must not change the daily limit, risk level, or balance confidence.
+
+For the first version, this ratio is intentionally a simple estimate rather
+than a separate long-range income-loss simulation. The UI must make clear that
+unrecorded living costs are not included.
+
+Dashboard presentation rules:
+
+- the hero card shows the safe daily limit, plan status, and the optional financial protection indicator,
+- do not show `protectedAmount` in the hero card because it is an internal aggregate of unlike requirements,
+- do not show `planningWindow.daysUntilEnd` in the hero card because the window end is not necessarily the next financial event,
+- use `riskLevel = "safe"` to say that the plan works; do not describe a partial amount as "protected",
+- when the plan is dangerous, show the first known shortfall with its amount, date, and related event title when available.
+
+### Active Savings Contribution
+
+A savings goal is a target total, not a single expense due immediately. Its
+current monthly contribution is represented as a planned outflow on the chosen
+income date and participates in prefix liquidity and the recurring period cap.
+
+Goal progress is:
+
+```text
+goalProgress = min(goal.amount, initialSavedAmount + completedContributions)
+```
+
+Difficulty is derived from the same calculation:
+
+- `unfunded` when the contribution does not fit after mandatory payments even
+  with zero discretionary spending,
+- `hard` when it fits mandatory payments but the resulting safe daily limit is
+  below `settings.lowDailyThreshold`,
+- `feasible` otherwise.
+
+The user may complete or skip the current month. Completing reduces spendable
+balance and raises progress by the fixed contribution amount. Skipping releases
+the current outflow and redistributes the remaining target over later months.
+
+### Legacy Active Target Cap
 
 Only `settings.activePlanningTargetId` is protected in MVP.
 
-A target reserve is not a normal expense unless the user marks it as an outflow. It is a required minimum balance by its date.
+A non-savings target reserve is not a normal expense unless the user marks it as
+an outflow. It remains a required minimum balance by its date.
 
 For an active target reserve:
 
 - before its date, the forecast must leave at least the target amount by the target date,
 - after its date, if unresolved, the amount remains protected,
-- inactive target reserves must not affect the daily limit.
+- inactive target reserves and inactive savings goals must not affect the daily limit.
 
 ## Financial Checkpoint Effects
 
@@ -527,14 +630,31 @@ final daily limit = min(20, 9.52) = 9.52
 
 If a one-time income of 500 is added in the current month:
 
-- it increases the current month's normalized free amount,
-- it affects only the month where its date belongs,
-- it must not become recurring income for future months,
+- it does not increase the recurring period cap,
+- it must not become recurring income in the current or future months,
 - it appears in prefix liquidity only on or after its date.
+- after receipt, it increases the current balance and may increase the financial protection amount.
 
 Do not allow spending one-time income before it arrives unless current balance already covers that earlier prefix safely.
 
-If the one-time income is dated in the next month, it is not added to the current month's recurring period cap.
+One-time income may remove a temporary liquidity restriction, but the final
+daily limit must remain at or below the recurring period cap.
+
+Example with a 30-day month:
+
+```text
+monthly recurring income = 60
+monthly recurring mandatory outflows = 30
+recurringPeriodCap = (60 - 30) / 30 = 1
+
+received one-time income = 1000
+final daily limit remains 1
+financialProtectionAmount = 1000
+knownMandatoryRunwayMonths = 1000 / 30 = 33.3
+```
+
+The Dashboard may present this as approximately 33.3 months of known mandatory
+payments. It must not imply that all living costs are covered for that period.
 
 ## Required Regression Tests
 
@@ -543,13 +663,15 @@ The engine must cover at least these cases:
 1. The two-income / three-outflow monthly example returns 20 on day 5, not 60.
 2. The same example does not become negative after day 20 when spending exactly the returned limit.
 3. Starting on day 10 with real balance 600 returns about 9.52 when today is included.
-4. A one-time income in the current month increases the monthly cap but does not become spendable before its date.
-5. Exact expenses and daily check-in on the same day are not double-counted; exact expenses win.
-6. Latest balance correction resets previous check-in drift.
-7. Same-day correction/check-in ordering uses `recordedAt`.
-8. A one-time planned outflow before today creates danger as overdue.
-9. A generated monthly occurrence before app start does not create overdue danger.
-10. Affordability check uses the same algorithm and returns the new daily limit after purchase.
+4. A one-time income does not increase the recurring period cap and does not become spendable before its date.
+5. A received one-time income may restore a liquidity-limited daily limit, but not above the recurring period cap.
+6. Financial protection increases after a received one-time income without changing the sustainable daily limit.
+7. Exact expenses and daily check-in on the same day are not double-counted; exact expenses win.
+8. Latest balance correction resets previous check-in drift.
+9. Same-day correction/check-in ordering uses `recordedAt`.
+10. A one-time planned outflow before today creates danger as overdue.
+11. A generated monthly occurrence before app start does not create overdue danger.
+12. Affordability check uses the same algorithm and returns the new daily limit after purchase.
 
 ## Edge Cases
 

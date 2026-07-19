@@ -1,4 +1,8 @@
+import { type FormEvent, useState } from 'react'
+
+import type { CashMovementDirection } from '@/domain/types'
 import type { TodayScreenController } from '@/features/today/hooks/useTodayScreenController'
+import { BottomSheetModal } from '@/shared/ui/BottomSheetModal'
 import { Button } from '@/shared/ui/Button'
 import { Icon } from '@/shared/ui/Icon'
 import { Surface } from '@/shared/ui/Surface'
@@ -15,6 +19,20 @@ interface QuickCashMovementProps {
 
 export function QuickCashMovement({ cashMovementForm, i18n, isSaving }: QuickCashMovementProps) {
   const { t } = i18n
+  const [isOpen, setIsOpen] = useState(false)
+
+  function openMovement(direction: CashMovementDirection) {
+    cashMovementForm.selectDirection(direction)
+    setIsOpen(true)
+  }
+
+  async function submitMovement(event: FormEvent<HTMLFormElement>) {
+    const saved = await cashMovementForm.submit(event)
+
+    if (saved) {
+      setIsOpen(false)
+    }
+  }
 
   return (
     <Surface as="section" className={styles.quickMovementCard} elevation="card" padding="md" radius="lg">
@@ -32,7 +50,7 @@ export function QuickCashMovement({ cashMovementForm, i18n, isSaving }: QuickCas
             className={styles.quickMovementChoice}
             key={direction}
             variant={direction}
-            onClick={() => cashMovementForm.selectDirection(direction)}
+            onClick={() => openMovement(direction)}
           >
             <Icon name={direction === 'inflow' ? 'arrow-in' : 'arrow-out'} size="sm" />
             <Typography as="span" className={styles.inheritText} weight="semibold">{t(`today.cashMovement.${direction}`)}</Typography>
@@ -40,8 +58,16 @@ export function QuickCashMovement({ cashMovementForm, i18n, isSaving }: QuickCas
         ))}
       </div>
 
-      {cashMovementForm.direction ? (
-        <form className={styles.quickMovementForm} onSubmit={cashMovementForm.submit}>
+      <BottomSheetModal
+        closeLabel={t('today.cashMovement.close')}
+        open={isOpen}
+        title={cashMovementForm.direction
+          ? t(`today.cashMovement.${cashMovementForm.direction}`)
+          : t('today.cashMovement.title')}
+        onAfterClose={cashMovementForm.cancel}
+        onOpenChange={setIsOpen}
+      >
+        <form className={styles.affordabilitySheet} onSubmit={submitMovement}>
           <TextInput
             inputMode="decimal"
             label={t('today.cashMovement.amount')}
@@ -56,7 +82,7 @@ export function QuickCashMovement({ cashMovementForm, i18n, isSaving }: QuickCas
             onChange={(event) => cashMovementForm.setNote(event.target.value)}
           />
           <div className={styles.quickMovementActions}>
-            <Button disabled={isSaving} variant="secondary" onClick={cashMovementForm.cancel}>
+            <Button disabled={isSaving} variant="secondary" onClick={() => setIsOpen(false)}>
               <Typography as="span" weight="semibold">{t('common.cancel')}</Typography>
             </Button>
             <Button disabled={isSaving} type="submit">
@@ -66,7 +92,7 @@ export function QuickCashMovement({ cashMovementForm, i18n, isSaving }: QuickCas
             </Button>
           </div>
         </form>
-      ) : null}
+      </BottomSheetModal>
     </Surface>
   )
 }

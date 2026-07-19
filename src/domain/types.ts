@@ -19,6 +19,10 @@ export type CheckpointStatus = 'planned' | 'completed' | 'skipped' | 'archived'
 export type Recurrence = 'none' | 'monthly'
 export type DebtProductType = 'installment_loan' | 'credit_card'
 
+export interface SavingsGoalDetails {
+  initialSavedAmount: number
+}
+
 export type DebtDetails =
   | {
       productType: 'installment_loan'
@@ -42,6 +46,7 @@ export interface FinancialCheckpoint {
   recurrence: Recurrence
   status: CheckpointStatus
   debt?: DebtDetails
+  goal?: SavingsGoalDetails
   resolvedAt?: ISODateTimeString
   createdAt: ISODateTimeString
   updatedAt: ISODateTimeString
@@ -55,6 +60,9 @@ export interface CheckpointOccurrenceResolution {
   occurrenceDate: ISODateString
   status: CheckpointOccurrenceResolutionStatus
   resolvedAt: ISODateTimeString
+  resolutionKind?: 'checkpoint_occurrence' | 'goal_contribution'
+  amount?: number
+  plannedDate?: ISODateString
 }
 
 export type HistoryUndoAction =

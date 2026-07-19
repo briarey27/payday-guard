@@ -10,15 +10,24 @@ No bank integrations.
 No server sync.
 
 The primary UI is one mobile workspace rendered by `AppShell`. Dashboard,
-Forecast, and Events stay mounted as three panels in a translated horizontal
-track. `AppShell` owns the active panel and pointer gesture state; changing the
-panel does not navigate or write browser history. Settings and History remain
-global shell-owned bottom sheets.
+Forecast, and Events stay mounted as three panels in a native horizontal CSS
+scroll-snap track. `AppShell` owns the active panel state while the browser owns
+touch direction locking, momentum, and settling; changing the panel does not
+navigate or write browser history. Nested vertical scrollers allow horizontal
+pan gestures to reach the workspace. Settings and History remain global
+shell-owned bottom sheets.
 
 Every `BottomSheetModal`, including a sheet opened by a mounted panel, renders
 through a portal into `document.body`. A fixed overlay must not remain inside
-the translated track because CSS transforms would make that track its
-positioning context and shift the sheet toward another panel.
+the horizontally scrolling track because the viewport would clip and offset it
+with its panel. The portal also keeps inactive-panel `inert` state away from the
+open sheet.
+
+Transient action feedback follows the same portal rule. Success and action-error
+messages render into a shared fixed viewport attached to `document.body`, above
+the application and modal layers, then dismiss automatically. Persistent risk
+explanations remain normal content and belong inside the Dashboard hero rather
+than the transient notification viewport.
 
 Onboarding and feature coachmarks follow the same portal rule. Their targets use
 stable `data-guide-anchor` ids rather than stored coordinates. The guidance
@@ -156,6 +165,13 @@ Implementation constraints:
 - Store `FinancialCheckpoint.resolvedAt` only for completed one-time events.
   Recurring templates keep per-occurrence completion timestamps in
   `CheckpointOccurrenceResolution`.
+- Reuse `CheckpointOccurrenceResolution` for one fixed savings-goal decision
+  per month. `resolutionKind = "goal_contribution"` distinguishes it from a
+  generated checkpoint occurrence and keeps completion/skip actions inside the
+  existing local backup and strict LIFO undo path.
+- Keep goal progress derived from `FinancialCheckpoint.goal.initialSavedAmount`
+  plus completed fixed contribution resolutions. Do not persist a second
+  mutable progress total.
 - Keep credit metadata inside an optional `FinancialCheckpoint.debt` value.
   `amount` remains the single monthly outflow used by the engine, so debt insight
   cannot duplicate the payment in safe-to-spend calculations.

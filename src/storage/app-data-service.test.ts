@@ -174,6 +174,7 @@ import {
   recordGuidanceProgress,
   resetAppDataAndRecalculate,
   resolveCheckpointOccurrenceAndRecalculate,
+  resolveGoalContributionAndRecalculate,
   saveDailyCheckInAndRecalculate,
   undoLastHistoryActionAndRecalculate,
 } from '@/storage/app-data-service'
@@ -462,6 +463,49 @@ describe('app data reset service', () => {
       }),
     ])
     expect(result.snapshot.currentBalance).toBe(-94_500)
+  })
+
+  it('records a fixed monthly goal contribution and applies it to the balance', async () => {
+    repositoryData.dailyCheckIns = []
+    repositoryData.optionalExpenses = []
+    repositoryData.financialCheckpoints = [{
+      id: 'goal',
+      title: 'Emergency fund',
+      kind: 'saving_goal',
+      effect: 'target_reserve',
+      amount: 600,
+      date: '2026-12-20',
+      recurrence: 'none',
+      status: 'planned',
+      goal: { initialSavedAmount: 100 },
+      createdAt: '2026-06-01T08:00:00.000Z',
+      updatedAt: '2026-06-01T08:00:00.000Z',
+    }]
+    repositoryData.settings = {
+      ...repositoryData.settings!,
+      activePlanningTargetId: 'goal',
+    }
+
+    const result = await resolveGoalContributionAndRecalculate({
+      goalId: 'goal',
+      status: 'completed',
+      resolvedAt: '2026-06-07T09:00:00.000Z',
+    }, '2026-06-07')
+
+    expect(result.checkpointOccurrenceResolutions).toEqual([
+      expect.objectContaining({
+        id: 'goal:goal:2026-06-01',
+        checkpointId: 'goal',
+        resolutionKind: 'goal_contribution',
+        amount: 71.43,
+        status: 'completed',
+      }),
+    ])
+    expect(result.snapshot.currentBalance).toBe(428.57)
+    expect(result.snapshot.activeGoalContribution).toMatchObject({
+      savedAmount: 171.43,
+      status: 'completed',
+    })
   })
 
   it('completes a one-time event now and restores it through history undo', async () => {

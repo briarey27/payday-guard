@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -79,6 +79,7 @@ const store: AppStore = {
   recordGuidanceProgress: vi.fn(),
   resetAppData: vi.fn(),
   resolveCheckpointOccurrence: vi.fn(),
+  resolveGoalContribution: vi.fn(),
   saveDailyCheckIn: vi.fn(),
   settings: DEFAULT_SETTINGS,
   simulatePurchase: vi.fn(),
@@ -101,7 +102,7 @@ function LocationProbe() {
 }
 
 function renderAppShell(route = '/kept-location') {
-  render(
+  return render(
     <LocaleProvider locale="en">
       <MemoryRouter initialEntries={[route]}>
         <AppShell />
@@ -111,12 +112,30 @@ function renderAppShell(route = '/kept-location') {
   )
 }
 
+function setViewportScroll(viewport: HTMLElement, scrollLeft: number, clientWidth = 320) {
+  Object.defineProperties(viewport, {
+    clientWidth: { configurable: true, value: clientWidth },
+    scrollLeft: { configurable: true, value: scrollLeft, writable: true },
+  })
+}
+
 describe('AppShell mobile navigation', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     store.guidanceProgress = []
+    store.actionErrorMessage = null
     store.settings = DEFAULT_SETTINGS
     store.snapshot = null
+  })
+
+  it('shows action errors in the global notification portal', () => {
+    store.actionErrorMessage = 'Unable to save changes.'
+
+    const { container } = renderAppShell()
+    const alert = screen.getByRole('alert')
+
+    expect(alert).toHaveTextContent('Unable to save changes.')
+    expect(container).not.toContainElement(alert)
   })
 
   it('opens settings in a bottom sheet from any app screen', async () => {
@@ -150,7 +169,7 @@ describe('AppShell mobile navigation', () => {
     expect(await screen.findByText('No check-ins or corrections yet.')).toBeInTheDocument()
   })
 
-  it('follows the pointer and settles on the adjacent panel without changing the URL', () => {
+  it('settles native horizontal scrolling on the adjacent panel without changing the URL', () => {
     renderAppShell()
     const main = screen.getByRole('main')
     const track = screen.getByTestId('screen-track')
@@ -158,13 +177,12 @@ describe('AppShell mobile navigation', () => {
     expect(screen.getByTestId('screen-page-dashboard')).toHaveAttribute('aria-hidden', 'false')
     expect(screen.getByTestId('screen-page-forecast')).toHaveAttribute('aria-hidden', 'true')
 
-    fireEvent.pointerDown(main, { clientX: 280, clientY: 100, pointerId: 1 })
-    fireEvent.pointerMove(main, { clientX: 180, clientY: 104, pointerId: 1 })
+    expect(track).not.toHaveAttribute('data-dragging')
+    expect(track.style.transform).toBe('')
 
-    expect(track).toHaveAttribute('data-dragging', 'true')
-    expect(track).toHaveStyle({ transform: 'translate3d(calc(0% + -100px), 0, 0)' })
-
-    fireEvent.pointerUp(main, { clientX: 100, clientY: 108, pointerId: 1 })
+    setViewportScroll(main, 320)
+    fireEvent.scroll(main)
+    fireEvent(main, new Event('scrollend'))
 
     expect(screen.getByRole('heading', { name: 'Forecast' })).toBeInTheDocument()
     expect(screen.getByText('2 / 3')).toBeInTheDocument()
@@ -173,16 +191,35 @@ describe('AppShell mobile navigation', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/kept-location')
   })
 
-  it('keeps the active panel during a vertical gesture', () => {
+  it('keeps the active panel when vertical scrolling does not move the horizontal viewport', () => {
     renderAppShell()
     const main = screen.getByRole('main')
 
-    fireEvent.pointerDown(main, { clientX: 220, clientY: 100, pointerId: 2 })
-    fireEvent.pointerMove(main, { clientX: 205, clientY: 180, pointerId: 2 })
-    fireEvent.pointerUp(main, { clientX: 190, clientY: 240, pointerId: 2 })
+    setViewportScroll(main, 0)
+    fireEvent.scroll(main)
+    fireEvent(main, new Event('scrollend'))
 
     expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
     expect(screen.getByText('1 / 3')).toBeInTheDocument()
+  })
+
+  it('settles after scroll inactivity when scrollend is unavailable', () => {
+    vi.useFakeTimers()
+
+    try {
+      renderAppShell()
+      const main = screen.getByRole('main')
+
+      setViewportScroll(main, 640)
+      fireEvent.scroll(main)
+
+      act(() => vi.advanceTimersByTime(120))
+
+      expect(screen.getByRole('heading', { name: 'Events' })).toBeInTheDocument()
+      expect(screen.getByText('3 / 3')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('switches screens through the header tabs', async () => {
@@ -193,6 +230,11 @@ describe('AppShell mobile navigation', () => {
     const primaryTabs = screen.getByRole('tablist', { name: 'Primary' })
     const todayTab = screen.getByRole('tab', { name: 'Today' })
     const eventsTab = screen.getByRole('tab', { name: 'Events' })
+    const main = screen.getByRole('main')
+    const scrollTo = vi.fn()
+
+    setViewportScroll(main, 0)
+    Object.defineProperty(main, 'scrollTo', { configurable: true, value: scrollTo })
 
     expect(primaryTabs).toHaveAttribute('aria-orientation', 'horizontal')
     expect(todayTab).toHaveAttribute('aria-selected', 'true')
@@ -203,6 +245,7 @@ describe('AppShell mobile navigation', () => {
     expect(todayTab).toHaveAttribute('aria-selected', 'false')
     expect(screen.getByRole('heading', { name: 'Events' })).toBeInTheDocument()
     expect(screen.getByTestId('screen-page-events')).toHaveAttribute('aria-hidden', 'false')
+    expect(scrollTo).toHaveBeenCalledWith({ behavior: 'smooth', left: 640 })
   })
 
   it('shows the optional display name in the stationary header', () => {

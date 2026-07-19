@@ -50,6 +50,9 @@ const checkpointSchema = z.object({
     }),
     z.object({ productType: z.literal('credit_card') }),
   ]).optional(),
+  goal: z.object({
+    initialSavedAmount: z.number().nonnegative(),
+  }).optional(),
   resolvedAt: z.string().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -79,6 +82,9 @@ const checkpointOccurrenceResolutionSchema = z.object({
   occurrenceDate: z.string(),
   status: z.enum(['completed', 'skipped']),
   resolvedAt: z.string(),
+  resolutionKind: z.enum(['checkpoint_occurrence', 'goal_contribution']).optional(),
+  amount: z.number().positive().optional(),
+  plannedDate: z.string().optional(),
 })
 
 const historyUndoEntrySchema = z.object({

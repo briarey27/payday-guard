@@ -1,7 +1,6 @@
 import {
   type KeyboardEvent,
-  type PointerEvent,
-  type TransitionEvent,
+  type UIEvent,
   Suspense,
   useCallback,
   useEffect,
@@ -31,6 +30,7 @@ import { Button } from '@/shared/ui/Button'
 import { Icon } from '@/shared/ui/Icon'
 import { Surface } from '@/shared/ui/Surface'
 import { Tabs } from '@/shared/ui/Tabs'
+import { TransientNotice } from '@/shared/ui/TransientNotice'
 import { Typography } from '@/shared/ui/Typography'
 
 import styles from './AppShell.module.css'
@@ -41,26 +41,9 @@ const PRIMARY_SCREENS = [
   { id: 'events', navKey: 'screen.events.title', titleKey: 'screen.events.title', Screen: EventsScreen },
 ] as const
 
-const MIN_SWIPE_DISTANCE = 32
-const VELOCITY_THRESHOLD = 0.45
+const SCROLL_SETTLE_DELAY = 120
 
 type OpenPanel = 'history' | 'settings' | null
-
-interface DragState {
-  active: boolean
-  pointerId: number
-  startTime: number
-  startX: number
-  startY: number
-}
-
-const EMPTY_DRAG: DragState = {
-  active: false,
-  pointerId: -1,
-  startTime: 0,
-  startX: 0,
-  startY: 0,
-}
 
 function isInteractiveTarget(target: EventTarget | null) {
   return target instanceof Element && Boolean(
@@ -75,15 +58,16 @@ function clampScreenIndex(index: number) {
 export function AppShell() {
   const initialize = useAppStore(appStoreSelectors.initialize)
   const status = useAppStore(appStoreSelectors.status)
+  const actionErrorMessage = useAppStore(appStoreSelectors.actionErrorMessage)
   const settings = useAppStore(appStoreSelectors.settings)
   const snapshot = useAppStore(appStoreSelectors.snapshot)
   const guidanceProgress = useAppStore(appStoreSelectors.guidanceProgress)
   const recordGuidanceProgress = useAppStore(appStoreSelectors.recordGuidanceProgress)
-  const { t } = useI18n()
-  const trackRef = useRef<HTMLDivElement>(null)
+  const { localizeMessage, t } = useI18n()
   const viewportRef = useRef<HTMLElement>(null)
-  const dragRef = useRef<DragState>(EMPTY_DRAG)
   const activeScreenIndexRef = useRef(0)
+  const surfaceSettledRef = useRef(true)
+  const scrollSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [activeScreenIndex, setActiveScreenIndex] = useState(0)
   const [surfaceSettled, setSurfaceSettled] = useState(true)
   const [openPanel, setOpenPanel] = useState<OpenPanel>(null)
@@ -105,40 +89,79 @@ export function AppShell() {
     }
   }, [initialize, status])
 
-  const positionTrack = useCallback((index: number, offset = 0, animate = true) => {
-    const track = trackRef.current
-
-    if (!track) {
+  const updateSurfaceSettled = useCallback((settled: boolean) => {
+    if (surfaceSettledRef.current === settled) {
       return
     }
 
-    track.dataset.dragging = animate ? 'false' : 'true'
-    track.style.transform = `translate3d(calc(${-index * 100}% + ${offset}px), 0, 0)`
+    surfaceSettledRef.current = settled
+    setSurfaceSettled(settled)
   }, [])
 
-  const settleOnScreen = useCallback((index: number) => {
+  const updateActiveScreen = useCallback((index: number) => {
     const nextIndex = clampScreenIndex(index)
-    const changedScreen = nextIndex !== activeScreenIndexRef.current
+
+    if (nextIndex === activeScreenIndexRef.current) {
+      return nextIndex
+    }
+
     activeScreenIndexRef.current = nextIndex
-    setSurfaceSettled(!changedScreen)
     setActiveScreenIndex(nextIndex)
-    positionTrack(nextIndex)
-  }, [positionTrack])
+    return nextIndex
+  }, [])
+
+  const settleViewport = useCallback((viewport: HTMLElement) => {
+    const viewportWidth = viewport.clientWidth
+
+    if (viewportWidth > 0) {
+      updateActiveScreen(Math.round(viewport.scrollLeft / viewportWidth))
+    }
+
+    updateSurfaceSettled(true)
+  }, [updateActiveScreen, updateSurfaceSettled])
+
+  const scrollToScreen = useCallback((index: number) => {
+    const nextIndex = updateActiveScreen(index)
+    const viewport = viewportRef.current
+
+    if (!viewport) {
+      updateSurfaceSettled(true)
+      return
+    }
+
+    const targetLeft = nextIndex * viewport.clientWidth
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    const behavior: ScrollBehavior = reducedMotion ? 'auto' : 'smooth'
+
+    if (Math.abs(viewport.scrollLeft - targetLeft) < 1) {
+      updateSurfaceSettled(true)
+      return
+    }
+
+    updateSurfaceSettled(behavior === 'auto')
+    viewport.scrollTo({ behavior, left: targetLeft })
+  }, [updateActiveScreen, updateSurfaceSettled])
+
+  useEffect(() => () => {
+    if (scrollSettleTimerRef.current !== null) {
+      clearTimeout(scrollSettleTimerRef.current)
+    }
+  }, [])
 
   const requestGuidanceSurface = useCallback((surface: GuidanceSurface) => {
     const primaryIndex = PRIMARY_SCREENS.findIndex((screen) => screen.id === surface)
 
     if (primaryIndex >= 0) {
       setOpenPanel(null)
-      settleOnScreen(primaryIndex)
+      scrollToScreen(primaryIndex)
       return
     }
 
     if (surface === 'settings' || surface === 'history') {
       setOpenPanel(surface)
-      setSurfaceSettled(true)
+      updateSurfaceSettled(true)
     }
-  }, [settleOnScreen])
+  }, [scrollToScreen, updateSurfaceSettled])
 
   const completeOnboardingPreferences = useCallback(async () => {
     setKeepOnboardingPreferencesContent(true)
@@ -154,84 +177,27 @@ export function AppShell() {
     setKeepOnboardingPreferencesContent(false)
   }, [])
 
-  function handlePointerDown(event: PointerEvent<HTMLElement>) {
-    if (isInteractiveTarget(event.target)) {
-      dragRef.current = EMPTY_DRAG
-      return
+  function handleViewportScroll(event: UIEvent<HTMLElement>) {
+    const viewport = event.currentTarget
+    updateSurfaceSettled(false)
+
+    if (scrollSettleTimerRef.current !== null) {
+      clearTimeout(scrollSettleTimerRef.current)
     }
 
-    dragRef.current = {
-      active: false,
-      pointerId: event.pointerId,
-      startTime: performance.now(),
-      startX: event.clientX,
-      startY: event.clientY,
-    }
+    scrollSettleTimerRef.current = setTimeout(() => {
+      scrollSettleTimerRef.current = null
+      settleViewport(viewport)
+    }, SCROLL_SETTLE_DELAY)
   }
 
-  function handlePointerMove(event: PointerEvent<HTMLElement>) {
-    const drag = dragRef.current
-
-    if (drag.pointerId !== event.pointerId) {
-      return
+  function handleViewportScrollEnd(event: UIEvent<HTMLElement>) {
+    if (scrollSettleTimerRef.current !== null) {
+      clearTimeout(scrollSettleTimerRef.current)
+      scrollSettleTimerRef.current = null
     }
 
-    const deltaX = event.clientX - drag.startX
-    const deltaY = event.clientY - drag.startY
-
-    if (!drag.active) {
-      if (Math.max(Math.abs(deltaX), Math.abs(deltaY)) < 8) {
-        return
-      }
-
-      if (Math.abs(deltaY) >= Math.abs(deltaX)) {
-        dragRef.current = EMPTY_DRAG
-        return
-      }
-
-      drag.active = true
-      setSurfaceSettled(false)
-      event.currentTarget.setPointerCapture?.(event.pointerId)
-    }
-
-    const isPastStart = activeScreenIndex === 0 && deltaX > 0
-    const isPastEnd = activeScreenIndex === PRIMARY_SCREENS.length - 1 && deltaX < 0
-    const resistedOffset = isPastStart || isPastEnd ? deltaX * 0.22 : deltaX
-
-    positionTrack(activeScreenIndex, resistedOffset, false)
-  }
-
-  function finishPointerGesture(event: PointerEvent<HTMLElement>, cancelled = false) {
-    const drag = dragRef.current
-    dragRef.current = EMPTY_DRAG
-
-    if (drag.pointerId !== event.pointerId || !drag.active) {
-      return
-    }
-
-    event.currentTarget.releasePointerCapture?.(event.pointerId)
-
-    if (cancelled) {
-      positionTrack(activeScreenIndex)
-      return
-    }
-
-    const deltaX = event.clientX - drag.startX
-    const elapsed = Math.max(1, performance.now() - drag.startTime)
-    const velocity = Math.abs(deltaX) / elapsed
-    const viewportWidth = viewportRef.current?.clientWidth ?? 320
-    const distanceThreshold = Math.min(96, viewportWidth * 0.2)
-    const shouldAdvance = (
-      Math.abs(deltaX) >= distanceThreshold ||
-      (Math.abs(deltaX) >= MIN_SWIPE_DISTANCE && velocity >= VELOCITY_THRESHOLD)
-    )
-
-    if (!shouldAdvance) {
-      positionTrack(activeScreenIndex)
-      return
-    }
-
-    settleOnScreen(activeScreenIndex + (deltaX < 0 ? 1 : -1))
+    settleViewport(event.currentTarget)
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
@@ -240,17 +206,11 @@ export function AppShell() {
     }
 
     if (event.key === 'ArrowLeft') {
-      settleOnScreen(activeScreenIndex - 1)
+      scrollToScreen(activeScreenIndex - 1)
     }
 
     if (event.key === 'ArrowRight') {
-      settleOnScreen(activeScreenIndex + 1)
-    }
-  }
-
-  function handleTrackTransitionEnd(event: TransitionEvent<HTMLDivElement>) {
-    if (event.target === trackRef.current && event.propertyName === 'transform') {
-      setSurfaceSettled(true)
+      scrollToScreen(activeScreenIndex + 1)
     }
   }
 
@@ -272,7 +232,7 @@ export function AppShell() {
           value={activeScreen.id}
           onValueChange={(value) => {
             const index = PRIMARY_SCREENS.findIndex((screen) => screen.id === value)
-            if (index >= 0) settleOnScreen(index)
+            if (index >= 0) scrollToScreen(index)
           }}
         />
       </header>
@@ -282,19 +242,13 @@ export function AppShell() {
         aria-label={t('nav.primary')}
         className={styles.viewport}
         onKeyDown={handleKeyDown}
-        onPointerCancel={(event) => finishPointerGesture(event, true)}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={finishPointerGesture}
+        onScroll={handleViewportScroll}
+        onScrollEnd={handleViewportScrollEnd}
         tabIndex={0}
       >
         <div
-          ref={trackRef}
           className={styles.track}
-          data-dragging="false"
           data-testid="screen-track"
-          onTransitionEnd={handleTrackTransitionEnd}
-          style={{ transform: `translate3d(${-activeScreenIndex * 100}%, 0, 0)` }}
         >
           {PRIMARY_SCREENS.map(({ id, titleKey, Screen }, index) => (
             <section
@@ -367,6 +321,11 @@ export function AppShell() {
         activeSurface={activeSurface}
         surfaceSettled={surfaceSettled}
         onRequestSurface={requestGuidanceSurface}
+      />
+      <TransientNotice
+        message={actionErrorMessage ? localizeMessage(actionErrorMessage) : null}
+        role="alert"
+        tone="danger"
       />
     </div>
   )

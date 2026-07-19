@@ -46,6 +46,7 @@ export const appStoreSelectors = {
   recordGuidanceProgress: createActionSelector('recordGuidanceProgress'),
   resetAppData: createActionSelector('resetAppData'),
   resolveCheckpointOccurrence: createActionSelector('resolveCheckpointOccurrence'),
+  resolveGoalContribution: createActionSelector('resolveGoalContribution'),
   saveDailyCheckIn: createActionSelector('saveDailyCheckIn'),
   settings: createStateSelector('settings'),
   simulatePurchase: createActionSelector('simulatePurchase'),

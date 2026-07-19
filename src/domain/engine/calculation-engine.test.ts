@@ -38,6 +38,7 @@ function makeCheckpoint(overrides: Partial<FinancialCheckpoint>): FinancialCheck
     dayOfMonth: overrides.dayOfMonth,
     recurrence: overrides.recurrence ?? 'none',
     status: overrides.status ?? 'planned',
+    goal: overrides.goal,
     resolvedAt: overrides.resolvedAt,
     createdAt: overrides.createdAt ?? '2026-01-01T00:00:00.000Z',
     updatedAt: overrides.updatedAt ?? overrides.createdAt ?? '2026-01-01T00:00:00.000Z',
@@ -416,7 +417,7 @@ describe('check-in-first calculation engine', () => {
     expect(estimate.amount).toBe(500)
   })
 
-  it('protects only the explicitly selected active target reserve', () => {
+  it('turns only the selected savings goal into a monthly contribution', () => {
     const snapshot = calculateFinancialSnapshot(makeInput({
       today: '2026-05-01',
       balanceCorrections: [makeCorrection({ amount: 1000, dateTime: '2026-05-01T09:00:00.000Z' })],
@@ -428,7 +429,13 @@ describe('check-in-first calculation engine', () => {
     }))
 
     expect(snapshot.planningWindow.mode).toBe('goal')
-    expect(snapshot.activeTargetReserve?.checkpointId).toBe('goal-a')
+    expect(snapshot.activeTargetReserve).toBeNull()
+    expect(snapshot.activeGoalContribution).toMatchObject({
+      goalId: 'goal-a',
+      contributionAmount: 500,
+      contributionDate: '2026-05-01',
+      status: 'planned',
+    })
     expect(snapshot.dailySafeLimit).toBe(50)
   })
 
@@ -443,7 +450,105 @@ describe('check-in-first calculation engine', () => {
     }))
 
     expect(snapshot.planningWindow.endDate).toBe('2026-05-12')
+    expect(snapshot.activeGoalContribution).toMatchObject({ status: 'overdue', contributionAmount: 500 })
     expect(snapshot.dailySafeLimit).toBe(100)
+  })
+
+  it('schedules the monthly goal contribution after the first income that leaves mandatory payments covered', () => {
+    const snapshot = calculateFinancialSnapshot(makeInput({
+      today: '2026-07-01',
+      balanceCorrections: [makeCorrection({ amount: 0, dateTime: '2026-07-01T09:00:00.000Z' })],
+      settings: { ...TEST_SETTINGS, lowDailyThreshold: 0.01, activePlanningTargetId: 'goal' },
+      checkpoints: [
+        makeCheckpoint({ id: 'advance', kind: 'income', effect: 'inflow', amount: 100, dayOfMonth: 5, recurrence: 'monthly' }),
+        makeCheckpoint({ id: 'early-bills', kind: 'bill', effect: 'outflow', amount: 100, dayOfMonth: 10, recurrence: 'monthly' }),
+        makeCheckpoint({ id: 'salary', kind: 'income', effect: 'inflow', amount: 300, dayOfMonth: 15, recurrence: 'monthly' }),
+        makeCheckpoint({
+          id: 'goal',
+          title: 'Reserve',
+          kind: 'saving_goal',
+          effect: 'target_reserve',
+          amount: 300,
+          date: '2026-12-31',
+          goal: { initialSavedAmount: 0 },
+        }),
+      ],
+    }))
+
+    expect(snapshot.activeGoalContribution).toMatchObject({
+      contributionAmount: 50,
+      contributionDate: '2026-07-15',
+      difficulty: 'hard',
+    })
+    expect(snapshot.forecast.find((day) => day.date === '2026-07-15')?.outflowsTotal).toBe(50)
+  })
+
+  it('includes a pending contribution in the daily limit and labels an impossible month', () => {
+    const base = makeInput({
+      today: '2026-07-01',
+      balanceCorrections: [makeCorrection({ amount: 0, dateTime: '2026-07-01T09:00:00.000Z' })],
+      settings: { ...TEST_SETTINGS, lowDailyThreshold: 1, activePlanningTargetId: 'goal' },
+      checkpoints: [
+        makeCheckpoint({ id: 'salary', kind: 'income', effect: 'inflow', amount: 100, dayOfMonth: 5, recurrence: 'monthly' }),
+        makeCheckpoint({ id: 'rent', kind: 'rent', effect: 'outflow', amount: 100, dayOfMonth: 10, recurrence: 'monthly' }),
+        makeCheckpoint({
+          id: 'goal',
+          kind: 'saving_goal',
+          effect: 'target_reserve',
+          amount: 60,
+          date: '2026-12-31',
+          goal: { initialSavedAmount: 0 },
+        }),
+      ],
+    })
+    const withGoal = calculateFinancialSnapshot(base)
+    const withoutGoal = calculateFinancialSnapshot({
+      ...base,
+      settings: { ...base.settings, activePlanningTargetId: undefined },
+    })
+
+    expect(withGoal.dailySafeLimit).toBeLessThanOrEqual(withoutGoal.dailySafeLimit)
+    expect(withGoal.activeGoalContribution).toMatchObject({
+      contributionAmount: 10,
+      contributionDate: '2026-07-05',
+      difficulty: 'unfunded',
+    })
+  })
+
+  it('applies a completed goal contribution to balance and progress without planning it twice', () => {
+    const snapshot = calculateFinancialSnapshot(makeInput({
+      today: '2026-07-16',
+      balanceCorrections: [makeCorrection({ amount: 500, dateTime: '2026-07-01T09:00:00.000Z' })],
+      settings: { ...TEST_SETTINGS, activePlanningTargetId: 'goal' },
+      checkpointOccurrenceResolutions: [{
+        id: 'goal:goal:2026-07-01',
+        checkpointId: 'goal',
+        occurrenceDate: '2026-07-01',
+        status: 'completed',
+        resolutionKind: 'goal_contribution',
+        amount: 50,
+        plannedDate: '2026-07-15',
+        resolvedAt: '2026-07-15T12:00:00.000Z',
+      }],
+      checkpoints: [
+        makeCheckpoint({
+          id: 'goal',
+          kind: 'saving_goal',
+          effect: 'target_reserve',
+          amount: 300,
+          date: '2026-12-31',
+          goal: { initialSavedAmount: 25 },
+        }),
+      ],
+    }))
+
+    expect(snapshot.currentBalance).toBe(450)
+    expect(snapshot.activeGoalContribution).toMatchObject({
+      savedAmount: 75,
+      status: 'completed',
+      contributionAmount: 50,
+    })
+    expect(snapshot.forecast[0]?.outflowsTotal).toBe(0)
   })
 
   it('keeps overdue planned outflows protected and marks danger', () => {

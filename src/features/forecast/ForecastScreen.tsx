@@ -8,13 +8,13 @@ import { useI18n } from '@/shared/i18n/useI18n'
 import { formatDateForDisplay } from '@/shared/lib/date'
 import { formatAmount } from '@/shared/lib/format'
 import { Badge } from '@/shared/ui/Badge'
+import { BottomSheetModal } from '@/shared/ui/BottomSheetModal'
 import { Button } from '@/shared/ui/Button'
-import { Divider } from '@/shared/ui/Divider'
-import { Notice } from '@/shared/ui/Notice'
 import { Screen } from '@/shared/ui/Screen'
 import { ScrollArea } from '@/shared/ui/ScrollArea'
 import { Card, Surface } from '@/shared/ui/Surface'
 import { TextInput } from '@/shared/ui/TextInput'
+import { TransientNotice } from '@/shared/ui/TransientNotice'
 import { Typography } from '@/shared/ui/Typography'
 
 import styles from './ForecastScreen.module.css'
@@ -73,7 +73,6 @@ export function ForecastScreen() {
     }
 
     await addBalanceCorrection({ amount, reason: 'manual_correction' })
-    setCorrectionAmount('')
     setIsCorrectionOpen(false)
     setNotice(t('message.balanceUpdated'))
   }
@@ -104,11 +103,7 @@ export function ForecastScreen() {
         </Typography>
       </Surface>
 
-      {notice ? (
-        <Notice aria-atomic="true" aria-live="polite" role="status" tone="success">
-          <Typography as="p" className={styles.inheritColor} size="body">{notice}</Typography>
-        </Notice>
-      ) : null}
+      <TransientNotice message={notice} onDismiss={() => setNotice(null)} />
 
       <Surface as="section" className={styles.timelineCard} elevation="elevated">
         <header className={styles.timelineHeader}>
@@ -172,38 +167,42 @@ export function ForecastScreen() {
         </ScrollArea>
       </Surface>
 
-      <Surface as="form" className={styles.correctionCard} elevation="elevated" onSubmit={submitCorrection}>
+      <Surface as="section" className={styles.correctionCard} elevation="elevated">
         <div className={styles.correctionHeading}>
           <div>
             <Typography as="h3" size="label" weight="bold">{t('today.correction.confirmTitle')}</Typography>
             <Typography as="p" size="caption" tone="muted">{t('today.correction.confirmHint')}</Typography>
           </div>
-          <Button size="lg" type="button" onClick={() => setIsCorrectionOpen((current) => !current)}>
+          <Button size="lg" type="button" onClick={() => setIsCorrectionOpen(true)}>
             <Typography as="span" className={styles.inheritColor} size="label" weight="semibold">
               {t('today.correction.updateShort')}
             </Typography>
           </Button>
         </div>
-        {isCorrectionOpen ? (
-          <>
-            <Divider />
-            <div className={styles.correctionFields}>
-              <TextInput
-                inputMode="decimal"
-                label={t('today.correction.placeholder')}
-                name="balance-correction"
-                value={correctionAmount}
-                onChange={(event) => setCorrectionAmount(event.target.value)}
-              />
-              <Button disabled={isSaving} type="submit">
-                <Typography as="span" className={styles.inheritColor} size="body" weight="semibold">
-                  {t('today.correction.update')}
-                </Typography>
-              </Button>
-            </div>
-          </>
-        ) : null}
       </Surface>
+
+      <BottomSheetModal
+        closeLabel={t('today.correction.close')}
+        open={isCorrectionOpen}
+        title={t('today.correction.update')}
+        onAfterClose={() => setCorrectionAmount('')}
+        onOpenChange={setIsCorrectionOpen}
+      >
+        <form className={styles.correctionFields} onSubmit={submitCorrection}>
+          <TextInput
+            inputMode="decimal"
+            label={t('today.correction.placeholder')}
+            name="balance-correction"
+            value={correctionAmount}
+            onChange={(event) => setCorrectionAmount(event.target.value)}
+          />
+          <Button disabled={isSaving} type="submit">
+            <Typography as="span" className={styles.inheritColor} size="body" weight="semibold">
+              {t('today.correction.update')}
+            </Typography>
+          </Button>
+        </form>
+      </BottomSheetModal>
     </Screen>
   )
 }

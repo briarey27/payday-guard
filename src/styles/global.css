@@ -36,11 +36,15 @@ body {
   overflow: hidden;
 }
 
-button,
+button {
+  font: inherit;
+}
+
 input,
 textarea,
 select {
   font: inherit;
+  font-size: var(--font-size-title);
 }
 
 a {

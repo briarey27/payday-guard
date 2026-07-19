@@ -39,7 +39,6 @@ export function useSettingsScreenController(
   const exportCsv = useAppStore(appStoreSelectors.exportCsv)
   const importBackupJson = useAppStore(appStoreSelectors.importBackupJson)
   const resetAppData = useAppStore(appStoreSelectors.resetAppData)
-  const actionErrorMessage = useAppStore(appStoreSelectors.actionErrorMessage)
   const isSaving = useAppStore(appStoreSelectors.isSaving)
 
   const [draft, setDraft] = useState(() => settings ? toSettingsDraft(settings) : null)
@@ -241,7 +240,6 @@ export function useSettingsScreenController(
   }
 
   return {
-    actionErrorMessage,
     backup: {
       exportBackup: handleExport,
       exportCsv: handleCsvExport,
@@ -264,6 +262,7 @@ export function useSettingsScreenController(
       t,
     },
     isSaving,
+    dismissNotice: () => setNotice(null),
     notice,
     records: {
       balanceCorrectionsCount: balanceCorrections.length,

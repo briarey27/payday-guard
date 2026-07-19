@@ -3,7 +3,7 @@ import { describeCheckpointDate } from '@/features/today/lib/today-screen-model'
 import { formatDateForDisplay } from '@/shared/lib/date'
 import { formatAmount } from '@/shared/lib/format'
 import { Card } from '@/shared/ui/Surface'
-import { Typography } from '@/shared/ui/Typography'
+import { Typography, type TypographyTone } from '@/shared/ui/Typography'
 
 import styles from '../TodayScreen.module.css'
 
@@ -30,6 +30,11 @@ export function UpcomingCheckpointsCard({
       ) : (
         (() => {
           const occurrenceDate = upcomingCheckpointActions.getOccurrenceDate(checkpoint)
+          const effectTone: TypographyTone = checkpoint.effect === 'inflow'
+            ? 'success'
+            : checkpoint.effect === 'outflow'
+              ? 'warning'
+              : 'muted'
 
           return (
             <div className={styles.upcomingMain}>
@@ -46,7 +51,9 @@ export function UpcomingCheckpointsCard({
                   {checkpoint.effect === 'outflow' ? '−' : checkpoint.effect === 'inflow' ? '+' : ''}
                   {formatAmount(checkpoint.amount, intlLocale)}
                 </Typography>
-                <Typography as="span" size="caption" tone="success" weight="semibold">{t('today.upcoming.protected')}</Typography>
+                <Typography as="span" size="caption" tone={effectTone} weight="semibold">
+                  {t(`today.upcoming.effect.${checkpoint.effect}`)}
+                </Typography>
               </div>
             </div>
           )

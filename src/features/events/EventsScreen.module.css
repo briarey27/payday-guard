@@ -19,7 +19,7 @@
   gap: var(--space-3);
 }
 
-.protectedSummary {
+.paymentSummary {
   border-inline-start: var(--border-width) solid var(--color-border-strong);
   padding-inline-start: var(--space-3);
 }
@@ -82,9 +82,44 @@
 }
 
 .debtInsight,
+.goalProgress,
 .fullRow {
   grid-column: 1 / -1;
   grid-row: 3;
+}
+
+.goalProgress {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.progressBar {
+  width: 100%;
+  height: var(--space-2);
+  overflow: hidden;
+  border: var(--space-0);
+  border-radius: var(--radius-full);
+  background: var(--color-chip);
+  color: var(--color-accent);
+}
+
+.progressBar::-webkit-progress-bar {
+  border-radius: inherit;
+  background: var(--color-chip);
+}
+
+.progressBar::-webkit-progress-value {
+  border-radius: inherit;
+  background: var(--color-accent);
+}
+
+.progressBar::-moz-progress-bar {
+  border-radius: inherit;
+  background: var(--color-accent);
+}
+
+.goalActions {
+  flex-wrap: wrap;
 }
 
 .debtInsight {

@@ -80,9 +80,24 @@ Charts are secondary.
 The user needs clear numbers:
 
 - today limit,
-- days left,
-- next checkpoint,
+- actual next checkpoint date in the upcoming-event card,
 - new limit after purchase.
+
+Do not put an unlabeled planning-window duration or an aggregate "protected"
+amount in the Dashboard hero. A visible plan status should answer whether all
+known obligations and the active target fit the forecast. If they do not, show
+the first concrete shortfall instead.
+
+The Events screen must distinguish recurring income, recurring mandatory
+payments, and target reserves. Do not subtract a target reserve as if it were a
+payment, and do not label their combined total as "protected".
+
+Short action feedback must appear in a temporary notification layer at the top
+of the viewport. It must not take space inside a card or move page content, and
+it should dismiss itself after roughly two seconds. Persistent plan problems
+are not temporary notifications: show one concise reason inside the Dashboard
+hero card. Keep separate cards only for problems that require an explicit user
+action, such as resolving an overdue payment.
 
 Amounts must appear as plain numbers. Do not show money symbols or money codes in labels, settings, summaries, forecast rows, or action buttons.
 

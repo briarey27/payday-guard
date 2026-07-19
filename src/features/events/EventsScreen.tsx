@@ -3,6 +3,7 @@ import { type FormEvent, useMemo, useState } from 'react'
 import { useAppStore } from '@/app/state/app-store'
 import { appStoreSelectors } from '@/app/state/app-store.selectors'
 import { calculateDebtProjection } from '@/domain/debt-analysis'
+import { getGoalContributionProgress, isSavingsGoal } from '@/domain/goal-contributions'
 import type {
   CheckpointEffect,
   CheckpointKind,
@@ -26,6 +27,7 @@ import { Select } from '@/shared/ui/Select'
 import { Stack } from '@/shared/ui/Stack'
 import { Card, Surface } from '@/shared/ui/Surface'
 import { TextInput } from '@/shared/ui/TextInput'
+import { TransientNotice } from '@/shared/ui/TransientNotice'
 import { Typography, type TypographyTone } from '@/shared/ui/Typography'
 
 import styles from './EventsScreen.module.css'
@@ -38,6 +40,7 @@ interface EventDraft {
   debtPlannedEndDate: string
   debtProductType: DebtProductType
   eventType: CheckpointEffect | 'credit'
+  goalInitialSavedAmount: string
   recurrence: Recurrence
   title: string
 }
@@ -50,6 +53,7 @@ const EMPTY_DRAFT: EventDraft = {
   debtPlannedEndDate: '',
   debtProductType: 'installment_loan',
   eventType: 'outflow',
+  goalInitialSavedAmount: '0',
   recurrence: 'monthly',
   title: '',
 }
@@ -63,6 +67,7 @@ function toDraft(checkpoint: FinancialCheckpoint): EventDraft {
     debtPlannedEndDate: checkpoint.debt?.plannedEndDate ?? '',
     debtProductType: checkpoint.debt?.productType ?? 'installment_loan',
     eventType: checkpoint.kind === 'debt_payment' ? 'credit' : checkpoint.effect,
+    goalInitialSavedAmount: String(checkpoint.goal?.initialSavedAmount ?? 0),
     recurrence: checkpoint.recurrence,
     title: checkpoint.title,
   }
@@ -123,9 +128,12 @@ function getAmountTone(checkpoint: FinancialCheckpoint): TypographyTone {
 export function EventsScreen() {
   const checkpoints = useAppStore(appStoreSelectors.financialCheckpoints)
   const settings = useAppStore(appStoreSelectors.settings)
+  const snapshot = useAppStore(appStoreSelectors.snapshot)
+  const occurrenceResolutions = useAppStore(appStoreSelectors.checkpointOccurrenceResolutions)
   const addCheckpoint = useAppStore(appStoreSelectors.addCheckpoint)
   const updateCheckpoint = useAppStore(appStoreSelectors.updateCheckpoint)
   const deleteCheckpoint = useAppStore(appStoreSelectors.deleteCheckpoint)
+  const resolveGoalContribution = useAppStore(appStoreSelectors.resolveGoalContribution)
   const updateSettings = useAppStore(appStoreSelectors.updateSettings)
   const isSaving = useAppStore(appStoreSelectors.isSaving)
   const { intlLocale, t } = useI18n()
@@ -142,15 +150,15 @@ export function EventsScreen() {
   )
   const activeCheckpoints = sortedCheckpoints.filter((checkpoint) => checkpoint.status !== 'archived')
   const archivedCheckpoints = sortedCheckpoints.filter((checkpoint) => checkpoint.status === 'archived')
-  const incomeTotal = activeCheckpoints.reduce(
+  const recurringCheckpoints = activeCheckpoints.filter((checkpoint) => checkpoint.recurrence === 'monthly')
+  const incomeTotal = recurringCheckpoints.reduce(
     (total, checkpoint) => total + (checkpoint.effect === 'inflow' ? checkpoint.amount : 0),
     0,
   )
-  const protectedTotal = activeCheckpoints.reduce(
-    (total, checkpoint) => total + (checkpoint.effect === 'inflow' ? 0 : checkpoint.amount),
+  const paymentTotal = recurringCheckpoints.reduce(
+    (total, checkpoint) => total + (checkpoint.effect === 'outflow' ? checkpoint.amount : 0),
     0,
   )
-  const monthLabel = new Intl.DateTimeFormat(intlLocale, { month: 'long' }).format(new Date())
 
   function openCreate() {
     setEditingId(null)
@@ -193,6 +201,19 @@ export function EventsScreen() {
     }
 
     const debtPayoffAmount = Number(draft.debtPayoffAmount)
+    const goalInitialSavedAmount = Number(draft.goalInitialSavedAmount)
+
+    if (
+      draft.eventType === 'target_reserve' &&
+      (
+        !Number.isFinite(goalInitialSavedAmount) ||
+        goalInitialSavedAmount < 0 ||
+        goalInitialSavedAmount > amount
+      )
+    ) {
+      setNotice(t('events.goal.initialSavedInvalid'))
+      return
+    }
 
     if (
       draft.eventType === 'credit' &&
@@ -221,6 +242,9 @@ export function EventsScreen() {
       date: recurrence === 'none' ? draft.date : undefined,
       dayOfMonth: recurrence === 'monthly' ? dayOfMonth : undefined,
       recurrence,
+      ...(draft.eventType === 'target_reserve' ? {
+        goal: { initialSavedAmount: goalInitialSavedAmount },
+      } : {}),
       ...(draft.eventType === 'credit' ? {
         debt: draft.debtProductType === 'credit_card'
           ? { productType: 'credit_card' as const }
@@ -251,11 +275,19 @@ export function EventsScreen() {
       effect: checkpoint.effect,
       amount: checkpoint.amount,
       debt: checkpoint.debt,
+      goal: checkpoint.goal,
       date: checkpoint.date,
       dayOfMonth: checkpoint.dayOfMonth,
       recurrence: checkpoint.recurrence,
       status: archived ? 'archived' : 'planned',
     })
+  }
+
+  async function resolveContribution(checkpoint: FinancialCheckpoint, status: 'completed' | 'skipped') {
+    await resolveGoalContribution({ goalId: checkpoint.id, status })
+    setNotice(status === 'completed'
+      ? t('events.goal.contributionCompleted')
+      : t('events.goal.contributionSkipped'))
   }
 
   async function remove(checkpoint: FinancialCheckpoint) {
@@ -297,6 +329,12 @@ export function EventsScreen() {
         ? t('events.credit.cardType')
         : t('events.credit.loanType')
       : t(`enum.effect.${checkpoint.effect}`)
+    const goalProgress = isSavingsGoal(checkpoint)
+      ? getGoalContributionProgress(checkpoint, occurrenceResolutions)
+      : null
+    const goalPlan = snapshot?.activeGoalContribution?.goalId === checkpoint.id
+      ? snapshot.activeGoalContribution
+      : null
 
     return (
       <li className={styles.listItem} key={checkpoint.id}>
@@ -381,6 +419,71 @@ export function EventsScreen() {
             <Notice className={styles.fullRow} role="note">
               <Typography as="p" size="caption">{t('events.credit.cardNoAnalysis')}</Typography>
             </Notice>
+          ) : goalProgress ? (
+            <Surface
+              aria-label={t('events.goal.progressSection', { title: checkpoint.title })}
+              as="section"
+              className={styles.goalProgress}
+              padding="sm"
+              radius="sm"
+              tone="soft"
+            >
+              <Inline gap="sm" justify="between">
+                <Typography as="strong" size="body" weight="semibold">
+                  {t('events.goal.savedOfTarget', {
+                    saved: formatAmount(goalProgress.savedAmount, intlLocale),
+                    target: formatAmount(checkpoint.amount, intlLocale),
+                  })}
+                </Typography>
+                <Typography as="span" numeric size="caption" tone="muted">
+                  {goalProgress.progressPercent}%
+                </Typography>
+              </Inline>
+              <progress
+                aria-label={t('events.goal.progressLabel', { title: checkpoint.title })}
+                className={styles.progressBar}
+                max={checkpoint.amount}
+                value={goalProgress.savedAmount}
+              />
+              {goalPlan ? (
+                <Stack gap="sm">
+                  <Inline gap="sm" justify="between">
+                    <Typography as="span" size="caption" tone="muted">
+                      {goalPlan.status === 'complete'
+                        ? t('events.goal.complete')
+                        : goalPlan.status === 'completed'
+                          ? t('events.goal.contributionDone', { amount: formatAmount(goalPlan.contributionAmount, intlLocale) })
+                          : goalPlan.status === 'skipped'
+                            ? t('events.goal.contributionSkippedThisMonth')
+                            : t('events.goal.contributionPlan', {
+                                amount: formatAmount(goalPlan.contributionAmount, intlLocale),
+                                date: goalPlan.contributionDate
+                                  ? formatDateForDisplay(goalPlan.contributionDate, intlLocale)
+                                  : t('common.noDate'),
+                              })}
+                    </Typography>
+                    {goalPlan.status !== 'complete' ? (
+                      <Badge
+                        size="sm"
+                        tone={goalPlan.difficulty === 'unfunded' ? 'danger' : goalPlan.difficulty === 'hard' ? 'warning' : 'success'}
+                      >
+                        {t(`events.goal.difficulty.${goalPlan.difficulty}`)}
+                      </Badge>
+                    ) : null}
+                  </Inline>
+                  {(goalPlan.status === 'planned' || goalPlan.status === 'overdue') ? (
+                    <Inline className={styles.goalActions} gap="sm">
+                      <Button loading={isSaving} size="sm" variant="accent" onClick={() => void resolveContribution(checkpoint, 'completed')}>
+                        {t('events.goal.savedAction')}
+                      </Button>
+                      <Button disabled={isSaving} size="sm" variant="ghost" onClick={() => void resolveContribution(checkpoint, 'skipped')}>
+                        {t('events.goal.skipAction')}
+                      </Button>
+                    </Inline>
+                  ) : null}
+                </Stack>
+              ) : null}
+            </Surface>
           ) : null}
         </Surface>
       </li>
@@ -396,20 +499,16 @@ export function EventsScreen() {
 
       <Surface as="section" className={styles.monthSummary} padding="md" tone="accent">
         <Stack gap="xs">
-          <Typography as="span" caps size="caption" weight="semibold">{t('events.incomeSummary')} · {monthLabel}</Typography>
+          <Typography as="span" caps size="caption" weight="semibold">{t('events.monthlyIncomeSummary')}</Typography>
           <Typography as="strong" numeric size="title" weight="bold">+{formatAmount(incomeTotal, intlLocale)}</Typography>
         </Stack>
-        <Stack align="end" className={styles.protectedSummary} gap="xs">
-          <Typography as="span" caps size="caption" weight="semibold">{t('events.protectedSummary')}</Typography>
-          <Typography as="strong" numeric size="title" weight="bold">−{formatAmount(protectedTotal, intlLocale)}</Typography>
+        <Stack align="end" className={styles.paymentSummary} gap="xs">
+          <Typography as="span" caps size="caption" weight="semibold">{t('events.monthlyPaymentSummary')}</Typography>
+          <Typography as="strong" numeric size="title" weight="bold">−{formatAmount(paymentTotal, intlLocale)}</Typography>
         </Stack>
       </Surface>
 
-      {notice && !isEditorOpen ? (
-        <Notice role="status" tone="success">
-          <Typography as="p" size="body">{notice}</Typography>
-        </Notice>
-      ) : null}
+      <TransientNotice message={notice} onDismiss={() => setNotice(null)} />
 
       <ScrollArea className={styles.eventsLists}>
         {activeCheckpoints.length === 0 ? (
@@ -422,7 +521,7 @@ export function EventsScreen() {
         ) : (
           <Card className={styles.eventsCard}>
             <header className={styles.eventsHeader}>
-              <Typography as="h2" className={styles.monthTitle} size="title" weight="bold">{monthLabel}</Typography>
+              <Typography as="h2" className={styles.monthTitle} size="title" weight="bold">{t('events.activeTitle')}</Typography>
               <Badge size="sm" tone="neutral">{t('events.visibleCount', { count: activeCheckpoints.length })}</Badge>
             </header>
             <ul className={styles.list}>{activeCheckpoints.map(renderEvent)}</ul>
@@ -472,6 +571,17 @@ export function EventsScreen() {
           ) : (
             <TextInput label={t('today.checkpoint.date')} type="date" value={draft.date} onChange={(event) => setDraft((current) => ({ ...current, date: event.target.value }))} />
           )}
+          {draft.eventType === 'target_reserve' ? (
+            <TextInput
+              hint={t('events.goal.initialSavedHint')}
+              inputMode="decimal"
+              label={t('events.goal.initialSaved')}
+              min={0}
+              type="number"
+              value={draft.goalInitialSavedAmount}
+              onChange={(event) => setDraft((current) => ({ ...current, goalInitialSavedAmount: event.target.value }))}
+            />
+          ) : null}
           {draft.eventType === 'credit' ? (
             <fieldset className={styles.debtFields}>
               <Typography as="legend" size="body" weight="semibold">{t('events.credit.detailsTitle')}</Typography>

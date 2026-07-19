@@ -19,6 +19,8 @@ import {
 import {
   getCheckpointKind,
   getDayOfMonth,
+  getNextCheckpointOccurrenceDate,
+  getPlanIssueSummary,
   getUpcomingPlannedCheckpoints,
   readNumber,
 } from '@/features/today/lib/today-screen-model'
@@ -28,7 +30,6 @@ type DeltaCheckInStatus = 'under_limit' | 'over_limit' | null
 export function useTodayScreenController() {
   const appStatus = useAppStore(appStoreSelectors.status)
   const errorMessage = useAppStore(appStoreSelectors.errorMessage)
-  const actionErrorMessage = useAppStore(appStoreSelectors.actionErrorMessage)
   const snapshot = useAppStore(appStoreSelectors.snapshot)
   const settings = useAppStore(appStoreSelectors.settings)
   const checkpoints = useAppStore(appStoreSelectors.financialCheckpoints)
@@ -81,8 +82,12 @@ export function useTodayScreenController() {
     [dailyCheckIns, today],
   )
   const upcomingCheckpoints = useMemo(
-    () => getUpcomingPlannedCheckpoints(checkpoints),
-    [checkpoints],
+    () => getUpcomingPlannedCheckpoints(checkpoints, occurrenceResolutions, today),
+    [checkpoints, occurrenceResolutions, today],
+  )
+  const planIssue = useMemo(
+    () => getPlanIssueSummary(snapshot, checkpoints),
+    [checkpoints, snapshot],
   )
   const boundaryCheckpoint = useMemo(
     () => checkpoints.find((checkpoint) => checkpoint.id === snapshot?.planningWindow.boundaryCheckpointId),
@@ -200,7 +205,7 @@ export function useTodayScreenController() {
 
   async function saveCheckIn(status: 'within_limit' | 'under_limit' | 'over_limit', deltaAmount?: number) {
     if (!snapshot) {
-      return
+      return false
     }
 
     await saveDailyCheckIn({
@@ -213,6 +218,7 @@ export function useTodayScreenController() {
     setCheckInDelta('0')
     setIsEditingCheckIn(false)
     setNotice(t('message.checkInSaved'))
+    return true
   }
 
   function startEditingCheckIn() {
@@ -235,10 +241,10 @@ export function useTodayScreenController() {
     event.preventDefault()
 
     if (!checkInStatus) {
-      return
+      return false
     }
 
-    await saveCheckIn(checkInStatus, readNumber(checkInDelta))
+    return saveCheckIn(checkInStatus, readNumber(checkInDelta))
   }
 
   async function handleResolveCheckpoint(checkpoint: FinancialCheckpoint, status: Exclude<CheckpointStatus, 'planned'>) {
@@ -323,6 +329,11 @@ export function useTodayScreenController() {
     await simulatePurchase({ amount })
   }
 
+  function resetPurchaseForm() {
+    setPurchaseAmount('0')
+    clearAffordabilityResult()
+  }
+
   async function handleCashMovementSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
@@ -330,7 +341,7 @@ export function useTodayScreenController() {
 
     if (!cashMovementDirection || amount <= 0) {
       setNotice(t('message.cashMovementAmountRequired'))
-      return
+      return false
     }
 
     await addCashMovement({
@@ -338,10 +349,8 @@ export function useTodayScreenController() {
       amount,
       note: cashMovementNote,
     })
-    setCashMovementDirection(null)
-    setCashMovementAmount('')
-    setCashMovementNote('')
     setNotice(t('message.cashMovementSaved'))
+    return true
   }
 
   async function handleSavePurchase() {
@@ -361,7 +370,6 @@ export function useTodayScreenController() {
   }
 
   return {
-    actionErrorMessage,
     affordabilityResult,
     appStatus,
     boundaryCheckpoint,
@@ -419,9 +427,12 @@ export function useTodayScreenController() {
     },
     isCheckingAffordability,
     isSaving,
+    dismissNotice: () => setNotice(null),
     notice,
+    planIssue,
     purchaseForm: {
       amount: purchaseAmount,
+      reset: resetPurchaseForm,
       savePurchase: handleSavePurchase,
       setAmount: setPurchaseAmount,
       submit: handlePurchaseSubmit,
@@ -458,7 +469,7 @@ export function useTodayScreenController() {
     today,
     upcomingCheckpointActions: {
       getOccurrenceDate: (checkpoint: FinancialCheckpoint) =>
-        getNextUnresolvedMonthlyOccurrenceDate(checkpoint, occurrenceResolutions, today),
+        getNextCheckpointOccurrenceDate(checkpoint, occurrenceResolutions, today),
       payNow: handlePayRecurringCheckpoint,
     },
     upcomingCheckpoints,

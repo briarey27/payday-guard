@@ -18,6 +18,12 @@ The MVP must prove or disprove this behavioral hypothesis:
 - Treat first setup income/payday and first protected payment as monthly by default, using the selected dates as the next occurrence and day-of-month template.
 - Add optional savings goal.
 - Select one active planning target when using goal mode.
+- Show saved amount and progress for a savings goal.
+- Plan one savings contribution per month, after a suitable income and only
+  after mandatory payments remain covered.
+- Let the user confirm or skip the current month's contribution.
+- Include the pending contribution in the safe daily limit and label a goal as
+  hard when the resulting limit is below the configured low-limit threshold.
 - Choose daily low-limit threshold.
 - Enter all money amounts as plain numbers without money symbols or codes.
 

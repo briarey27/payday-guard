@@ -21,19 +21,6 @@
   overscroll-behavior-y: contain;
   scrollbar-color: var(--color-scrollbar) transparent;
   scrollbar-width: thin;
-  touch-action: pan-y;
-}
-
-.todayAlertsIdle {
-  position: absolute;
-  width: var(--border-width);
-  height: var(--border-width);
-  min-height: var(--space-0);
-  padding: var(--space-0);
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 .heroCard {
@@ -59,23 +46,34 @@
   margin-block-start: var(--space-1);
 }
 
-.heroCardMeta {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
-  margin-block-start: var(--space-3);
-  border-block-start: var(--border-width) solid var(--color-border-strong);
-  padding-block-start: var(--space-3);
+.heroContextLine {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
 }
 
-.heroCardMeta > div {
-  display: grid;
-  gap: var(--space-0);
-}
-
-.heroCardMeta > div:last-child {
-  justify-items: end;
+.heroContextLine > :last-child {
+  flex: 0 0 auto;
   text-align: end;
+}
+
+.heroPlanIssue {
+  display: grid;
+  align-self: end;
+  gap: var(--space-1);
+  margin-block-start: var(--space-2);
+  border: var(--border-width) solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.heroPlanIssue > p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
 .inheritText {
@@ -90,7 +88,6 @@
   overflow-y: auto;
   overscroll-behavior-y: contain;
   scrollbar-width: thin;
-  touch-action: pan-y;
 }
 
 .checkInChoices {
@@ -221,7 +218,6 @@
   overflow-y: auto;
   overscroll-behavior-y: contain;
   scrollbar-width: thin;
-  touch-action: pan-y;
 }
 
 .quickMovementHeading {
@@ -268,7 +264,6 @@
   overflow-y: auto;
   overscroll-behavior-y: contain;
   scrollbar-width: thin;
-  touch-action: pan-y;
 }
 
 .upcomingMain {
@@ -287,18 +282,6 @@
 .upcomingSide {
   display: grid;
   justify-items: end;
-}
-
-.monthlyShortfallNumbers {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-  margin: var(--space-0);
-}
-
-.monthlyShortfallNumbers > div {
-  display: grid;
-  gap: var(--space-1);
 }
 
 .formGrid {

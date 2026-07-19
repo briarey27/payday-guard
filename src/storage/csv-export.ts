@@ -93,6 +93,7 @@ function buildRows(data: AppDataSnapshot): CsvRow[] {
         debtProductType: checkpoint.debt?.productType,
         debtPayoffAmount: checkpoint.debt?.payoffAmount,
         debtPlannedEndDate: checkpoint.debt?.plannedEndDate,
+        initialSavedAmount: checkpoint.goal?.initialSavedAmount,
         createdAt: checkpoint.createdAt,
       }),
     })),
@@ -100,16 +101,22 @@ function buildRows(data: AppDataSnapshot): CsvRow[] {
       const checkpoint = checkpointsById.get(resolution.checkpointId)
 
       return {
-        recordType: 'checkpoint_occurrence',
+        recordType: resolution.resolutionKind === 'goal_contribution'
+          ? 'goal_contribution'
+          : 'checkpoint_occurrence',
         id: resolution.id,
         relatedId: resolution.checkpointId,
         date: resolution.occurrenceDate,
         dateTime: resolution.resolvedAt,
         title: checkpoint?.title,
         direction: checkpoint?.effect,
-        amount: checkpoint?.amount,
+        amount: resolution.amount ?? checkpoint?.amount,
         status: resolution.status,
         recurrence: checkpoint?.recurrence,
+        details: serializeDetails({
+          resolutionKind: resolution.resolutionKind,
+          plannedDate: resolution.plannedDate,
+        }),
       }
     }),
     ...data.cashMovements.map<CsvRow>((movement) => ({

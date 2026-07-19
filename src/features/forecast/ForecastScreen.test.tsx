@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -70,6 +70,7 @@ const snapshot = calculateFinancialSnapshot({
 })
 
 const resolveCheckpointOccurrence = vi.fn()
+const resolveGoalContribution = vi.fn()
 const addBalanceCorrection = vi.fn()
 
 const store: AppStore = {
@@ -104,6 +105,7 @@ const store: AppStore = {
   recordGuidanceProgress: vi.fn(),
   resetAppData: vi.fn(),
   resolveCheckpointOccurrence,
+  resolveGoalContribution,
   saveDailyCheckIn: vi.fn(),
   settings: DEFAULT_SETTINGS,
   simulatePurchase: vi.fn(),
@@ -187,13 +189,15 @@ describe('ForecastScreen', () => {
     renderForecast()
 
     const timeline = screen.getByRole('heading', { name: 'Until the end of the window' }).closest('section')
-    const correction = screen.getByRole('heading', { name: 'Does the balance match?' }).closest('form')
+    const correction = screen.getByRole('heading', { name: 'Does the balance match?' }).closest('section')
 
     expect(timeline).not.toBeNull()
     expect(correction).not.toBeNull()
     expect(timeline?.compareDocumentPosition(correction as Node) ?? 0).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(screen.queryByLabelText('Current real balance')).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Update' }))
+    expect(screen.getByRole('dialog', { name: 'Update balance' })).toBeInTheDocument()
     const balanceInput = screen.getByLabelText('Current real balance')
     expect(balanceInput).toHaveAttribute('name', 'balance-correction')
     await user.type(balanceInput, '88000')
@@ -203,5 +207,19 @@ describe('ForecastScreen', () => {
       amount: 88_000,
       reason: 'manual_correction',
     })
+  })
+
+  it('clears an unfinished balance correction after the modal closes', async () => {
+    const user = userEvent.setup()
+
+    renderForecast()
+
+    await user.click(screen.getByRole('button', { name: 'Update' }))
+    await user.type(screen.getByLabelText('Current real balance'), '88000')
+    await user.click(screen.getByRole('button', { name: 'Close balance update' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Update balance' })).not.toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: 'Update' }))
+    expect(screen.getByLabelText('Current real balance')).toHaveValue('')
   })
 })

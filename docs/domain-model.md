@@ -47,9 +47,14 @@ interface FinancialCheckpoint {
   recurrence: Recurrence;
   status: CheckpointStatus;
   debt?: DebtDetails;
+  goal?: SavingsGoalDetails;
   resolvedAt?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+interface SavingsGoalDetails {
+  initialSavedAmount: number;
 }
 ```
 
@@ -80,10 +85,12 @@ Rules:
   obligation and receives no cost estimate.
 - Debt insight does not infer a cost rating, payoff priority, or exact bank interest.
 - savings goals normally have `effect = "target_reserve"`.
-- A target reserve does not necessarily mean money leaves the account on that date. It means the engine must keep that amount protected by that date.
-- MVP supports one active `target_reserve` per calculation context. Other target reserve checkpoints are inactive unless selected in `settings.activePlanningTargetId`.
-- The active target reserve remains protected after its date until the user resolves it.
-- An unresolved active target reserve with a past date is carried forward as a protected requirement.
+- For a savings goal, `amount` is the total target and `date` is the target date.
+- `goal.initialSavedAmount` is money already kept outside the spendable balance when the goal is created or edited.
+- MVP supports one active savings goal per calculation context. Other goals remain visible but do not affect the daily limit unless selected in `settings.activePlanningTargetId`.
+- The engine divides the remaining goal amount into monthly contributions. It does not protect the whole goal amount immediately.
+- A completed contribution leaves the spendable balance at `resolvedAt` and increases goal progress. A skipped contribution has no balance effect and is redistributed over future target months.
+- A goal past its target date remains overdue until completed, edited, archived, or removed.
 - Monthly recurrence with `dayOfMonth` generates dated occurrences inside the calculation horizon.
 - If the selected day does not exist in a short month, use the last day of that month.
 - MVP supports only `none` and `monthly` recurrence. One monthly checkpoint has
@@ -103,11 +110,14 @@ A status override for one generated recurring occurrence.
 
 ```ts
 interface CheckpointOccurrenceResolution {
-  id: string; // `${checkpointId}:${occurrenceDate}`
+  id: string;
   checkpointId: string;
   occurrenceDate: string;
   status: "completed" | "skipped";
   resolvedAt: string;
+  resolutionKind?: "checkpoint_occurrence" | "goal_contribution";
+  amount?: number;
+  plannedDate?: string;
 }
 ```
 
@@ -120,6 +130,11 @@ Rules:
 - The completed occurrence is not applied again on its original due date.
 - Archiving the parent checkpoint disables the complete recurring template.
 - Deleting a checkpoint also deletes its occurrence resolutions.
+- A monthly savings contribution uses `resolutionKind = "goal_contribution"`,
+  fixes its amount at the moment the user completes or skips it, and stores the
+  recommended income date in `plannedDate`.
+- Goal contribution ids use `${goalId}:goal:${monthStart}`. One goal therefore
+  has at most one resolution per calendar month.
 
 ## Entity: BalanceCorrection
 
@@ -347,6 +362,7 @@ Rules:
 - daily safe limit,
 - projected balance,
 - protected reserve,
+- active savings contribution and goal progress,
 - risk level,
 - check-in estimate,
 - balance confidence.

@@ -2,72 +2,31 @@
   position: relative;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  gap: 1rem;
-  width: min(100%, 27rem);
+  gap: var(--space-4);
+  width: min(100%, var(--sheet-max-width));
   height: 100dvh;
-  margin: 0 auto;
+  margin: var(--space-0) auto;
   overflow: hidden;
   padding:
-    max(1rem, env(safe-area-inset-top))
-    1.5rem
-    calc(7.6rem + env(safe-area-inset-bottom));
+    max(var(--space-4), env(safe-area-inset-top))
+    var(--space-6)
+    calc(var(--control-height-lg) + var(--space-8) + env(safe-area-inset-bottom));
 }
 
 .header {
-  min-width: 0;
-}
-
-.primaryTabs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  min-height: 3.25rem;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--color-accent-soft);
-}
-
-.primaryTab,
-.primaryTabActive {
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  color: var(--color-text);
-  cursor: pointer;
-  font-size: clamp(0.88rem, 4vw, 1rem);
-  font-weight: 750;
-  letter-spacing: -0.02em;
-  text-transform: lowercase;
-  transition: background-color 180ms ease, color 180ms ease, transform 180ms ease;
-}
-
-.primaryTabActive {
-  background: #17221e;
-  color: var(--color-accent);
-}
-
-.primaryTab:active,
-.primaryTabActive:active {
-  transform: scale(0.98);
-}
-
-.primaryTab:focus-visible,
-.primaryTabActive:focus-visible {
-  position: relative;
-  z-index: 1;
-  outline: 2px solid var(--color-accent);
-  outline-offset: -4px;
+  min-width: var(--space-0);
 }
 
 .viewport {
-  min-height: 0;
+  min-height: var(--space-0);
   overflow: hidden;
   touch-action: pan-y;
   outline: none;
 }
 
 .viewport:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 0.35rem;
+  outline: var(--focus-width) solid var(--color-primary);
+  outline-offset: var(--space-1);
 }
 
 .track {
@@ -75,7 +34,7 @@
   width: 100%;
   height: 100%;
   will-change: transform;
-  transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform var(--duration-normal) var(--ease-emphasized);
 }
 
 .track[data-dragging='true'] {
@@ -86,140 +45,111 @@
   flex: 0 0 100%;
   width: 100%;
   height: 100%;
-  min-height: 0;
+  min-height: var(--space-0);
   overflow: hidden;
-  padding: 0 0.05rem;
   touch-action: pan-y;
 }
 
 .screenMarker {
   position: absolute;
-  z-index: 21;
+  z-index: 3;
   left: 50%;
-  bottom: calc(6.55rem + env(safe-area-inset-bottom));
+  bottom: calc(var(--control-height-lg) + var(--space-6) + env(safe-area-inset-bottom));
   transform: translateX(-50%);
 }
 
 .position {
   display: flex;
   align-items: center;
-  gap: 0.48rem;
+  gap: var(--space-2);
 }
 
 .positionDot,
 .positionDotActive {
-  width: 0.34rem;
-  height: 0.34rem;
-  border-radius: 999px;
-  background: #c0c8c3;
-  transition: width 240ms ease, background 240ms ease;
+  width: var(--space-1);
+  height: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--color-handle);
+  transition:
+    width var(--duration-normal) var(--ease-standard),
+    background-color var(--duration-normal) var(--ease-standard);
 }
 
 .positionDotActive {
-  width: 1.15rem;
-  background: #17221e;
+  width: var(--space-5);
+  background: var(--color-primary);
 }
 
 .floatingMenu {
   position: absolute;
-  z-index: 20;
+  z-index: 2;
   left: 50%;
-  bottom: max(0.8rem, env(safe-area-inset-bottom));
+  bottom: max(var(--space-3), env(safe-area-inset-bottom));
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  width: min(calc(100% - 3rem), 21.4rem);
-  min-height: 3.65rem;
+  width: min(calc(100% - var(--space-6) * 2), calc(var(--sheet-max-width) - var(--space-8) * 2));
+  min-height: var(--control-height-lg);
   overflow: hidden;
-  border-radius: 1.25rem;
-  background: #17221e;
-  box-shadow: 0 16px 32px rgba(23, 34, 30, 0.18);
+  border-radius: var(--radius-lg);
+  background: var(--color-primary);
+  box-shadow: var(--shadow-floating);
   transform: translateX(-50%);
 }
 
 .menuButton {
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  color: #f6f3ec;
-  cursor: pointer;
+  min-width: var(--space-0);
+  gap: var(--space-2);
+  color: var(--color-on-primary);
 }
 
 .menuButton + .menuButton::before {
   position: absolute;
-  inset: 0.9rem auto 0.9rem 0;
-  width: 1px;
-  background: rgba(246, 243, 236, 0.2);
+  inset: var(--space-3) auto var(--space-3) var(--space-0);
+  width: var(--border-width);
+  background: color-mix(in srgb, var(--color-on-primary) 20%, transparent);
   content: '';
 }
 
 .menuButton:active {
-  background: rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, var(--color-on-primary) 8%, transparent);
 }
 
 .menuButton:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: -4px;
-}
-
-.menuButton svg {
-  width: 1.2rem;
-  height: 1.2rem;
-}
-
-.menuButton span {
-  overflow: hidden;
-  font-size: 0.9rem;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  outline: var(--focus-width) solid var(--color-accent);
+  outline-offset: var(--focus-inset-offset);
 }
 
 @media (max-width: 360px) {
   .shell {
-    padding-inline: 1rem;
+    padding-inline: var(--space-4);
   }
 
   .floatingMenu {
-    width: calc(100% - 2rem);
-  }
-
-  .menuButton span {
-    font-size: 0.82rem;
+    width: calc(100% - var(--space-4) * 2);
   }
 }
 
 @media (max-height: 760px) {
   .shell {
-    gap: 0.55rem;
-    padding-top: max(0.5rem, env(safe-area-inset-top));
-    padding-bottom: calc(6rem + env(safe-area-inset-bottom));
-  }
-
-  .primaryTabs {
-    min-height: 2.75rem;
+    gap: var(--space-2);
+    padding-top: max(var(--space-2), env(safe-area-inset-top));
+    padding-bottom: calc(var(--control-height-lg) + var(--space-6) + env(safe-area-inset-bottom));
   }
 
   .screenMarker {
-    bottom: calc(5.25rem + env(safe-area-inset-bottom));
+    bottom: calc(var(--control-height-lg) + var(--space-4) + env(safe-area-inset-bottom));
   }
 
   .floatingMenu {
-    bottom: max(0.5rem, env(safe-area-inset-bottom));
-    min-height: 3.25rem;
+    bottom: max(var(--space-2), env(safe-area-inset-bottom));
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .track,
   .positionDot,
-  .positionDotActive,
-  .primaryTab,
-  .primaryTabActive {
-    transition-duration: 1ms;
+  .positionDotActive {
+    transition-duration: var(--duration-reduced);
   }
 }

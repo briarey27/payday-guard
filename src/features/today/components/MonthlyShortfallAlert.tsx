@@ -1,6 +1,8 @@
 import type { TodayScreenController } from '@/features/today/hooks/useTodayScreenController'
 import { formatAmount } from '@/shared/lib/format'
-import { Eyebrow } from '@/shared/ui/Typography'
+import { Notice } from '@/shared/ui/Notice'
+import { Stack } from '@/shared/ui/Stack'
+import { Typography } from '@/shared/ui/Typography'
 
 import styles from '../TodayScreen.module.css'
 
@@ -19,22 +21,24 @@ export function MonthlyShortfallAlert({ i18n, summary }: MonthlyShortfallAlertPr
   }
 
   return (
-    <article className={styles.monthlyShortfallAlert}>
-      <Eyebrow>{t('today.monthlyShortfall.eyebrow')}</Eyebrow>
-      <h3>{t('today.monthlyShortfall.title', {
-        amount: formatAmount(summary.shortfall, intlLocale),
-      })}</h3>
-      <p>{t('today.monthlyShortfall.body')}</p>
-      <dl className={styles.monthlyShortfallNumbers}>
-        <div>
-          <dt>{t('today.monthlyShortfall.income')}</dt>
-          <dd>{formatAmount(summary.incomeTotal, intlLocale)}</dd>
-        </div>
-        <div>
-          <dt>{t('today.monthlyShortfall.payments')}</dt>
-          <dd>{formatAmount(summary.outflowTotal + summary.targetReserveTotal, intlLocale)}</dd>
-        </div>
-      </dl>
-    </article>
+    <Notice tone="danger">
+      <Stack gap="sm">
+        <Typography as="strong" caps size="caption" weight="semibold">{t('today.monthlyShortfall.eyebrow')}</Typography>
+        <Typography as="h3" size="label" weight="bold">{t('today.monthlyShortfall.title', {
+          amount: formatAmount(summary.shortfall, intlLocale),
+        })}</Typography>
+        <Typography>{t('today.monthlyShortfall.body')}</Typography>
+        <dl className={styles.monthlyShortfallNumbers}>
+          <div>
+            <Typography as="dt" size="caption" tone="muted">{t('today.monthlyShortfall.income')}</Typography>
+            <Typography as="dd" numeric size="label" weight="semibold">{formatAmount(summary.incomeTotal, intlLocale)}</Typography>
+          </div>
+          <div>
+            <Typography as="dt" size="caption" tone="muted">{t('today.monthlyShortfall.payments')}</Typography>
+            <Typography as="dd" numeric size="label" weight="semibold">{formatAmount(summary.outflowTotal + summary.targetReserveTotal, intlLocale)}</Typography>
+          </div>
+        </dl>
+      </Stack>
+    </Notice>
   )
 }

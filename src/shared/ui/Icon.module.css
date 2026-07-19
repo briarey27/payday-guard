@@ -1,0 +1,84 @@
+.icon {
+  display: inline-block;
+  flex: 0 0 auto;
+  inline-size: var(--icon-size);
+  block-size: var(--icon-size);
+  background-color: currentColor;
+  mask-image: var(--icon-source);
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+  vertical-align: middle;
+  -webkit-mask-image: var(--icon-source);
+  -webkit-mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+}
+
+.sizeSm {
+  --icon-size: var(--icon-size-sm);
+}
+
+.sizeMd {
+  --icon-size: var(--icon-size-md);
+}
+
+.sizeLg {
+  --icon-size: var(--icon-size-lg);
+}
+
+.settings {
+  --icon-source: url('../../assets/icons/settings.svg');
+}
+
+.history {
+  --icon-source: url('../../assets/icons/history.svg');
+}
+
+.target {
+  --icon-source: url('../../assets/icons/target.svg');
+}
+
+.arrowIn {
+  --icon-source: url('../../assets/icons/arrow-in.svg');
+}
+
+.arrowOut {
+  --icon-source: url('../../assets/icons/arrow-out.svg');
+}
+
+.edit {
+  --icon-source: url('../../assets/icons/edit.svg');
+}
+
+.archive {
+  --icon-source: url('../../assets/icons/archive.svg');
+}
+
+.delete {
+  --icon-source: url('../../assets/icons/delete.svg');
+}
+
+.undo {
+  --icon-source: url('../../assets/icons/undo.svg');
+}
+
+.chevronDown {
+  --icon-source: url('../../assets/icons/chevron-down.svg');
+}
+
+.close {
+  --icon-source: url('../../assets/icons/close.svg');
+}
+
+.plus {
+  --icon-source: url('../../assets/icons/plus.svg');
+}
+
+.question {
+  --icon-source: url('../../assets/icons/question.svg');
+}
+
+.drag {
+  --icon-source: url('../../assets/icons/drag.svg');
+}

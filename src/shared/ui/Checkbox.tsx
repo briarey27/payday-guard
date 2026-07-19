@@ -1,16 +1,16 @@
 import type { InputHTMLAttributes, ReactNode } from 'react'
 
-import styles from './Checkbox.module.css'
+import { Typography } from './Typography'
+import styles from './Field.module.css'
 
-interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {
+export interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {
   label: ReactNode
 }
-
 export function Checkbox({ className, label, ...props }: CheckboxProps) {
   return (
-    <label className={[styles.label, className ?? ''].filter(Boolean).join(' ')}>
-      <input className={styles.input} type="checkbox" {...props} />
+    <Typography as="label" className={[styles.choiceLabel, className ?? ''].filter(Boolean).join(' ')} size="body">
+      <input className={styles.choice} type="checkbox" {...props} />
       {label}
-    </label>
+    </Typography>
   )
 }

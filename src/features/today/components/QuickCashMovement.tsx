@@ -1,6 +1,9 @@
 import type { TodayScreenController } from '@/features/today/hooks/useTodayScreenController'
 import { Button } from '@/shared/ui/Button'
+import { Icon } from '@/shared/ui/Icon'
+import { Surface } from '@/shared/ui/Surface'
 import { TextInput } from '@/shared/ui/TextInput'
+import { Typography } from '@/shared/ui/Typography'
 
 import styles from '../TodayScreen.module.css'
 
@@ -10,44 +13,30 @@ interface QuickCashMovementProps {
   isSaving: boolean
 }
 
-function DirectionIcon({ direction }: { direction: 'inflow' | 'outflow' }) {
-  return (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
-      <path
-        d={direction === 'inflow' ? 'm7 14 5-5 5 5M12 9v10' : 'm7 10 5 5 5-5M12 5v10'}
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="1.8"
-      />
-    </svg>
-  )
-}
-
 export function QuickCashMovement({ cashMovementForm, i18n, isSaving }: QuickCashMovementProps) {
   const { t } = i18n
 
   return (
-    <section className={`card ${styles.quickMovementCard}`}>
+    <Surface as="section" className={styles.quickMovementCard} elevation="card" padding="md" radius="lg">
       <div className={styles.quickMovementHeading}>
         <div>
-          <h3>{t('today.cashMovement.title')}</h3>
-          <p>{t('today.cashMovement.eyebrow')}</p>
+          <Typography as="h3" size="label" weight="bold">{t('today.cashMovement.title')}</Typography>
+          <Typography size="caption" tone="muted">{t('today.cashMovement.eyebrow')}</Typography>
         </div>
       </div>
 
       <div className={styles.quickMovementChoices}>
         {(['inflow', 'outflow'] as const).map((direction) => (
-          <button
+          <Button
             aria-pressed={cashMovementForm.direction === direction}
-            className={direction === 'inflow' ? styles.quickMovementInflow : styles.quickMovementOutflow}
+            className={styles.quickMovementChoice}
             key={direction}
-            type="button"
+            variant={direction}
             onClick={() => cashMovementForm.selectDirection(direction)}
           >
-            <DirectionIcon direction={direction} />
-            <span>{t(`today.cashMovement.${direction}`)}</span>
-          </button>
+            <Icon name={direction === 'inflow' ? 'arrow-in' : 'arrow-out'} size="sm" />
+            <Typography as="span" className={styles.inheritText} weight="semibold">{t(`today.cashMovement.${direction}`)}</Typography>
+          </Button>
         ))}
       </div>
 
@@ -68,14 +57,16 @@ export function QuickCashMovement({ cashMovementForm, i18n, isSaving }: QuickCas
           />
           <div className={styles.quickMovementActions}>
             <Button disabled={isSaving} variant="secondary" onClick={cashMovementForm.cancel}>
-              {t('common.cancel')}
+              <Typography as="span" weight="semibold">{t('common.cancel')}</Typography>
             </Button>
             <Button disabled={isSaving} type="submit">
-              {isSaving ? t('common.saving') : t('today.cashMovement.save')}
+              <Typography as="span" tone="inverse" weight="semibold">
+                {isSaving ? t('common.saving') : t('today.cashMovement.save')}
+              </Typography>
             </Button>
           </div>
         </form>
       ) : null}
-    </section>
+    </Surface>
   )
 }

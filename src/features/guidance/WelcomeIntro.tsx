@@ -2,6 +2,7 @@ import { useEffect, useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
 
 import { Button } from '@/shared/ui/Button'
+import { Typography } from '@/shared/ui/Typography'
 
 import styles from './WelcomeIntro.module.css'
 
@@ -31,9 +32,18 @@ export function WelcomeIntro({ body, startLabel, title, onStart }: WelcomeIntroP
       () => startButtonRef.current?.focus({ preventScroll: true }),
       reducedMotion ? 0 : 950,
     )
+    const keepFocusInside = (event: KeyboardEvent) => {
+      if (event.key === 'Tab') {
+        event.preventDefault()
+        startButtonRef.current?.focus({ preventScroll: true })
+      }
+    }
+
+    document.addEventListener('keydown', keepFocusInside)
 
     return () => {
       window.clearTimeout(focusTimer)
+      document.removeEventListener('keydown', keepFocusInside)
       document.body.style.overflow = previousOverflow
       if (appRoot) {
         appRoot.inert = wasAppRootInert
@@ -53,20 +63,22 @@ export function WelcomeIntro({ body, startLabel, title, onStart }: WelcomeIntroP
         <div aria-hidden="true" className={styles.markWrap}>
           <span className={styles.orbit} />
           <span className={styles.orbitMarker} />
-          <span className={styles.mark}>PG</span>
+          <Typography as="span" className={styles.mark} size="title" tone="inverse" weight="bold">PG</Typography>
         </div>
         <div className={styles.copy}>
-          <p className={styles.kicker}>Payday Guard</p>
-          <h1 id={titleId}>{title}</h1>
-          <p>{body}</p>
+          <Typography caps size="caption" tone="inverse" weight="semibold">Payday Guard</Typography>
+          <Typography as="h1" id={titleId} size="display" tone="inverse" weight="bold">{title}</Typography>
+          <Typography className={styles.body} size="label" tone="inverse">{body}</Typography>
         </div>
         <Button
           ref={startButtonRef}
           className={styles.startButton}
           fullWidth
+          size="lg"
+          variant="accent"
           onClick={onStart}
         >
-          {startLabel}
+          <Typography as="span" weight="semibold">{startLabel}</Typography>
         </Button>
       </div>
     </section>,

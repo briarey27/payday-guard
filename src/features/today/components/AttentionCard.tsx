@@ -1,5 +1,7 @@
 import type { TodayScreenController } from '@/features/today/hooks/useTodayScreenController'
-import { Eyebrow } from '@/shared/ui/Typography'
+import { Notice } from '@/shared/ui/Notice'
+import { Stack } from '@/shared/ui/Stack'
+import { Typography } from '@/shared/ui/Typography'
 
 type Snapshot = NonNullable<TodayScreenController['snapshot']>
 
@@ -17,11 +19,13 @@ export function AttentionCard({ i18n, snapshot }: AttentionCardProps) {
   }
 
   return (
-    <article className="card">
-      <Eyebrow>{t('today.attention.eyebrow')}</Eyebrow>
-      {reasons.map((reason) => (
-        <p key={reason}>{localizeMessage(reason)}</p>
-      ))}
-    </article>
+    <Notice tone={snapshot.dangerReasons.length > 0 ? 'danger' : 'warning'}>
+      <Stack gap="xs">
+        <Typography as="strong" caps size="caption" weight="semibold">{t('today.attention.eyebrow')}</Typography>
+        {reasons.map((reason) => (
+          <Typography key={reason}>{localizeMessage(reason)}</Typography>
+        ))}
+      </Stack>
+    </Notice>
   )
 }

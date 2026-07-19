@@ -1,126 +1,82 @@
 .forecastLayout {
   display: flex;
-  min-height: 0;
+  min-height: var(--space-0);
   overflow: hidden;
   flex-direction: column;
-}
-
-.balanceSummary,
-.timelineCard,
-.correctionCard {
-  border-radius: 1.25rem;
+  gap: var(--space-3);
 }
 
 .balanceSummary {
   display: grid;
-  gap: 0.35rem;
-  background: var(--color-accent-soft);
-  padding: 1.1rem;
+  gap: var(--space-2);
+  flex: none;
 }
 
-.balanceHeading {
+.balanceHeading,
+.timelineHeader,
+.timelineMeta,
+.checkpointLine {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
 }
 
-.confidencePill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--color-bg-elevated) 80%, transparent);
-  color: var(--color-success);
-  font-size: 0.66rem;
-  font-weight: 700;
-  padding: 0.42rem 0.65rem;
+.balanceHeading {
+  gap: var(--space-3);
 }
 
-.confidencePill > span {
-  width: 0.44rem;
-  height: 0.44rem;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-.balanceValue {
-  font-size: clamp(2.25rem, 13vw, 3.25rem);
-  font-variant-numeric: tabular-nums;
-  font-weight: 800;
-  letter-spacing: -0.05em;
-  line-height: 1;
-}
-
-.balanceSummary p {
-  margin: 0.15rem 0 0;
-  color: #506158;
-  font-size: 0.78rem;
+.inheritColor {
+  color: inherit;
 }
 
 .timelineCard {
   display: grid;
   flex: 1 1 auto;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 0.85rem;
-  min-height: 0;
+  grid-template-rows: auto minmax(var(--space-0), 1fr);
+  gap: var(--space-3);
+  min-height: var(--space-0);
   overflow: hidden;
-  background: var(--color-bg-elevated);
-  box-shadow: 0 14px 32px var(--color-shadow);
-  padding: 1.1rem;
 }
 
 .timelineHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
-.timelineHeader h2 {
-  margin: 0;
-  font-size: 1.35rem;
-  letter-spacing: -0.035em;
-}
-
-.timelineHeader > span {
-  color: var(--color-muted);
-  font-size: 0.78rem;
+.timelineHeader > :last-child {
+  flex: none;
   white-space: nowrap;
+}
+
+.timelineScroll {
+  min-height: var(--space-0);
 }
 
 .timeline {
   display: grid;
-  gap: 0;
-  min-height: 0;
-  margin: 0;
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  padding: 0 0.15rem 0 0;
+  gap: var(--space-0);
+  margin: var(--space-0);
+  padding: var(--space-0) var(--space-1) var(--space-0) var(--space-0);
   list-style: none;
-  scrollbar-color: #d8ded9 transparent;
-  scrollbar-width: thin;
-  touch-action: pan-y;
 }
 
 .timelineItem,
 .timelineItemRisky {
   position: relative;
   display: grid;
-  grid-template-columns: 1.2rem minmax(0, 1fr) auto;
-  gap: 0.55rem;
-  min-height: 4.25rem;
-  padding: 0.45rem 0 0.65rem;
+  grid-template-columns: var(--space-5) minmax(var(--space-0), 1fr) auto;
+  gap: var(--space-2);
+  min-height: calc(var(--control-height-lg) + var(--space-4));
+  padding: var(--space-2) var(--space-0) var(--space-3);
 }
 
 .timelineItem::before,
 .timelineItemRisky::before {
   position: absolute;
-  top: 1.35rem;
-  bottom: -0.45rem;
-  left: 0.42rem;
-  width: 2px;
-  background: #d7ddd7;
+  top: var(--space-5);
+  bottom: calc(var(--space-2) * -1);
+  left: calc(var(--space-2) - var(--border-width));
+  width: var(--focus-width);
+  background: var(--color-border-strong);
   content: '';
 }
 
@@ -132,85 +88,57 @@
 .timelineDot {
   position: relative;
   z-index: 1;
-  width: 0.72rem;
-  height: 0.72rem;
-  margin-top: 0.38rem;
-  border: 2px solid var(--color-bg-elevated);
-  border-radius: 50%;
-  background: #8bd3a7;
-  box-shadow: 0 0 0 2px #8bd3a7;
+  width: var(--space-3);
+  height: var(--space-3);
+  margin-top: var(--space-1);
+  border: var(--focus-width) solid var(--color-bg-elevated);
+  border-radius: var(--radius-full);
+  background: var(--color-success);
+  box-shadow: 0 0 0 var(--border-width) var(--color-success);
 }
 
 .timelineItemRisky .timelineDot {
-  background: #f1b38e;
-  box-shadow: 0 0 0 2px #f1b38e;
+  background: var(--color-warning);
+  box-shadow: 0 0 0 var(--border-width) var(--color-warning);
 }
 
 .timelineCopy {
   display: grid;
-  gap: 0.25rem;
-  min-width: 0;
+  gap: var(--space-1);
+  min-width: var(--space-0);
 }
 
 .timelineMeta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  color: var(--color-muted);
-  font-size: 0.72rem;
-}
-
-.timelineMeta strong {
-  color: var(--color-muted);
+  gap: var(--space-3);
 }
 
 .checkpointStack {
   display: grid;
-  gap: 0.25rem;
+  gap: var(--space-1);
 }
 
 .checkpointLine {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.4rem;
-  font-size: 0.88rem;
-  font-weight: 650;
+  gap: var(--space-2);
+  min-width: var(--space-0);
+}
+
+.checkpointLine > :first-child {
+  flex: 1 1 auto;
 }
 
 .completeButton {
-  min-height: 1.85rem;
-  border-radius: 999px;
-  padding: 0.25rem 0.55rem;
-  font-size: 0.62rem;
-}
-
-.baseline {
-  color: var(--color-text);
-  font-size: 0.82rem;
+  flex: none;
 }
 
 .timelineBalance {
   align-self: center;
-  font-size: 0.95rem;
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-.notice {
-  margin: 0;
-  border-radius: 0.85rem;
-  background: var(--color-success-soft);
-  padding: 0.75rem;
 }
 
 .correctionCard {
   display: grid;
-  gap: 0.8rem;
-  background: var(--color-bg-elevated);
-  box-shadow: 0 14px 32px var(--color-shadow);
-  padding: 1.05rem;
+  flex: none;
+  gap: var(--space-3);
   max-height: 44%;
   overflow-y: auto;
   overscroll-behavior-y: contain;
@@ -219,85 +147,43 @@
 
 .correctionHeading {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(var(--space-0), 1fr) auto;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
-.correctionHeading h3,
-.correctionHeading p {
-  margin: 0;
-}
-
-.correctionHeading h3 {
-  font-size: 1.05rem;
-}
-
-.correctionHeading p {
-  margin-top: 0.18rem;
-  color: var(--color-muted);
-  font-size: 0.72rem;
-}
-
-.correctionHeading button {
-  min-height: 3.25rem;
-  border-radius: 1rem;
-  color: var(--color-accent);
+.correctionHeading > div {
+  display: grid;
+  gap: var(--space-1);
 }
 
 .correctionFields {
   display: grid;
-  gap: 0.65rem;
-  border-top: 1px solid var(--color-border);
-  padding-top: 0.8rem;
+  gap: var(--space-3);
 }
 
 @media (max-width: 360px) {
-  .confidencePill {
-    max-width: 9rem;
+  .balanceHeading > :last-child {
+    max-width: calc(var(--space-8) * 3.5);
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
-  .timelineBalance {
-    font-size: 0.84rem;
+  .balanceHeading > :last-child > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 
 @media (max-height: 760px) {
-  .forecastLayout {
-    gap: 0.55rem;
-  }
-
-  .balanceSummary {
-    gap: 0.2rem;
-    padding: 0.75rem 0.9rem;
-  }
-
-  .balanceValue {
-    font-size: clamp(2rem, 10dvh, 2.75rem);
-  }
-
-  .timelineCard {
-    gap: 0.5rem;
-    padding: 0.8rem 0.9rem;
-  }
-
-  .timelineHeader h2 {
-    font-size: 1.08rem;
-  }
-
+  .forecastLayout,
+  .timelineCard,
   .correctionCard {
-    gap: 0.45rem;
-    padding: 0.75rem 0.9rem;
+    gap: var(--space-2);
   }
 
-  .correctionHeading h3 {
-    font-size: 0.92rem;
-  }
-
-  .correctionHeading button {
-    min-height: 2.6rem;
+  .timelineItem,
+  .timelineItemRisky {
+    min-height: calc(var(--control-height-md) + var(--space-3));
+    padding-block: var(--space-1) var(--space-2);
   }
 }

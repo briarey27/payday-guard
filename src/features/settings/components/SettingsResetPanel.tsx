@@ -1,6 +1,8 @@
 import type { SettingsScreenController } from '@/features/settings/hooks/useSettingsScreenController'
 import { Button } from '@/shared/ui/Button'
+import { Card } from '@/shared/ui/Surface'
 import { Eyebrow } from '@/shared/ui/Typography'
+import { Typography } from '@/shared/ui/Typography'
 
 import styles from '../SettingsScreen.module.css'
 
@@ -14,17 +16,17 @@ export function SettingsResetPanel({ i18n, isSaving, reset }: SettingsResetPanel
   const { t } = i18n
 
   return (
-    <article className={`card ${styles.formGrid}`}>
+    <Card className={styles.formGrid}>
       <Eyebrow>{t('settings.reset.eyebrow')}</Eyebrow>
-      <h3>{t('settings.reset.title')}</h3>
-      <p className={styles.mutedCopy}>{t('settings.reset.description')}</p>
+      <Typography as="h3" size="title" weight="bold">{t('settings.reset.title')}</Typography>
+      <Typography tone="muted">{t('settings.reset.description')}</Typography>
       <Button
         disabled={isSaving}
         variant="danger"
         onClick={() => void reset.resetAppData()}
       >
-        {t('settings.reset.button')}
+        <Typography as="span" tone="inverse" weight="semibold">{t('settings.reset.button')}</Typography>
       </Button>
-    </article>
+    </Card>
   )
 }

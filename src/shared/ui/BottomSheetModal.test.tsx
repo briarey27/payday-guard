@@ -62,6 +62,41 @@ describe('BottomSheetModal', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
+  it('uses the pointer release position for a fast downward drag', () => {
+    const onOpenChange = vi.fn()
+
+    render(
+      <BottomSheetModal open title="Fast drag sheet" onOpenChange={onOpenChange}>
+        <button type="button">Action</button>
+      </BottomSheetModal>,
+    )
+
+    const handle = screen.getByRole('button', { name: 'Drag down to close' })
+    fireEvent.pointerDown(handle, { clientY: 10, pointerId: 2 })
+    fireEvent.pointerMove(handle, { clientY: 120, pointerId: 2 })
+    fireEvent.pointerUp(handle, { clientY: 120, pointerId: 2 })
+
+    expect(onOpenChange).toHaveBeenCalledTimes(1)
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it('allows the drag handle button to close the sheet from the keyboard', async () => {
+    const user = userEvent.setup()
+    const onOpenChange = vi.fn()
+
+    render(
+      <BottomSheetModal open title="Keyboard sheet" onOpenChange={onOpenChange}>
+        <button type="button">Action</button>
+      </BottomSheetModal>,
+    )
+
+    const handle = screen.getByRole('button', { name: 'Drag down to close' })
+    handle.focus()
+    await user.keyboard('{Enter}')
+
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
   it('keeps the sheet mounted while the close animation runs', () => {
     vi.useFakeTimers()
     const onAfterClose = vi.fn()
@@ -121,6 +156,9 @@ describe('BottomSheetModal', () => {
 
     await user.tab({ shift: true })
     expect(screen.getByRole('button', { name: 'Last action' })).toHaveFocus()
+
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Drag down to close' })).toHaveFocus()
 
     await user.tab()
     expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus()

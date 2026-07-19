@@ -1,4 +1,5 @@
 import type { SettingsScreenController } from '@/features/settings/hooks/useSettingsScreenController'
+import { Notice } from '@/shared/ui/Notice'
 
 interface SettingsFeedbackProps {
   actionErrorMessage: SettingsScreenController['actionErrorMessage']
@@ -12,10 +13,10 @@ export function SettingsFeedback({ actionErrorMessage, i18n, notice }: SettingsF
   return (
     <>
       <div aria-atomic="true" aria-live="polite" role="status">
-        {notice ? <p className="notice notice--safe">{notice}</p> : null}
+        {notice ? <Notice tone="success">{notice}</Notice> : null}
       </div>
       <div aria-atomic="true" aria-live="assertive" role="alert">
-        {actionErrorMessage ? <p className="notice notice--danger">{localizeMessage(actionErrorMessage)}</p> : null}
+        {actionErrorMessage ? <Notice tone="danger">{localizeMessage(actionErrorMessage)}</Notice> : null}
       </div>
     </>
   )

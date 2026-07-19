@@ -151,8 +151,7 @@ export function useTodayScreenController() {
       version: SETUP_COMPLETED_MILESTONE_VERSION,
       status: 'completed',
     })
-
-    setNotice(t('message.setupSaved'))
+    setNotice(null)
   }
 
   async function handleCorrectionSubmit(event: FormEvent<HTMLFormElement>) {

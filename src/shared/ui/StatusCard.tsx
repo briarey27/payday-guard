@@ -1,4 +1,5 @@
-import { Text } from '@/shared/ui/Typography'
+import { Card } from '@/shared/ui/Surface'
+import { Typography } from '@/shared/ui/Typography'
 
 interface StatusCardProps {
   message: string
@@ -6,8 +7,8 @@ interface StatusCardProps {
 
 export function StatusCard({ message }: StatusCardProps) {
   return (
-    <article className="card">
-      <Text>{message}</Text>
-    </article>
+    <Card>
+      <Typography>{message}</Typography>
+    </Card>
   )
 }

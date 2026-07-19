@@ -1,6 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AppStore } from '@/app/state/app-store.types'
 import { GuidanceController } from '@/features/guidance/GuidanceController'
@@ -55,6 +55,10 @@ describe('GuidanceController', () => {
     })
   })
 
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('scrolls to the scheduled anchor and persists closing the coachmark', async () => {
     const user = userEvent.setup()
 
@@ -82,5 +86,37 @@ describe('GuidanceController', () => {
       })
     })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('waits for a delayed target instead of dropping the scheduled coachmark', async () => {
+    vi.useFakeTimers()
+    const controller = (
+      <GuidanceController
+        activeSurface="dashboard"
+        surfaceSettled
+        onRequestSurface={vi.fn()}
+      />
+    )
+    const { rerender } = render(
+      <LocaleProvider locale="ru">
+        {controller}
+      </LocaleProvider>,
+    )
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2100)
+    })
+
+    rerender(
+      <LocaleProvider locale="ru">
+        <div data-guide-anchor="dashboard.safe-limit">100</div>
+        {controller}
+      </LocaleProvider>,
+    )
+    await act(async () => {
+      await vi.runAllTimersAsync()
+    })
+
+    expect(screen.getByRole('dialog', { name: 'Ваш безопасный лимит на сегодня' })).toBeInTheDocument()
   })
 })

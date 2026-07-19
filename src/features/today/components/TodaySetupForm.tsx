@@ -1,6 +1,9 @@
 import type { TodayScreenController } from '@/features/today/hooks/useTodayScreenController'
 import { Button } from '@/shared/ui/Button'
+import { Notice } from '@/shared/ui/Notice'
+import { Surface } from '@/shared/ui/Surface'
 import { TextInput } from '@/shared/ui/TextInput'
+import { Typography } from '@/shared/ui/Typography'
 
 import styles from '../TodayScreen.module.css'
 
@@ -22,7 +25,7 @@ export function TodaySetupForm({
   const { localizeMessage, t } = i18n
 
   return (
-    <form className={`card ${styles.formGrid}`} onSubmit={setupForm.submit}>
+    <Surface as="form" className={styles.formGrid} elevation="elevated" padding="md" radius="lg" onSubmit={setupForm.submit}>
       <TextInput label={t('today.setup.currentBalance')} value={setupForm.balance} inputMode="decimal" onChange={(event) => setupForm.setBalance(event.target.value)} />
       <TextInput label={t('today.setup.incomeAmount')} value={setupForm.incomeAmount} inputMode="decimal" onChange={(event) => setupForm.setIncomeAmount(event.target.value)} />
       <TextInput label={t('today.setup.incomeDate')} type="date" value={setupForm.incomeDate} onChange={(event) => setupForm.setIncomeDate(event.target.value)} />
@@ -33,10 +36,20 @@ export function TodaySetupForm({
       <TextInput label={t('today.setup.reserveAmount')} value={setupForm.reserveAmount} inputMode="decimal" onChange={(event) => setupForm.setReserveAmount(event.target.value)} />
       <TextInput label={t('today.setup.reserveDate')} type="date" value={setupForm.reserveDate} onChange={(event) => setupForm.setReserveDate(event.target.value)} />
       <Button disabled={isSaving} type="submit">
-        {isSaving ? t('common.saving') : t('today.setup.save')}
+        <Typography as="span" tone="inverse" weight="semibold">
+          {isSaving ? t('common.saving') : t('today.setup.save')}
+        </Typography>
       </Button>
-      {notice ? <p className="notice notice--warning">{notice}</p> : null}
-      {actionErrorMessage ? <p className="form-error">{localizeMessage(actionErrorMessage)}</p> : null}
-    </form>
+      {notice ? (
+        <Notice tone="warning">
+          <Typography tone="warning">{notice}</Typography>
+        </Notice>
+      ) : null}
+      {actionErrorMessage ? (
+        <Notice role="alert" tone="danger">
+          <Typography tone="danger">{localizeMessage(actionErrorMessage)}</Typography>
+        </Notice>
+      ) : null}
+    </Surface>
   )
 }

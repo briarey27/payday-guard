@@ -7,10 +7,15 @@ import { getVisibleForecastDays } from '@/features/forecast/lib/forecast-screen-
 import { useI18n } from '@/shared/i18n/useI18n'
 import { formatDateForDisplay } from '@/shared/lib/date'
 import { formatAmount } from '@/shared/lib/format'
+import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
+import { Divider } from '@/shared/ui/Divider'
+import { Notice } from '@/shared/ui/Notice'
 import { Screen } from '@/shared/ui/Screen'
+import { ScrollArea } from '@/shared/ui/ScrollArea'
+import { Card, Surface } from '@/shared/ui/Surface'
 import { TextInput } from '@/shared/ui/TextInput'
-import { Eyebrow } from '@/shared/ui/Typography'
+import { Typography } from '@/shared/ui/Typography'
 
 import styles from './ForecastScreen.module.css'
 
@@ -33,11 +38,19 @@ export function ForecastScreen() {
   )
 
   if (status === 'loading' || status === 'idle') {
-    return <div className="card">{t('common.loadingForecast')}</div>
+    return (
+      <Card>
+        <Typography as="p" tone="muted">{t('common.loadingForecast')}</Typography>
+      </Card>
+    )
   }
 
   if (!snapshot || !settings) {
-    return <div className="card">{t('forecast.empty')}</div>
+    return (
+      <Card>
+        <Typography as="p" tone="muted">{t('forecast.empty')}</Typography>
+      </Card>
+    )
   }
 
   const visibleDays = getVisibleForecastDays(snapshot.forecast)
@@ -67,94 +80,130 @@ export function ForecastScreen() {
 
   return (
     <Screen contentClassName={styles.forecastLayout}>
-      <section className={styles.balanceSummary}>
+      <Surface as="section" className={styles.balanceSummary} elevation="card" tone="accent">
         <div className={styles.balanceHeading}>
-          <Eyebrow>{t('today.balance.eyebrow')}</Eyebrow>
-          <span className={styles.confidencePill}>
-            <span aria-hidden="true" />
-            {t('today.balance.confidence', {
-              confidence: t(`enum.balanceConfidence.${snapshot.balanceConfidence}`),
-            })}
-          </span>
+          <Typography as="p" caps size="caption" tone="muted" weight="semibold">
+            {t('today.balance.eyebrow')}
+          </Typography>
+          <Badge dot size="sm" tone="success">
+            <Typography as="span" className={styles.inheritColor} size="caption" weight="semibold">
+              {t('today.balance.confidence', {
+                confidence: t(`enum.balanceConfidence.${snapshot.balanceConfidence}`),
+              })}
+            </Typography>
+          </Badge>
         </div>
-        <strong className={styles.balanceValue}>{formatAmount(snapshot.currentBalance, intlLocale)}</strong>
-        <p>{t('today.protected.minimumSurplus', { amount: formatAmount(snapshot.minProjectedSurplus, intlLocale) })}</p>
-        <span className="sr-only">{t(`enum.planningMode.${snapshot.planningWindow.mode}`)}</span>
-      </section>
+        <Typography as="strong" numeric size="display" weight="bold">
+          {formatAmount(snapshot.currentBalance, intlLocale)}
+        </Typography>
+        <Typography as="p" size="caption" tone="muted">
+          {t('today.protected.minimumSurplus', { amount: formatAmount(snapshot.minProjectedSurplus, intlLocale) })}
+        </Typography>
+        <Typography as="span" visuallyHidden>
+          {t(`enum.planningMode.${snapshot.planningWindow.mode}`)}
+        </Typography>
+      </Surface>
 
-      {notice ? <p className={styles.notice}>{notice}</p> : null}
+      {notice ? (
+        <Notice aria-atomic="true" aria-live="polite" role="status" tone="success">
+          <Typography as="p" className={styles.inheritColor} size="body">{notice}</Typography>
+        </Notice>
+      ) : null}
 
-      <section className={styles.timelineCard}>
+      <Surface as="section" className={styles.timelineCard} elevation="elevated">
         <header className={styles.timelineHeader}>
-          <h2>{t('forecast.toWindowEnd')}</h2>
-          <span>{t('today.hero.days', { count: snapshot.planningWindow.daysUntilEnd })}</span>
+          <Typography as="h2" size="title" weight="bold">{t('forecast.toWindowEnd')}</Typography>
+          <Typography as="span" size="caption" tone="muted">
+            {t('today.hero.days', { count: snapshot.planningWindow.daysUntilEnd })}
+          </Typography>
         </header>
-        <ol className={styles.timeline}>
-          {visibleDays.map((day) => {
-            const dayCheckpoints = [...new Set(day.checkpointIds)]
-              .map((id) => checkpointLookup.get(id))
-              .filter((checkpoint): checkpoint is FinancialCheckpoint => Boolean(checkpoint))
-            const dayDelta = day.inflowsTotal - day.outflowsTotal - day.optionalExpensesTotal
+        <ScrollArea aria-label={t('forecast.toWindowEnd')} className={styles.timelineScroll}>
+          <ol className={styles.timeline}>
+            {visibleDays.map((day) => {
+              const dayCheckpoints = [...new Set(day.checkpointIds)]
+                .map((id) => checkpointLookup.get(id))
+                .filter((checkpoint): checkpoint is FinancialCheckpoint => Boolean(checkpoint))
+              const dayDelta = day.inflowsTotal - day.outflowsTotal - day.optionalExpensesTotal
 
-            return (
-              <li className={day.isRisky ? styles.timelineItemRisky : styles.timelineItem} key={day.date}>
-                <span aria-hidden="true" className={styles.timelineDot} />
-                <div className={styles.timelineCopy}>
-                  <div className={styles.timelineMeta}>
-                    <strong>{formatDateForDisplay(day.date, intlLocale)}</strong>
-                    <span>{dayDelta > 0 ? '+' : dayDelta < 0 ? '−' : ''}{formatAmount(Math.abs(dayDelta), intlLocale)}</span>
-                  </div>
-                  {dayCheckpoints.length > 0 ? (
-                    <div className={styles.checkpointStack}>
-                      {dayCheckpoints.map((checkpoint) => (
-                        <div className={styles.checkpointLine} key={checkpoint.id}>
-                          <span>{checkpoint.title}</span>
-                          {checkpoint.effect !== 'target_reserve' ? (
-                            <Button
-                              className={styles.completeButton}
-                              disabled={isSaving}
-                              variant="ghost"
-                              onClick={() => void completeNow(checkpoint, day.date)}
-                            >
-                              {t('forecast.completeNow')}
-                            </Button>
-                          ) : null}
-                        </div>
-                      ))}
+              return (
+                <li className={day.isRisky ? styles.timelineItemRisky : styles.timelineItem} key={day.date}>
+                  <span aria-hidden="true" className={styles.timelineDot} />
+                  <div className={styles.timelineCopy}>
+                    <div className={styles.timelineMeta}>
+                      <Typography as="strong" numeric size="caption" tone="muted" weight="semibold">
+                        {formatDateForDisplay(day.date, intlLocale)}
+                      </Typography>
+                      <Typography as="span" numeric size="caption" tone="muted">
+                        {dayDelta > 0 ? '+' : dayDelta < 0 ? '−' : ''}{formatAmount(Math.abs(dayDelta), intlLocale)}
+                      </Typography>
                     </div>
-                  ) : (
-                    <span className={styles.baseline}>{t('forecast.baselineDay')}</span>
-                  )}
-                </div>
-                <strong className={styles.timelineBalance}>{formatAmount(day.endingBalance, intlLocale)}</strong>
-              </li>
-            )
-          })}
-        </ol>
-      </section>
+                    {dayCheckpoints.length > 0 ? (
+                      <div className={styles.checkpointStack}>
+                        {dayCheckpoints.map((checkpoint) => (
+                          <div className={styles.checkpointLine} key={checkpoint.id}>
+                            <Typography as="span" truncate weight="semibold">{checkpoint.title}</Typography>
+                            {checkpoint.effect !== 'target_reserve' ? (
+                              <Button
+                                className={styles.completeButton}
+                                disabled={isSaving}
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => void completeNow(checkpoint, day.date)}
+                              >
+                                <Typography as="span" className={styles.inheritColor} size="caption" weight="semibold">
+                                  {t('forecast.completeNow')}
+                                </Typography>
+                              </Button>
+                            ) : null}
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <Typography as="span" size="body">{t('forecast.baselineDay')}</Typography>
+                    )}
+                  </div>
+                  <Typography as="strong" className={styles.timelineBalance} numeric size="label" weight="bold">
+                    {formatAmount(day.endingBalance, intlLocale)}
+                  </Typography>
+                </li>
+              )
+            })}
+          </ol>
+        </ScrollArea>
+      </Surface>
 
-      <form className={styles.correctionCard} onSubmit={submitCorrection}>
+      <Surface as="form" className={styles.correctionCard} elevation="elevated" onSubmit={submitCorrection}>
         <div className={styles.correctionHeading}>
           <div>
-            <h3>{t('today.correction.confirmTitle')}</h3>
-            <p>{t('today.correction.confirmHint')}</p>
+            <Typography as="h3" size="label" weight="bold">{t('today.correction.confirmTitle')}</Typography>
+            <Typography as="p" size="caption" tone="muted">{t('today.correction.confirmHint')}</Typography>
           </div>
-          <Button type="button" onClick={() => setIsCorrectionOpen((current) => !current)}>
-            {t('today.correction.updateShort')}
+          <Button size="lg" type="button" onClick={() => setIsCorrectionOpen((current) => !current)}>
+            <Typography as="span" className={styles.inheritColor} size="label" weight="semibold">
+              {t('today.correction.updateShort')}
+            </Typography>
           </Button>
         </div>
         {isCorrectionOpen ? (
-          <div className={styles.correctionFields}>
-            <TextInput
-              inputMode="decimal"
-              label={t('today.correction.placeholder')}
-              value={correctionAmount}
-              onChange={(event) => setCorrectionAmount(event.target.value)}
-            />
-            <Button disabled={isSaving} type="submit">{t('today.correction.update')}</Button>
-          </div>
+          <>
+            <Divider />
+            <div className={styles.correctionFields}>
+              <TextInput
+                inputMode="decimal"
+                label={t('today.correction.placeholder')}
+                name="balance-correction"
+                value={correctionAmount}
+                onChange={(event) => setCorrectionAmount(event.target.value)}
+              />
+              <Button disabled={isSaving} type="submit">
+                <Typography as="span" className={styles.inheritColor} size="body" weight="semibold">
+                  {t('today.correction.update')}
+                </Typography>
+              </Button>
+            </div>
+          </>
         ) : null}
-      </form>
+      </Surface>
     </Screen>
   )
 }

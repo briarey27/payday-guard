@@ -1,41 +1,42 @@
 .root {
   position: fixed;
-  inset: 0;
-  z-index: 50;
+  inset: var(--space-0);
+  z-index: var(--z-modal);
   display: grid;
   align-items: end;
 }
 
 .backdrop {
   position: absolute;
-  inset: 0;
-  border: 0;
+  inset: var(--space-0);
+  width: 100%;
+  border-radius: var(--space-0);
   background: var(--color-overlay);
   cursor: pointer;
-  opacity: 1;
-  transition: opacity 240ms ease;
+  opacity: var(--opacity-visible);
+  transition: opacity var(--duration-normal) var(--ease-standard);
 }
 
 .sheet {
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  width: min(100%, 27rem);
-  max-height: min(90dvh, 46rem);
-  margin: 0 auto;
+  grid-template-rows: auto minmax(var(--space-0), 1fr);
+  width: min(100%, var(--sheet-max-width));
+  max-height: min(var(--sheet-max-height), var(--sheet-height-cap));
+  margin: var(--space-0) auto;
   overflow: hidden;
-  border: 0;
-  border-radius: 2.1rem 2.1rem 0 0;
+  border: var(--space-0);
+  border-radius: var(--radius-sheet) var(--radius-sheet) var(--space-0) var(--space-0);
   background: var(--color-bg-elevated);
-  box-shadow: 0 -18px 50px rgba(23, 34, 30, 0.24);
-  transform: translateY(var(--sheet-drag-offset, 0));
-  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: var(--shadow-sheet);
+  transform: translateY(var(--sheet-drag-offset, var(--space-0)));
+  transition: transform var(--duration-normal) var(--ease-emphasized);
 }
 
 .sheet:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: -4px;
+  outline: var(--focus-width) solid var(--color-accent);
+  outline-offset: var(--focus-inset-offset);
 }
 
 .sheetDragging {
@@ -44,32 +45,31 @@
 
 .sheet[data-state='opening'],
 .sheet[data-state='closing'] {
-  transform: translateY(calc(100% + 1.5rem));
+  transform: translateY(calc(100% + var(--sheet-hidden-offset)));
 }
 
 .sheet[data-state='open'] {
-  transform: translateY(var(--sheet-drag-offset, 0));
+  transform: translateY(var(--sheet-drag-offset, var(--space-0)));
 }
 
 .root[data-state='opening'] .backdrop,
 .root[data-state='closing'] .backdrop {
-  opacity: 0;
+  opacity: var(--opacity-hidden);
 }
 
 .header {
   display: grid;
-  gap: 0.55rem;
-  padding: 0.7rem 1.5rem 0.55rem;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-6) var(--space-2);
 }
 
 .dragHandle {
   display: grid;
   justify-items: center;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
+  width: 100%;
+  border-radius: var(--radius-full);
   cursor: grab;
-  padding: 0.1rem 0 0.25rem;
+  padding: var(--space-1) var(--space-0);
   touch-action: none;
 }
 
@@ -77,61 +77,39 @@
   cursor: grabbing;
 }
 
-.handleBar {
-  display: block;
-  width: 4rem;
-  height: 0.3rem;
-  border-radius: 999px;
-  background: var(--color-handle);
-}
-
 .titleRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--space-4);
   width: 100%;
 }
 
 .title {
-  margin: 0;
-  font-size: clamp(1.35rem, 7vw, 1.7rem);
-  font-weight: 800;
-  letter-spacing: -0.04em;
+  letter-spacing: var(--tracking-tight);
 }
 
 .closeButton {
-  display: grid;
-  place-items: center;
   flex: 0 0 auto;
-  width: 2.5rem;
-  height: 2.5rem;
-  border: 0;
-  border-radius: 50%;
-  background: var(--color-bg-soft);
-  color: var(--color-text);
-  cursor: pointer;
-  font-size: 1.65rem;
-  line-height: 1;
 }
 
 .content {
-  min-height: 0;
+  min-height: var(--space-0);
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 0.45rem 1.5rem calc(1.5rem + env(safe-area-inset-bottom));
+  padding: var(--space-2) var(--space-6) calc(var(--space-6) + env(safe-area-inset-bottom));
 }
 
 @media (max-width: 360px) {
   .header,
   .content {
-    padding-inline: 1rem;
+    padding-inline: var(--space-4);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .backdrop,
   .sheet {
-    transition-duration: 1ms;
+    transition-duration: var(--duration-reduced);
   }
 }

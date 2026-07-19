@@ -1,0 +1,22 @@
+.button {
+  display: inline-grid;
+  inline-size: var(--icon-button-size);
+  min-inline-size: var(--icon-button-size);
+  block-size: var(--icon-button-size);
+  min-block-size: var(--icon-button-size);
+  place-items: center;
+  border-radius: var(--radius-full);
+  padding: var(--space-0);
+}
+
+.sizeSm {
+  --icon-button-size: var(--icon-button-size-sm);
+}
+
+.sizeMd {
+  --icon-button-size: var(--icon-button-size-md);
+}
+
+.sizeLg {
+  --icon-button-size: var(--icon-button-size-lg);
+}

@@ -2,7 +2,9 @@ import { useRef } from 'react'
 
 import type { SettingsScreenController } from '@/features/settings/hooks/useSettingsScreenController'
 import { Button } from '@/shared/ui/Button'
-import { Eyebrow } from '@/shared/ui/Typography'
+import { FileInput } from '@/shared/ui/FileInput'
+import { Card } from '@/shared/ui/Surface'
+import { Eyebrow, Typography } from '@/shared/ui/Typography'
 
 import styles from '../SettingsScreen.module.css'
 
@@ -16,23 +18,28 @@ export function SettingsBackupPanel({ backup, i18n }: SettingsBackupPanelProps) 
   const backupFileInputRef = useRef<HTMLInputElement>(null)
 
   return (
-    <article className={`card ${styles.formGrid}`}>
+    <Card className={styles.formGrid}>
       <Eyebrow>{t('settings.backup.eyebrow')}</Eyebrow>
-      <h3>{t('settings.backup.title')}</h3>
+      <Typography as="h3" size="title" weight="bold">{t('settings.backup.title')}</Typography>
       <div className={styles.inlineActions}>
-        <Button variant="ghost" onClick={() => void backup.exportBackup()}>{t('settings.backup.export')}</Button>
-        <Button onClick={() => backupFileInputRef.current?.click()}>{t('settings.backup.import')}</Button>
+        <Button variant="ghost" onClick={() => void backup.exportBackup()}>
+          <Typography as="span" weight="semibold">{t('settings.backup.export')}</Typography>
+        </Button>
+        <Button onClick={() => backupFileInputRef.current?.click()}>
+          <Typography as="span" tone="inverse" weight="semibold">{t('settings.backup.import')}</Typography>
+        </Button>
       </div>
-      <p className={styles.mutedCopy}>{t('settings.backup.csvDescription')}</p>
-      <Button fullWidth variant="ghost" onClick={() => void backup.exportCsv()}>{t('settings.backup.exportCsv')}</Button>
-      <input
+      <Typography tone="muted">{t('settings.backup.csvDescription')}</Typography>
+      <Button fullWidth variant="ghost" onClick={() => void backup.exportCsv()}>
+        <Typography as="span" weight="semibold">{t('settings.backup.exportCsv')}</Typography>
+      </Button>
+      <FileInput
         ref={backupFileInputRef}
-        aria-label={t('settings.backup.file')}
-        className={styles.srOnly}
-        type="file"
         accept=".json,application/json"
+        className={styles.visuallyHiddenControl}
+        label={t('settings.backup.file')}
         onChange={(event) => void backup.importFile(event)}
       />
-    </article>
+    </Card>
   )
 }

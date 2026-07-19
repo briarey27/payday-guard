@@ -1,0 +1,7 @@
+.notice {
+  border-inline-start-width: var(--space-1);
+}
+
+.content {
+  color: inherit;
+}

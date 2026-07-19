@@ -1,0 +1,14 @@
+.screen,
+.content {
+  display: grid;
+  gap: var(--space-4);
+  min-height: var(--space-0);
+  height: 100%;
+}
+
+.content {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-color: var(--color-scrollbar) transparent;
+  scrollbar-width: thin;
+}

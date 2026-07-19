@@ -3,6 +3,7 @@ import { Button } from '@/shared/ui/Button'
 import { Checkbox } from '@/shared/ui/Checkbox'
 import { Select } from '@/shared/ui/Select'
 import { TextInput } from '@/shared/ui/TextInput'
+import { Typography } from '@/shared/ui/Typography'
 
 import styles from '../SettingsScreen.module.css'
 
@@ -21,7 +22,7 @@ export function SettingsRulesForm({ i18n, settingsForm }: SettingsRulesFormProps
 
   return (
     <form className={styles.advancedForm} onSubmit={settingsForm.submit}>
-      <h3>{t('settings.rulesTitle')}</h3>
+      <Typography as="h3" size="title" weight="bold">{t('settings.rulesTitle')}</Typography>
       <Select
         label={t('settings.activeTarget')}
         value={draft.activePlanningTargetId}
@@ -43,7 +44,9 @@ export function SettingsRulesForm({ i18n, settingsForm }: SettingsRulesFormProps
         label={t('settings.includeTodayAsSpendDay')}
         onChange={(event) => settingsForm.updateDraft({ includeTodayAsSpendDay: event.target.checked })}
       />
-      <Button type="submit">{t('settings.saveSettings')}</Button>
+      <Button type="submit">
+        <Typography as="span" tone="inverse" weight="semibold">{t('settings.saveSettings')}</Typography>
+      </Button>
     </form>
   )
 }

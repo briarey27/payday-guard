@@ -39,4 +39,22 @@ describe('WelcomeIntro', () => {
 
     expect(onStart).toHaveBeenCalledOnce()
   })
+
+  it('keeps keyboard focus on its only action', () => {
+    render(
+      <WelcomeIntro
+        body="Welcome body"
+        startLabel="Let's get started"
+        title="Welcome title"
+        onStart={vi.fn()}
+      />,
+    )
+
+    act(() => vi.advanceTimersByTime(950))
+    const startButton = screen.getByRole('button', { name: "Let's get started" })
+    expect(startButton).toHaveFocus()
+
+    fireEvent.keyDown(document, { key: 'Tab' })
+    expect(startButton).toHaveFocus()
+  })
 })

@@ -13,11 +13,20 @@ import type {
 import { useI18n } from '@/shared/i18n/useI18n'
 import { formatDateForDisplay, todayKey } from '@/shared/lib/date'
 import { formatAmount } from '@/shared/lib/format'
+import { Badge, type BadgeTone } from '@/shared/ui/Badge'
 import { BottomSheetModal } from '@/shared/ui/BottomSheetModal'
 import { Button } from '@/shared/ui/Button'
+import { Icon, type IconName } from '@/shared/ui/Icon'
+import { IconButton } from '@/shared/ui/IconButton'
+import { Inline } from '@/shared/ui/Inline'
+import { Notice } from '@/shared/ui/Notice'
 import { Screen } from '@/shared/ui/Screen'
+import { ScrollArea } from '@/shared/ui/ScrollArea'
 import { Select } from '@/shared/ui/Select'
+import { Stack } from '@/shared/ui/Stack'
+import { Card, Surface } from '@/shared/ui/Surface'
 import { TextInput } from '@/shared/ui/TextInput'
+import { Typography, type TypographyTone } from '@/shared/ui/Typography'
 
 import styles from './EventsScreen.module.css'
 
@@ -83,65 +92,32 @@ function getSortDate(checkpoint: FinancialCheckpoint) {
   return checkpoint.date ?? `9999-12-${String(checkpoint.dayOfMonth ?? 31).padStart(2, '0')}`
 }
 
-function getAccentClass(checkpoint: FinancialCheckpoint) {
-  if (checkpoint.kind === 'debt_payment') {
-    return styles.debt
+function getEventIcon(checkpoint: FinancialCheckpoint): IconName {
+  if (checkpoint.effect === 'target_reserve') {
+    return 'target'
   }
 
+  return checkpoint.effect === 'inflow' ? 'arrow-in' : 'arrow-out'
+}
+
+function getEventBadgeTone(checkpoint: FinancialCheckpoint): BadgeTone {
   if (checkpoint.effect === 'inflow') {
-    return styles.inflow
+    return 'inflow'
   }
 
   if (checkpoint.effect === 'target_reserve') {
-    return styles.reserve
+    return 'accent'
   }
 
-  return styles.outflow
+  return 'outflow'
 }
 
-function EventKindIcon({ checkpoint }: { checkpoint: FinancialCheckpoint }) {
-  if (checkpoint.effect === 'target_reserve') {
-    return (
-      <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="8" stroke="currentColor" strokeWidth="1.8" />
-        <circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="1.8" />
-        <circle cx="12" cy="12" r="1.3" fill="currentColor" />
-      </svg>
-    )
+function getAmountTone(checkpoint: FinancialCheckpoint): TypographyTone {
+  if (checkpoint.effect === 'inflow') {
+    return 'success'
   }
 
-  const isInflow = checkpoint.effect === 'inflow'
-
-  return (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
-      <path d={isInflow ? 'M12 19V5m0 0-5 5m5-5 5 5' : 'M12 5v14m0 0-5-5m5 5 5-5'} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
-    </svg>
-  )
-}
-
-function EditIcon() {
-  return (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
-      <path d="m4.5 16.8-.7 3.4 3.4-.7L18.4 8.3l-2.7-2.7L4.5 16.8Z" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.8" />
-      <path d="m14.6 6.7 2.7 2.7" stroke="currentColor" strokeWidth="1.8" />
-    </svg>
-  )
-}
-
-function ArchiveIcon() {
-  return (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
-      <path d="M5 8h14v11H5V8Zm-1-4h16v4H4V4Zm5 8h6" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
-    </svg>
-  )
-}
-
-function DeleteIcon() {
-  return (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
-      <path d="M5 7h14m-9-3h4l1 3H9l1-3Zm-3 3 1 13h8l1-13M10 11v5m4-5v5" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
-    </svg>
-  )
+  return checkpoint.effect === 'outflow' ? 'warning' : 'default'
 }
 
 export function EventsScreen() {
@@ -323,116 +299,143 @@ export function EventsScreen() {
       : t(`enum.effect.${checkpoint.effect}`)
 
     return (
-      <li className={`${styles.eventRow} ${getAccentClass(checkpoint)}`} key={checkpoint.id}>
-        <span className={styles.eventIcon}><EventKindIcon checkpoint={checkpoint} /></span>
-        <div className={styles.eventMain}>
-          <strong>{checkpoint.title}</strong>
-          <span className={styles.eventMeta}>{effectLabel} · {date}</span>
-          {settings?.activePlanningTargetId === checkpoint.id ? (
-            <span className={styles.activeTarget}>{t('settings.activeTargetSuffix')}</span>
-          ) : null}
-        </div>
-        <span className={styles.amount}>{checkpoint.effect === 'inflow' ? '+' : checkpoint.effect === 'outflow' ? '−' : ''}{formatAmount(checkpoint.amount, intlLocale)}</span>
-        <div className={styles.actions}>
-          <button aria-label={t('events.edit')} className={styles.iconButton} type="button" onClick={() => openEdit(checkpoint)}>
-            <EditIcon />
-          </button>
-          <button
-            aria-label={checkpoint.status === 'archived' ? t('events.restore') : t('common.archived')}
-            className={styles.iconButton}
-            type="button"
-            onClick={() => void setArchived(checkpoint, checkpoint.status !== 'archived')}
+      <li className={styles.listItem} key={checkpoint.id}>
+        <Surface className={styles.eventRow} padding="sm" radius="none">
+          <Badge
+            className={styles.eventIcon}
+            size="md"
+            tone={getEventBadgeTone(checkpoint)}
           >
-            <ArchiveIcon />
-          </button>
-          <button aria-label={t('common.delete')} className={`${styles.iconButton} ${styles.deleteButton}`} type="button" onClick={() => void remove(checkpoint)}>
-            <DeleteIcon />
-          </button>
-        </div>
-        {debtProjection ? (
-          <section className={styles.debtInsight} aria-label={t('events.credit.detailsTitle')}>
-            <div className={styles.debtInsightHeader}>
-              <strong>{t('events.credit.detailsTitle')}</strong>
-              <span>{t('events.credit.noRating')}</span>
-            </div>
-            <dl>
-              <div>
-                <dt>{t('events.credit.payoffAmount')}</dt>
-                <dd>{formatAmount(debtProjection.payoffAmount, intlLocale)}</dd>
-              </div>
-              <div>
-                <dt>{t('events.credit.remainingPayments')}</dt>
-                <dd>{debtProjection.remainingPaymentCount}</dd>
-              </div>
-              <div>
-                <dt>{t('events.credit.remainingTotal')}</dt>
-                <dd>{formatAmount(debtProjection.remainingPaymentsTotal, intlLocale)}</dd>
-              </div>
-              <div>
-                <dt>{t('events.credit.potentialDifference')}</dt>
-                <dd>{formatAmount(debtProjection.potentialDifference, intlLocale)}</dd>
-              </div>
-            </dl>
-            {debtProjection.scheduleShortfall > 0 ? (
-              <p className={styles.debtWarning}>
-                {t('events.credit.scheduleShortfall', {
-                  amount: formatAmount(debtProjection.scheduleShortfall, intlLocale),
-                })}
-              </p>
-            ) : (
-              <p>{t('events.credit.approximation')}</p>
-            )}
-          </section>
-        ) : checkpoint.debt?.productType === 'credit_card' ? (
-          <p className={styles.creditCardNote}>{t('events.credit.cardNoAnalysis')}</p>
-        ) : null}
+            <Icon name={getEventIcon(checkpoint)} size="md" />
+          </Badge>
+          <Stack className={styles.eventMain} gap="none">
+            <Typography as="strong" size="body" truncate weight="semibold">{checkpoint.title}</Typography>
+            <Typography as="span" size="caption" tone="muted" truncate>{effectLabel} · {date}</Typography>
+            {settings?.activePlanningTargetId === checkpoint.id ? (
+              <Badge size="sm" tone="success">{t('settings.activeTargetSuffix')}</Badge>
+            ) : null}
+          </Stack>
+          <Typography
+            as="span"
+            className={styles.amount}
+            numeric
+            size="body"
+            tone={getAmountTone(checkpoint)}
+            weight="semibold"
+          >
+            {checkpoint.effect === 'inflow' ? '+' : checkpoint.effect === 'outflow' ? '−' : ''}
+            {formatAmount(checkpoint.amount, intlLocale)}
+          </Typography>
+          <Inline className={styles.actions} gap="none" justify="end">
+            <IconButton label={t('events.edit')} name="edit" size="sm" onClick={() => openEdit(checkpoint)} />
+            <IconButton
+              label={checkpoint.status === 'archived' ? t('events.restore') : t('common.archived')}
+              name="archive"
+              size="sm"
+              onClick={() => void setArchived(checkpoint, checkpoint.status !== 'archived')}
+            />
+            <IconButton label={t('common.delete')} name="delete" size="sm" variant="danger" onClick={() => void remove(checkpoint)} />
+          </Inline>
+          {debtProjection ? (
+            <Surface
+              aria-label={t('events.credit.detailsTitle')}
+              as="section"
+              className={styles.debtInsight}
+              padding="sm"
+              radius="sm"
+              tone="soft"
+            >
+              <Inline gap="sm" justify="between">
+                <Typography as="strong" size="body" weight="semibold">{t('events.credit.detailsTitle')}</Typography>
+                <Badge size="sm" tone="neutral">{t('events.credit.noRating')}</Badge>
+              </Inline>
+              <dl className={styles.debtFacts}>
+                <Surface padding="sm" radius="sm">
+                  <Typography as="dt" size="caption" tone="muted">{t('events.credit.payoffAmount')}</Typography>
+                  <Typography as="dd" numeric size="body" weight="semibold">{formatAmount(debtProjection.payoffAmount, intlLocale)}</Typography>
+                </Surface>
+                <Surface padding="sm" radius="sm">
+                  <Typography as="dt" size="caption" tone="muted">{t('events.credit.remainingPayments')}</Typography>
+                  <Typography as="dd" numeric size="body" weight="semibold">{debtProjection.remainingPaymentCount}</Typography>
+                </Surface>
+                <Surface padding="sm" radius="sm">
+                  <Typography as="dt" size="caption" tone="muted">{t('events.credit.remainingTotal')}</Typography>
+                  <Typography as="dd" numeric size="body" weight="semibold">{formatAmount(debtProjection.remainingPaymentsTotal, intlLocale)}</Typography>
+                </Surface>
+                <Surface padding="sm" radius="sm">
+                  <Typography as="dt" size="caption" tone="muted">{t('events.credit.potentialDifference')}</Typography>
+                  <Typography as="dd" numeric size="body" weight="semibold">{formatAmount(debtProjection.potentialDifference, intlLocale)}</Typography>
+                </Surface>
+              </dl>
+              <Notice role={debtProjection.scheduleShortfall > 0 ? 'alert' : 'note'} tone={debtProjection.scheduleShortfall > 0 ? 'warning' : 'neutral'}>
+                <Typography as="p" size="caption">
+                  {debtProjection.scheduleShortfall > 0
+                    ? t('events.credit.scheduleShortfall', {
+                        amount: formatAmount(debtProjection.scheduleShortfall, intlLocale),
+                      })
+                    : t('events.credit.approximation')}
+                </Typography>
+              </Notice>
+            </Surface>
+          ) : checkpoint.debt?.productType === 'credit_card' ? (
+            <Notice className={styles.fullRow} role="note">
+              <Typography as="p" size="caption">{t('events.credit.cardNoAnalysis')}</Typography>
+            </Notice>
+          ) : null}
+        </Surface>
       </li>
     )
   }
 
   return (
     <Screen contentClassName={styles.eventsLayout}>
-      <button aria-label={t('events.add')} className={styles.addAction} type="button" onClick={openCreate}>
-        <span>{t('events.add')}</span>
-        <span aria-hidden="true">+</span>
-      </button>
+      <Button fullWidth size="lg" variant="accent" onClick={openCreate}>
+        <Typography as="span" size="label" weight="semibold">{t('events.add')}</Typography>
+        <Icon name="plus" size="md" />
+      </Button>
 
-      <section className={styles.monthSummary}>
-        <div>
-          <span>{t('events.incomeSummary')} · {monthLabel}</span>
-          <strong>+{formatAmount(incomeTotal, intlLocale)}</strong>
-        </div>
-        <div>
-          <span>{t('events.protectedSummary')}</span>
-          <strong>−{formatAmount(protectedTotal, intlLocale)}</strong>
-        </div>
-      </section>
+      <Surface as="section" className={styles.monthSummary} padding="md" tone="accent">
+        <Stack gap="xs">
+          <Typography as="span" caps size="caption" weight="semibold">{t('events.incomeSummary')} · {monthLabel}</Typography>
+          <Typography as="strong" numeric size="title" weight="bold">+{formatAmount(incomeTotal, intlLocale)}</Typography>
+        </Stack>
+        <Stack align="end" className={styles.protectedSummary} gap="xs">
+          <Typography as="span" caps size="caption" weight="semibold">{t('events.protectedSummary')}</Typography>
+          <Typography as="strong" numeric size="title" weight="bold">−{formatAmount(protectedTotal, intlLocale)}</Typography>
+        </Stack>
+      </Surface>
 
-      {notice ? <p className={styles.notice}>{notice}</p> : null}
+      {notice && !isEditorOpen ? (
+        <Notice role="status" tone="success">
+          <Typography as="p" size="body">{notice}</Typography>
+        </Notice>
+      ) : null}
 
-      <div className={styles.eventsLists}>
+      <ScrollArea className={styles.eventsLists}>
         {activeCheckpoints.length === 0 ? (
-          <article className="card">
-            <p>{t('events.empty')}</p>
-            <Button onClick={openCreate}>{t('events.add')}</Button>
-          </article>
+          <Card className={styles.emptyState}>
+            <Typography as="p" size="body" tone="muted">{t('events.empty')}</Typography>
+            <Button onClick={openCreate}>
+              <Typography as="span" size="body" tone="inverse" weight="semibold">{t('events.add')}</Typography>
+            </Button>
+          </Card>
         ) : (
-          <section className={styles.eventsCard}>
+          <Card className={styles.eventsCard}>
             <header className={styles.eventsHeader}>
-              <h2>{monthLabel}</h2>
-              <span>{t('events.visibleCount', { count: activeCheckpoints.length })}</span>
+              <Typography as="h2" className={styles.monthTitle} size="title" weight="bold">{monthLabel}</Typography>
+              <Badge size="sm" tone="neutral">{t('events.visibleCount', { count: activeCheckpoints.length })}</Badge>
             </header>
             <ul className={styles.list}>{activeCheckpoints.map(renderEvent)}</ul>
-          </section>
+          </Card>
         )}
 
         {archivedCheckpoints.length > 0 ? (
-          <section className={styles.eventsCard}>
-            <h3 className={styles.sectionTitle}>{t('events.archived')}</h3>
+          <Card className={styles.eventsCard}>
+            <Typography as="h3" caps size="caption" tone="muted" weight="semibold">{t('events.archived')}</Typography>
             <ul className={styles.list}>{archivedCheckpoints.map(renderEvent)}</ul>
-          </section>
+          </Card>
         ) : null}
-      </div>
+      </ScrollArea>
 
       <BottomSheetModal
         closeLabel={t('events.closeEditor')}
@@ -471,35 +474,51 @@ export function EventsScreen() {
           )}
           {draft.eventType === 'credit' ? (
             <fieldset className={styles.debtFields}>
-              <legend>{t('events.credit.detailsTitle')}</legend>
-              <p>{t('events.credit.detailsHint')}</p>
-              <Select
-                label={t('events.credit.productType')}
-                options={[
-                  { label: t('events.credit.loanType'), value: 'installment_loan' },
-                  { label: t('events.credit.cardType'), value: 'credit_card' },
-                ]}
-                value={draft.debtProductType}
-                onChange={(event) => setDraft((current) => ({
-                  ...current,
-                  debtProductType: event.target.value as DebtProductType,
-                }))}
-              />
-              {draft.debtProductType === 'installment_loan' ? (
-                <>
-                  <TextInput hint={t('events.credit.payoffHint')} inputMode="decimal" label={t('events.credit.payoffAmount')} value={draft.debtPayoffAmount} onChange={(event) => setDraft((current) => ({ ...current, debtPayoffAmount: event.target.value }))} />
-                  <TextInput label={t('events.credit.endDate')} type="date" value={draft.debtPlannedEndDate} onChange={(event) => setDraft((current) => ({ ...current, debtPlannedEndDate: event.target.value }))} />
-                </>
-              ) : (
-                <p className={styles.creditCardHint}>{t('events.credit.cardHint')}</p>
-              )}
+              <Typography as="legend" size="body" weight="semibold">{t('events.credit.detailsTitle')}</Typography>
+              <Surface padding="md" radius="md" tone="soft">
+                <Stack gap="md">
+                  <Typography as="p" size="caption" tone="muted">{t('events.credit.detailsHint')}</Typography>
+                  <Select
+                    label={t('events.credit.productType')}
+                    options={[
+                      { label: t('events.credit.loanType'), value: 'installment_loan' },
+                      { label: t('events.credit.cardType'), value: 'credit_card' },
+                    ]}
+                    value={draft.debtProductType}
+                    onChange={(event) => setDraft((current) => ({
+                      ...current,
+                      debtProductType: event.target.value as DebtProductType,
+                    }))}
+                  />
+                  {draft.debtProductType === 'installment_loan' ? (
+                    <>
+                      <TextInput hint={t('events.credit.payoffHint')} inputMode="decimal" label={t('events.credit.payoffAmount')} value={draft.debtPayoffAmount} onChange={(event) => setDraft((current) => ({ ...current, debtPayoffAmount: event.target.value }))} />
+                      <TextInput label={t('events.credit.endDate')} type="date" value={draft.debtPlannedEndDate} onChange={(event) => setDraft((current) => ({ ...current, debtPlannedEndDate: event.target.value }))} />
+                    </>
+                  ) : (
+                    <Notice role="note">
+                      <Typography as="p" size="caption">{t('events.credit.cardHint')}</Typography>
+                    </Notice>
+                  )}
+                </Stack>
+              </Surface>
             </fieldset>
           ) : null}
-          {notice ? <p className={styles.notice}>{notice}</p> : null}
-          <div className={styles.formActions}>
-            <Button disabled={isSaving} fullWidth type="submit">{editingId ? t('events.saveChanges') : t('events.create')}</Button>
-            <Button fullWidth variant="ghost" onClick={() => setIsEditorOpen(false)}>{t('today.checkIn.cancel')}</Button>
-          </div>
+          {notice ? (
+            <Notice role="alert" tone="danger">
+              <Typography as="p" size="body">{notice}</Typography>
+            </Notice>
+          ) : null}
+          <Stack gap="sm">
+            <Button fullWidth loading={isSaving} type="submit">
+              <Typography as="span" size="body" tone="inverse" weight="semibold">
+                {editingId ? t('events.saveChanges') : t('events.create')}
+              </Typography>
+            </Button>
+            <Button fullWidth variant="ghost" onClick={() => setIsEditorOpen(false)}>
+              <Typography as="span" size="body" weight="semibold">{t('today.checkIn.cancel')}</Typography>
+            </Button>
+          </Stack>
         </form>
       </BottomSheetModal>
     </Screen>

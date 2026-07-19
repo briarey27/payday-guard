@@ -1,4 +1,6 @@
 import type { TodayScreenController } from '@/features/today/hooks/useTodayScreenController'
+import { Notice } from '@/shared/ui/Notice'
+import { Typography } from '@/shared/ui/Typography'
 
 interface TodayFeedbackProps {
   actionErrorMessage: TodayScreenController['actionErrorMessage']
@@ -12,10 +14,18 @@ export function TodayFeedback({ actionErrorMessage, i18n, notice }: TodayFeedbac
   return (
     <>
       <div aria-atomic="true" aria-live="polite" role="status">
-        {notice ? <p className="notice notice--safe">{notice}</p> : null}
+        {notice ? (
+          <Notice tone="success">
+            <Typography tone="success">{notice}</Typography>
+          </Notice>
+        ) : null}
       </div>
       <div aria-atomic="true" aria-live="assertive" role="alert">
-        {actionErrorMessage ? <p className="notice notice--danger">{localizeMessage(actionErrorMessage)}</p> : null}
+        {actionErrorMessage ? (
+          <Notice tone="danger">
+            <Typography tone="danger">{localizeMessage(actionErrorMessage)}</Typography>
+          </Notice>
+        ) : null}
       </div>
     </>
   )

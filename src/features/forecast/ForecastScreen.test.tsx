@@ -151,6 +151,7 @@ describe('ForecastScreen', () => {
       occurrenceDate: '2026-07-15',
       status: 'completed',
     })
+    expect(await screen.findByRole('status')).toHaveTextContent('Rent completed now.')
   })
 
   it('completes one-time inflow and outflow events now', async () => {
@@ -185,8 +186,17 @@ describe('ForecastScreen', () => {
 
     renderForecast()
 
+    const timeline = screen.getByRole('heading', { name: 'Until the end of the window' }).closest('section')
+    const correction = screen.getByRole('heading', { name: 'Does the balance match?' }).closest('form')
+
+    expect(timeline).not.toBeNull()
+    expect(correction).not.toBeNull()
+    expect(timeline?.compareDocumentPosition(correction as Node) ?? 0).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+
     await user.click(screen.getByRole('button', { name: 'Update' }))
-    await user.type(screen.getByLabelText('Current real balance'), '88000')
+    const balanceInput = screen.getByLabelText('Current real balance')
+    expect(balanceInput).toHaveAttribute('name', 'balance-correction')
+    await user.type(balanceInput, '88000')
     await user.click(screen.getByRole('button', { name: 'Update balance' }))
 
     expect(addBalanceCorrection).toHaveBeenCalledWith({

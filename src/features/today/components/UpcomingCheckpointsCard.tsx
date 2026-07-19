@@ -2,7 +2,8 @@ import type { TodayScreenController } from '@/features/today/hooks/useTodayScree
 import { describeCheckpointDate } from '@/features/today/lib/today-screen-model'
 import { formatDateForDisplay } from '@/shared/lib/date'
 import { formatAmount } from '@/shared/lib/format'
-import { Eyebrow } from '@/shared/ui/Typography'
+import { Card } from '@/shared/ui/Surface'
+import { Typography } from '@/shared/ui/Typography'
 
 import styles from '../TodayScreen.module.css'
 
@@ -22,10 +23,10 @@ export function UpcomingCheckpointsCard({
   const checkpoint = upcomingCheckpoints[0]
 
   return (
-    <article className={styles.upcomingCard}>
-      <Eyebrow>{t('today.upcoming.eyebrow')}</Eyebrow>
+    <Card className={styles.upcomingCard} padding="md">
+      <Typography caps size="caption" tone="muted" weight="semibold">{t('today.upcoming.eyebrow')}</Typography>
       {!checkpoint ? (
-        <p>{t('today.upcoming.empty')}</p>
+        <Typography>{t('today.upcoming.empty')}</Typography>
       ) : (
         (() => {
           const occurrenceDate = upcomingCheckpointActions.getOccurrenceDate(checkpoint)
@@ -33,24 +34,24 @@ export function UpcomingCheckpointsCard({
           return (
             <div className={styles.upcomingMain}>
               <div>
-                <strong>{checkpoint.title}</strong>
-                <span className={styles.upcomingDate}>
+                <Typography as="strong" truncate size="label" weight="semibold">{checkpoint.title}</Typography>
+                <Typography as="span" size="caption" tone="muted">
                   {occurrenceDate
                     ? formatDateForDisplay(occurrenceDate, intlLocale)
                     : describeCheckpointDate(checkpoint, t, intlLocale)}
-                </span>
+                </Typography>
               </div>
               <div className={styles.upcomingSide}>
-                <strong>
+                <Typography as="strong" numeric size="title" weight="semibold">
                   {checkpoint.effect === 'outflow' ? '−' : checkpoint.effect === 'inflow' ? '+' : ''}
                   {formatAmount(checkpoint.amount, intlLocale)}
-                </strong>
-                <span>{t('today.upcoming.protected')}</span>
+                </Typography>
+                <Typography as="span" size="caption" tone="success" weight="semibold">{t('today.upcoming.protected')}</Typography>
               </div>
             </div>
           )
         })()
       )}
-    </article>
+    </Card>
   )
 }

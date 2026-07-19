@@ -1,0 +1,164 @@
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("../assets/fonts/manrope-variable.ttf") format("truetype");
+}
+
+:root {
+  color-scheme: light;
+
+  /* Typography: three weights and five primary sizes. */
+  --font-family-sans: "Manrope", "Avenir Next", "Segoe UI", sans-serif;
+  --font-family-mono: "SFMono-Regular", "Menlo", "Monaco", monospace;
+  --font-weight-regular: 400;
+  --font-weight-semibold: 700;
+  --font-weight-bold: 800;
+  --font-size-caption: 0.75rem;
+  --font-size-body: 0.875rem;
+  --font-size-label: 1rem;
+  --font-size-title: 1.25rem;
+  --font-size-display: clamp(2.75rem, 13vw, 3.75rem);
+  --line-height-tight: 1;
+  --line-height-heading: 1.15;
+  --line-height-body: 1.4;
+
+  /* Four-pixel spacing rhythm. */
+  --space-0: 0;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-7: 2rem;
+  --space-8: 2.5rem;
+
+  --radius-sm: 0.75rem;
+  --radius-md: 1rem;
+  --radius-lg: 1.25rem;
+  --radius-sheet: 2.125rem;
+  --radius-full: 999px;
+
+  --border-width: 1px;
+  --focus-width: 2px;
+  --focus-offset: 2px;
+  --focus-inset-offset: -4px;
+
+  --control-height-sm: 2.25rem;
+  --control-height-md: 2.75rem;
+  --control-height-lg: 3.25rem;
+  --icon-size-sm: 1rem;
+  --icon-size-md: 1.25rem;
+  --icon-size-lg: 1.5rem;
+  --icon-button-size-sm: 2.25rem;
+  --icon-button-size-md: 2.75rem;
+  --icon-button-size-lg: 3.25rem;
+  --sheet-max-width: 27rem;
+  --sheet-max-height: 90dvh;
+  --sheet-height-cap: 46rem;
+  --sheet-hidden-offset: 1.5rem;
+  --drag-handle-width: 4rem;
+  --drag-handle-height: 0.25rem;
+  --z-modal: 50;
+
+  --duration-fast: 140ms;
+  --duration-normal: 240ms;
+  --duration-reduced: 1ms;
+  --ease-standard: ease;
+  --ease-emphasized: cubic-bezier(0.22, 1, 0.36, 1);
+  --opacity-hidden: 0;
+  --opacity-disabled: 0.58;
+  --opacity-visible: 1;
+  --brightness-hover: 0.96;
+  --tracking-caps: 0.08em;
+  --tracking-tight: -0.04em;
+  --rotation-full: 1turn;
+
+  --color-text: #17221e;
+  --color-muted: #7b827e;
+  --color-bg: #f6f3ec;
+  --color-bg-elevated: #ffffff;
+  --color-bg-soft: #f3f3ee;
+  --color-surface: #ffffff;
+  --color-border: rgba(23, 34, 30, 0.1);
+  --color-border-strong: rgba(23, 34, 30, 0.18);
+  --color-shadow: rgba(23, 34, 30, 0.08);
+  --color-shadow-strong: rgba(23, 34, 30, 0.24);
+  --color-primary: #17221e;
+  --color-primary-strong: #255742;
+  --color-on-primary: #ffffff;
+  --color-tab-active-text: var(--color-accent);
+  --color-accent: #b9ff66;
+  --color-on-accent: #17221e;
+  --color-accent-soft: #dce9d9;
+  --color-secondary: #dce9d9;
+  --color-secondary-text: #17221e;
+  --color-overlay: rgba(23, 34, 30, 0.52);
+  --color-chip: #eef0e9;
+  --color-handle: #c9ceca;
+  --color-success-soft: #d9f0df;
+  --color-success: #3f6c51;
+  --color-warning-soft: #f7d6bf;
+  --color-warning: #9b5f38;
+  --color-danger-soft: rgba(206, 91, 77, 0.24);
+  --color-danger: #9c3e31;
+  --color-danger-action: #c9352e;
+  --color-on-danger: #fff7f4;
+  --color-inflow-soft: #a8ddb9;
+  --color-inflow: #286342;
+  --color-outflow-soft: #f3c3a5;
+  --color-outflow: #9b5f38;
+  --color-scrollbar: #d8ded9;
+  --color-gradient-top: rgba(185, 255, 102, 0.08);
+  --color-gradient-start: #f6f3ec;
+  --color-gradient-end: #f3f0e9;
+
+  --shadow-card: 0 12px 28px var(--color-shadow);
+  --shadow-elevated: 0 14px 32px var(--color-shadow);
+  --shadow-floating: 0 18px 46px var(--color-shadow-strong);
+  --shadow-sheet: 0 -18px 50px var(--color-shadow-strong);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --color-text: #f5f7f4;
+  --color-muted: #aebbb4;
+  --color-bg: #0e1714;
+  --color-bg-elevated: #17231f;
+  --color-bg-soft: #202d28;
+  --color-surface: #17231f;
+  --color-border: rgba(245, 247, 244, 0.12);
+  --color-border-strong: rgba(245, 247, 244, 0.2);
+  --color-shadow: rgba(0, 0, 0, 0.3);
+  --color-shadow-strong: rgba(0, 0, 0, 0.42);
+  --color-primary: #f5f7f4;
+  --color-primary-strong: #b9ff66;
+  --color-on-primary: #17221e;
+  --color-tab-active-text: var(--color-on-primary);
+  --color-accent: #b9ff66;
+  --color-on-accent: #17221e;
+  --color-accent-soft: #283b32;
+  --color-secondary: #283b32;
+  --color-secondary-text: #f5f7f4;
+  --color-overlay: rgba(5, 10, 14, 0.62);
+  --color-chip: #26342f;
+  --color-handle: #66736d;
+  --color-success-soft: rgba(118, 184, 103, 0.22);
+  --color-success: #9ed49b;
+  --color-warning-soft: rgba(211, 157, 87, 0.22);
+  --color-warning: #e4bd80;
+  --color-danger-soft: rgba(197, 95, 84, 0.22);
+  --color-danger: #ff9f8f;
+  --color-danger-action: #c9352e;
+  --color-on-danger: #fff7f4;
+  --color-inflow-soft: rgba(118, 184, 103, 0.22);
+  --color-inflow: #9ed49b;
+  --color-outflow-soft: rgba(211, 157, 87, 0.22);
+  --color-outflow: #e4bd80;
+  --color-scrollbar: #66736d;
+  --color-gradient-top: rgba(227, 155, 71, 0.12);
+  --color-gradient-start: #132128;
+  --color-gradient-end: #0f1a20;
+}

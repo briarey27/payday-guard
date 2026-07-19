@@ -1,5 +1,8 @@
 import type { TodayScreenController } from '@/features/today/hooks/useTodayScreenController'
 import { formatAmount } from '@/shared/lib/format'
+import { Badge, type BadgeTone } from '@/shared/ui/Badge'
+import { Card } from '@/shared/ui/Surface'
+import { Typography } from '@/shared/ui/Typography'
 
 import styles from '../TodayScreen.module.css'
 
@@ -10,42 +13,49 @@ interface TodayHeroProps {
   snapshot: Snapshot
 }
 
-function getRiskPillClassName(riskLevel: Snapshot['riskLevel']) {
+function getRiskTone(riskLevel: Snapshot['riskLevel']): BadgeTone {
   if (riskLevel === 'safe') {
-    return `${styles.riskPill} ${styles.riskPillSafe}`
+    return 'accent'
   }
 
   if (riskLevel === 'warning') {
-    return `${styles.riskPill} ${styles.riskPillWarning}`
+    return 'warning'
   }
 
-  return `${styles.riskPill} ${styles.riskPillDanger}`
+  return 'danger'
 }
 
 export function TodayHero({ i18n, snapshot }: TodayHeroProps) {
   const { intlLocale, t } = i18n
 
   return (
-    <article className={styles.heroCard} data-guide-anchor="dashboard.safe-limit">
+    <Card className={styles.heroCard} data-guide-anchor="dashboard.safe-limit" elevation="none" padding="md">
       <div className={styles.heroTopline}>
-        <p className={styles.heroCardLabel}>{t('today.hero.label')}</p>
-        <span className={getRiskPillClassName(snapshot.riskLevel)}>
-          <span aria-hidden="true" className={styles.riskDot} />
-          {t(`today.hero.state.${snapshot.riskLevel}`)}
-        </span>
+        <Typography caps size="caption" tone="inverse" weight="semibold">{t('today.hero.label')}</Typography>
+        <Badge dot size="sm" tone={getRiskTone(snapshot.riskLevel)}>
+          <Typography as="span" className={styles.inheritText} size="caption" weight="semibold">
+            {t(`today.hero.state.${snapshot.riskLevel}`)}
+          </Typography>
+        </Badge>
       </div>
-      <p className={styles.heroCardValue}>{formatAmount(snapshot.dailySafeLimit, intlLocale)}</p>
-      <p className={styles.heroHelper}>{t('today.hero.dailyExpenses')}</p>
+      <Typography className={styles.heroValue} numeric size="display" tone="inverse" weight="bold">
+        {formatAmount(snapshot.dailySafeLimit, intlLocale)}
+      </Typography>
+      <Typography size="body" tone="inverse">{t('today.hero.dailyExpenses')}</Typography>
       <div className={styles.heroCardMeta}>
         <div>
-          <span>{t('today.hero.untilBoundary')}</span>
-          <strong>{t('today.hero.days', { count: snapshot.planningWindow.daysUntilEnd })}</strong>
+          <Typography as="span" size="caption" tone="inverse">{t('today.hero.untilBoundary')}</Typography>
+          <Typography as="strong" size="body" tone="inverse" weight="semibold">
+            {t('today.hero.days', { count: snapshot.planningWindow.daysUntilEnd })}
+          </Typography>
         </div>
         <div>
-          <span>{t('today.protected.eyebrow')}</span>
-          <strong>{formatAmount(snapshot.protectedAmount, intlLocale)}</strong>
+          <Typography as="span" size="caption" tone="inverse">{t('today.protected.eyebrow')}</Typography>
+          <Typography as="strong" numeric size="body" tone="inverse" weight="semibold">
+            {formatAmount(snapshot.protectedAmount, intlLocale)}
+          </Typography>
         </div>
       </div>
-    </article>
+    </Card>
   )
 }

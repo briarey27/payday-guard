@@ -1,0 +1,81 @@
+.surface {
+  min-width: var(--space-0);
+  border: var(--border-width) solid transparent;
+}
+
+.default {
+  background: var(--color-bg-elevated);
+  color: var(--color-text);
+}
+
+.soft {
+  background: var(--color-bg-soft);
+  color: var(--color-text);
+}
+
+.accent {
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+}
+
+.success {
+  border-color: var(--color-success);
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.warning {
+  border-color: var(--color-warning);
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+
+.danger {
+  border-color: var(--color-danger);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.padding-none {
+  padding: var(--space-0);
+}
+
+.padding-sm {
+  padding: var(--space-2);
+}
+
+.padding-md {
+  padding: var(--space-4);
+}
+
+.padding-lg {
+  padding: var(--space-6);
+}
+
+.radius-none {
+  border-radius: var(--space-0);
+}
+
+.radius-sm {
+  border-radius: var(--radius-sm);
+}
+
+.radius-md {
+  border-radius: var(--radius-md);
+}
+
+.radius-lg {
+  border-radius: var(--radius-lg);
+}
+
+.elevation-none {
+  box-shadow: none;
+}
+
+.elevation-card {
+  box-shadow: var(--shadow-card);
+}
+
+.elevation-elevated {
+  box-shadow: var(--shadow-elevated);
+}

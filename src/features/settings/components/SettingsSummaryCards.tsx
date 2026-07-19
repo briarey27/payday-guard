@@ -1,6 +1,7 @@
 import type { SettingsScreenController } from '@/features/settings/hooks/useSettingsScreenController'
 import { formatAmount } from '@/shared/lib/format'
-import { Eyebrow } from '@/shared/ui/Typography'
+import { Card } from '@/shared/ui/Surface'
+import { Eyebrow, Typography } from '@/shared/ui/Typography'
 
 import styles from '../SettingsScreen.module.css'
 
@@ -14,19 +15,19 @@ export function SettingsSummaryCards({ i18n, records }: SettingsSummaryCardsProp
 
   return (
     <article className={styles.cardGrid}>
-      <div className="card">
+      <Card>
         <Eyebrow>{t('settings.records')}</Eyebrow>
-        <h3>{t('settings.recordsCount', { count: records.checkpointsCount })}</h3>
-        <p>{t('settings.recordsSummary', {
+        <Typography as="h3" size="title" weight="bold">{t('settings.recordsCount', { count: records.checkpointsCount })}</Typography>
+        <Typography>{t('settings.recordsSummary', {
           checkIns: records.dailyCheckInsCount,
           corrections: records.balanceCorrectionsCount,
-        })}</p>
-      </div>
-      <div className="card">
+        })}</Typography>
+      </Card>
+      <Card>
         <Eyebrow>{t('settings.optionalExpenses')}</Eyebrow>
-        <h3>{records.optionalExpensesCount}</h3>
-        <p>{formatAmount(records.optionalExpensesTotal, intlLocale)}</p>
-      </div>
+        <Typography as="h3" numeric size="title" weight="bold">{records.optionalExpensesCount}</Typography>
+        <Typography numeric>{formatAmount(records.optionalExpensesTotal, intlLocale)}</Typography>
+      </Card>
     </article>
   )
 }

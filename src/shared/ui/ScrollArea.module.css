@@ -1,0 +1,29 @@
+.root {
+  min-width: var(--space-0);
+  min-height: var(--space-0);
+  overscroll-behavior: contain;
+  scrollbar-color: var(--color-scrollbar) transparent;
+  scrollbar-width: thin;
+}
+
+.root:focus-visible {
+  outline: var(--focus-width) solid var(--color-primary-strong);
+  outline-offset: var(--focus-inset-offset);
+}
+
+.x {
+  overflow-x: auto;
+  overflow-y: hidden;
+  touch-action: pan-x;
+}
+
+.y {
+  overflow-x: hidden;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+
+.both {
+  overflow: auto;
+  touch-action: pan-x pan-y;
+}

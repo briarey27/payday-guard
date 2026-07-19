@@ -1,7 +1,9 @@
 import type { TodayScreenController } from '@/features/today/hooks/useTodayScreenController'
 import { formatAmount } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
+import { Surface } from '@/shared/ui/Surface'
 import { TextInput } from '@/shared/ui/TextInput'
+import { Typography } from '@/shared/ui/Typography'
 
 import styles from '../TodayScreen.module.css'
 
@@ -23,29 +25,31 @@ export function CheckInForm({ checkInForm, i18n, isSaving }: CheckInFormProps) {
 
   if (checkInForm.existing && !checkInForm.isEditing) {
     return (
-      <section className={styles.checkInCard}>
-        <h3>{t('today.checkIn.savedTitle')}</h3>
-        <p className={styles.checkInHelper}>{existingSummary}</p>
+      <Surface as="section" className={styles.checkInCard} elevation="card" padding="md" radius="lg">
+        <Typography as="h3" size="label" weight="bold">{t('today.checkIn.savedTitle')}</Typography>
+        <Typography size="caption" tone="muted">{existingSummary}</Typography>
         <Button className={styles.checkInEdit} disabled={isSaving} variant="ghost" onClick={checkInForm.startEditing}>
-          {t('today.checkIn.edit')}
+          <Typography as="span" weight="semibold">{t('today.checkIn.edit')}</Typography>
         </Button>
-      </section>
+      </Surface>
     )
   }
 
   return (
-    <form className={styles.checkInCard} onSubmit={checkInForm.submit}>
-      <h3>{checkInForm.isEditing ? t('today.checkIn.editTitle') : t('today.checkIn.title')}</h3>
-      <p className={styles.checkInHelper}>{t('today.checkIn.approximate')}</p>
+    <Surface as="form" className={styles.checkInCard} elevation="card" padding="md" radius="lg" onSubmit={checkInForm.submit}>
+      <Typography as="h3" size="label" weight="bold">
+        {checkInForm.isEditing ? t('today.checkIn.editTitle') : t('today.checkIn.title')}
+      </Typography>
+      <Typography size="caption" tone="muted">{t('today.checkIn.approximate')}</Typography>
       <div className={styles.checkInChoices}>
         <Button className={styles.checkInPrimary} disabled={isSaving} onClick={() => void checkInForm.saveWithinLimit()}>
-          ✓ {t('today.checkIn.within')}
+          <Typography as="span" size="caption" tone="inverse" weight="semibold">✓ {t('today.checkIn.within')}</Typography>
         </Button>
         <Button aria-pressed={checkInForm.status === 'under_limit'} className={styles.checkInChoice} disabled={isSaving} variant="ghost" onClick={() => checkInForm.setStatus('under_limit')}>
-          − {t('today.checkIn.under')}
+          <Typography as="span" size="caption" weight="semibold">− {t('today.checkIn.under')}</Typography>
         </Button>
         <Button aria-pressed={checkInForm.status === 'over_limit'} className={styles.checkInChoice} disabled={isSaving} variant="ghost" onClick={() => checkInForm.setStatus('over_limit')}>
-          + {t('today.checkIn.over')}
+          <Typography as="span" size="caption" weight="semibold">+ {t('today.checkIn.over')}</Typography>
         </Button>
       </div>
       {checkInForm.status ? (
@@ -61,20 +65,22 @@ export function CheckInForm({ checkInForm, i18n, isSaving }: CheckInFormProps) {
           <div className={styles.deltaChoices}>
             {[5, 10, 25, 50].map((amount) => (
               <Button disabled={isSaving} variant="ghost" key={amount} onClick={() => checkInForm.setDelta(String(amount))}>
-                {formatAmount(amount, intlLocale)}
+                <Typography as="span" numeric size="caption" weight="semibold">{formatAmount(amount, intlLocale)}</Typography>
               </Button>
             ))}
           </div>
           <Button className={styles.fullAction} disabled={isSaving} type="submit">
-            {checkInForm.isEditing ? t('today.checkIn.saveChanges') : t('today.checkIn.save')}
+            <Typography as="span" tone="inverse" weight="semibold">
+              {checkInForm.isEditing ? t('today.checkIn.saveChanges') : t('today.checkIn.save')}
+            </Typography>
           </Button>
         </>
       ) : null}
       {checkInForm.isEditing ? (
         <Button disabled={isSaving} variant="ghost" onClick={checkInForm.cancelEditing}>
-          {t('today.checkIn.cancel')}
+          <Typography as="span" weight="semibold">{t('today.checkIn.cancel')}</Typography>
         </Button>
       ) : null}
-    </form>
+    </Surface>
   )
 }

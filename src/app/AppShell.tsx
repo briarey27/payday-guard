@@ -27,6 +27,11 @@ import {
   ONBOARDING_PREFERENCES_MILESTONE_VERSION,
 } from '@/shared/guidance'
 import { BottomSheetModal } from '@/shared/ui/BottomSheetModal'
+import { Button } from '@/shared/ui/Button'
+import { Icon } from '@/shared/ui/Icon'
+import { Surface } from '@/shared/ui/Surface'
+import { Tabs } from '@/shared/ui/Tabs'
+import { Typography } from '@/shared/ui/Typography'
 
 import styles from './AppShell.module.css'
 
@@ -65,24 +70,6 @@ function isInteractiveTarget(target: EventTarget | null) {
 
 function clampScreenIndex(index: number) {
   return Math.max(0, Math.min(PRIMARY_SCREENS.length - 1, index))
-}
-
-function SettingsIcon() {
-  return (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
-      <path d="M10.4 3.3h3.2l.5 2.2c.5.2.9.4 1.3.7l2.1-.8 1.6 2.8-1.7 1.4c.1.5.1 1 .1 1.5s0 1-.1 1.5l1.7 1.4-1.6 2.8-2.1-.8c-.4.3-.8.5-1.3.7l-.5 2.2h-3.2l-.5-2.2c-.5-.2-.9-.4-1.3-.7l-2.1.8-1.6-2.8 1.7-1.4c-.1-.5-.1-1-.1-1.5s0-1 .1-1.5L4.9 8.2l1.6-2.8 2.1.8c.4-.3.8-.5 1.3-.7l.5-2.2Z" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.8" />
-      <path d="M12 14.8a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6Z" stroke="currentColor" strokeWidth="1.8" />
-    </svg>
-  )
-}
-
-function HistoryIcon() {
-  return (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
-      <path d="M4.8 7.2V3.8M4.8 3.8h3.4M4.8 3.8A9 9 0 1 1 3 14" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
-      <path d="M12 7.2v5l3.2 1.9" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
-    </svg>
-  )
 }
 
 export function AppShell() {
@@ -272,24 +259,22 @@ export function AppShell() {
   return (
     <div className={styles.shell}>
       <header className={styles.header}>
-        <span className="sr-only">
+        <Typography as="span" visuallyHidden>
           {settings?.displayName ? `${t('app.name')} · ${settings.displayName}` : t('app.name')}
-        </span>
-        <h1 className="sr-only">{t(activeScreen.titleKey)}</h1>
-        <nav aria-label={t('nav.primary')} className={styles.primaryTabs}>
-          {PRIMARY_SCREENS.map((screen, index) => (
-            <button
-              aria-current={index === activeScreenIndex ? 'page' : undefined}
-              className={index === activeScreenIndex ? styles.primaryTabActive : styles.primaryTab}
-              data-no-swipe
-              key={screen.id}
-              type="button"
-              onClick={() => settleOnScreen(index)}
-            >
-              {t(screen.navKey)}
-            </button>
-          ))}
-        </nav>
+        </Typography>
+        <Typography as="h1" visuallyHidden>{t(activeScreen.titleKey)}</Typography>
+        <Tabs
+          ariaLabel={t('nav.primary')}
+          items={PRIMARY_SCREENS.map((screen) => ({
+            label: t(screen.navKey),
+            value: screen.id,
+          }))}
+          value={activeScreen.id}
+          onValueChange={(value) => {
+            const index = PRIMARY_SCREENS.findIndex((screen) => screen.id === value)
+            if (index >= 0) settleOnScreen(index)
+          }}
+        />
       </header>
 
       <main
@@ -320,7 +305,7 @@ export function AppShell() {
               inert={index !== activeScreenIndex}
               key={id}
             >
-              <Suspense fallback={<div className="card">{t('app.loadingScreen')}</div>}>
+              <Suspense fallback={<Surface><Typography>{t('app.loadingScreen')}</Typography></Surface>}>
                 <Screen />
               </Suspense>
             </section>
@@ -329,7 +314,7 @@ export function AppShell() {
       </main>
 
       <div aria-live="polite" className={styles.screenMarker}>
-        <span className="sr-only">{activeScreenIndex + 1} / {PRIMARY_SCREENS.length}</span>
+        <Typography as="span" visuallyHidden>{activeScreenIndex + 1} / {PRIMARY_SCREENS.length}</Typography>
         <div aria-hidden="true" className={styles.position}>
           {PRIMARY_SCREENS.map((screen, index) => (
             <span
@@ -341,14 +326,14 @@ export function AppShell() {
       </div>
 
       <nav aria-label={t('nav.utilities')} className={styles.floatingMenu}>
-        <button className={styles.menuButton} type="button" onClick={() => setOpenPanel('history')}>
-          <HistoryIcon />
-          <span>{t('nav.history')}</span>
-        </button>
-        <button className={styles.menuButton} type="button" onClick={() => setOpenPanel('settings')}>
-          <SettingsIcon />
-          <span>{t('nav.settings')}</span>
-        </button>
+        <Button className={styles.menuButton} variant="unstyled" onClick={() => setOpenPanel('history')}>
+          <Icon name="history" />
+          <Typography as="span" tone="inverse" weight="semibold" truncate>{t('nav.history')}</Typography>
+        </Button>
+        <Button className={styles.menuButton} variant="unstyled" onClick={() => setOpenPanel('settings')}>
+          <Icon name="settings" />
+          <Typography as="span" tone="inverse" weight="semibold" truncate>{t('nav.settings')}</Typography>
+        </Button>
       </nav>
 
       <BottomSheetModal
@@ -359,7 +344,7 @@ export function AppShell() {
         onAfterClose={finishOnboardingPreferencesClose}
         onOpenChange={(open) => setOpenPanel(open ? 'settings' : null)}
       >
-        <Suspense fallback={<div className="card">{t('app.loadingScreen')}</div>}>
+        <Suspense fallback={<Surface><Typography>{t('app.loadingScreen')}</Typography></Surface>}>
           <SettingsScreen
             onboarding={showOnboardingPreferences}
             onPreferencesSaved={completeOnboardingPreferences}
@@ -373,7 +358,7 @@ export function AppShell() {
         title={t('forecast.history.title')}
         onOpenChange={(open) => setOpenPanel(open ? 'history' : null)}
       >
-        <Suspense fallback={<div className="card">{t('app.loadingScreen')}</div>}>
+        <Suspense fallback={<Surface><Typography>{t('app.loadingScreen')}</Typography></Surface>}>
           <HistoryPanel />
         </Suspense>
       </BottomSheetModal>

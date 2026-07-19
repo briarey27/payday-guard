@@ -51,5 +51,16 @@ describe('shared form controls', () => {
     await user.click(screen.getByRole('tab', { name: 'Fast' }))
 
     expect(onTabChange).toHaveBeenCalledWith('fast')
+    expect(screen.getByRole('tablist', { name: 'Check-in mode' })).toHaveAttribute(
+      'aria-orientation',
+      'horizontal',
+    )
+    expect(screen.getByRole('tab', { name: 'Safe' })).toHaveAttribute('aria-selected', 'true')
+
+    const safeTab = screen.getByRole('tab', { name: 'Safe' })
+    safeTab.focus()
+    await user.keyboard('{ArrowRight}')
+    expect(onTabChange).toHaveBeenLastCalledWith('fast')
+    expect(screen.getByRole('tab', { name: 'Fast' })).toHaveFocus()
   })
 })

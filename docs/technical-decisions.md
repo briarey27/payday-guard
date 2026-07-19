@@ -27,6 +27,9 @@ priority, and one-at-a-time presentation. See `docs/guidance-system.md`.
 
 ## Frontend stack
 
+The presentation layer follows the shared component and token rules documented
+in `docs/ui-system.md`.
+
 - React
 - TypeScript
 - Vite

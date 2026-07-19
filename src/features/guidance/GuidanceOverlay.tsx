@@ -8,6 +8,8 @@ import {
   type BoxRect,
 } from '@/features/guidance/guidance-placement'
 import { Button } from '@/shared/ui/Button'
+import { Surface } from '@/shared/ui/Surface'
+import { Typography } from '@/shared/ui/Typography'
 
 import styles from './GuidanceOverlay.module.css'
 
@@ -52,7 +54,7 @@ export function GuidanceOverlay({
   onClose,
 }: GuidanceOverlayProps) {
   const titleId = useId()
-  const bubbleRef = useRef<HTMLElement>(null)
+  const bubbleRef = useRef<HTMLDivElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
   const [measurement, setMeasurement] = useState<OverlayMeasurement | null>(null)
 
@@ -179,23 +181,25 @@ export function GuidanceOverlay({
           />
         </>
       ) : null}
-      <section
+      <Surface
         ref={bubbleRef}
         aria-labelledby={titleId}
         aria-modal="true"
         className={styles.card}
         data-placement={layout?.placement ?? 'bottom'}
+        elevation="elevated"
         role="dialog"
         style={cardStyle}
+        tone="soft"
       >
         <span aria-hidden="true" className={styles.arrow} />
-        <p className={styles.eyebrow}>{hintLabel}</p>
-        <h2 id={titleId}>{title}</h2>
-        <p className={styles.body}>{body}</p>
+        <Typography caps size="caption" tone="muted" weight="semibold">{hintLabel}</Typography>
+        <Typography as="h2" id={titleId} size="title" weight="bold">{title}</Typography>
+        <Typography tone="muted">{body}</Typography>
         <Button ref={closeButtonRef} fullWidth type="button" onClick={onClose}>
-          {closeLabel}
+          <Typography as="span" tone="inverse" weight="semibold">{closeLabel}</Typography>
         </Button>
-      </section>
+      </Surface>
     </div>,
     document.body,
   )

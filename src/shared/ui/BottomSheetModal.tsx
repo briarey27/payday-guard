@@ -1,12 +1,17 @@
 import { type CSSProperties, type PointerEvent, type PropsWithChildren, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
+import { Button } from './Button'
+import { Icon } from './Icon'
+import { IconButton } from './IconButton'
+import { Typography } from './Typography'
 import styles from './BottomSheetModal.module.css'
 
 interface BottomSheetModalProps extends PropsWithChildren {
   backdropLabel?: string
   closeLabel?: string
   dismissible?: boolean
+  dragLabel?: string
   open: boolean
   onAfterClose?: () => void
   onOpenChange: (open: boolean) => void
@@ -30,6 +35,7 @@ export function BottomSheetModal({
   children,
   closeLabel = 'Close',
   dismissible = true,
+  dragLabel = 'Drag down to close',
   open,
   onAfterClose,
   onOpenChange,
@@ -37,6 +43,8 @@ export function BottomSheetModal({
 }: BottomSheetModalProps) {
   const titleId = useId()
   const dragStartY = useRef<number | null>(null)
+  const dragOffsetRef = useRef(0)
+  const suppressNextHandleClickRef = useRef(false)
   const animationFrameRef = useRef<number | null>(null)
   const previousFocusedElementRef = useRef<HTMLElement | null>(null)
   const previousOpenRef = useRef(false)
@@ -82,6 +90,7 @@ export function BottomSheetModal({
     const timeout = window.setTimeout(() => {
       setIsRendered(false)
       setDragOffset(0)
+      dragOffsetRef.current = 0
       setIsDragging(false)
       dragStartY.current = null
       onAfterClose?.()
@@ -175,6 +184,7 @@ export function BottomSheetModal({
     }
 
     setDragOffset(0)
+    dragOffsetRef.current = 0
     setIsDragging(false)
     setSheetState('closing')
     dragStartY.current = null
@@ -187,6 +197,8 @@ export function BottomSheetModal({
     }
 
     dragStartY.current = event.clientY
+    dragOffsetRef.current = 0
+    suppressNextHandleClickRef.current = false
     setIsDragging(true)
     event.currentTarget.setPointerCapture?.(event.pointerId)
   }
@@ -196,26 +208,39 @@ export function BottomSheetModal({
       return
     }
 
-    setDragOffset(Math.max(0, event.clientY - dragStartY.current))
+    const nextOffset = Math.max(0, event.clientY - dragStartY.current)
+    dragOffsetRef.current = nextOffset
+    setDragOffset(nextOffset)
   }
 
   function handlePointerUp(event: PointerEvent<HTMLButtonElement>) {
     event.currentTarget.releasePointerCapture?.(event.pointerId)
 
-    if (dragOffset >= CLOSE_DRAG_DISTANCE) {
+    if (dragOffsetRef.current >= CLOSE_DRAG_DISTANCE) {
+      suppressNextHandleClickRef.current = true
       close()
       return
     }
 
     dragStartY.current = null
+    dragOffsetRef.current = 0
     setDragOffset(0)
     setIsDragging(false)
+  }
+
+  function handleDragHandleClick() {
+    if (suppressNextHandleClickRef.current) {
+      suppressNextHandleClickRef.current = false
+      return
+    }
+
+    close()
   }
 
   return createPortal(
     <div className={styles.root} data-state={renderedSheetState}>
       {dismissible ? (
-        <button aria-label={backdropLabel} className={styles.backdrop} type="button" onClick={close} />
+        <Button aria-label={backdropLabel} className={styles.backdrop} variant="unstyled" onClick={close} />
       ) : (
         <div aria-hidden="true" className={styles.backdrop} />
       )}
@@ -231,23 +256,23 @@ export function BottomSheetModal({
       >
         <header className={styles.header}>
           {dismissible ? (
-            <button
-              aria-label="Drag down to close"
+            <Button
+              aria-label={dragLabel}
               className={styles.dragHandle}
-              tabIndex={-1}
-              type="button"
+              variant="unstyled"
+              onClick={handleDragHandleClick}
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
             >
-              <span aria-hidden="true" className={styles.handleBar} />
-            </button>
+              <Icon name="drag" />
+            </Button>
           ) : null}
           <div className={styles.titleRow}>
-            <h3 className={styles.title} id={titleId}>{title}</h3>
+            <Typography as="h3" className={styles.title} id={titleId} size="title" weight="bold">{title}</Typography>
             {dismissible ? (
-              <button aria-label={closeLabel} className={styles.closeButton} type="button" onClick={close}>×</button>
+              <IconButton className={styles.closeButton} label={closeLabel} name="close" size="sm" onClick={close} />
             ) : null}
           </div>
         </header>

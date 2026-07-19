@@ -4,23 +4,28 @@ import { configDefaults, defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
+const PWA_COLORS = {
+  background: '#f6f3ec',
+  theme: '#17221e',
+} as const
+
 export default defineConfig({
   plugins: [
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg'],
+      includeAssets: ['assets/icons/favicon.svg'],
       manifest: {
         name: 'Payday Guard',
         short_name: 'Payday Guard',
         description: 'Offline-first paycheck budgeting focused on safe-to-spend today.',
-        theme_color: '#13343b',
-        background_color: '#f6f2e8',
+        theme_color: PWA_COLORS.theme,
+        background_color: PWA_COLORS.background,
         display: 'standalone',
         start_url: '/',
         icons: [
           {
-            src: '/app-icon.svg',
+            src: '/assets/icons/app-icon.svg',
             sizes: 'any',
             type: 'image/svg+xml',
             purpose: 'any maskable',

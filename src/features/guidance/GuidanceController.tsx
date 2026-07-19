@@ -30,11 +30,9 @@ function waitForAnchor(anchor: string, signal: AbortSignal): Promise<Element | n
         finish(element)
       }
     })
-    const timeout = window.setTimeout(() => finish(null), 2000)
 
     function finish(element: Element | null) {
       observer.disconnect()
-      window.clearTimeout(timeout)
       signal.removeEventListener('abort', handleAbort)
       resolve(element)
     }
@@ -141,9 +139,6 @@ export function GuidanceController({
       const element = await waitForAnchor(campaign.target.anchor, abortController.signal)
 
       if (!element || abortController.signal.aborted) {
-        if (campaignKey) {
-          setHiddenCampaignIds((current) => new Set(current).add(campaignKey))
-        }
         return
       }
 

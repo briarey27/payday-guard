@@ -185,6 +185,26 @@ describe('AppShell mobile navigation', () => {
     expect(screen.getByText('1 / 3')).toBeInTheDocument()
   })
 
+  it('switches screens through the header tabs', async () => {
+    const user = userEvent.setup()
+
+    renderAppShell()
+
+    const primaryTabs = screen.getByRole('tablist', { name: 'Primary' })
+    const todayTab = screen.getByRole('tab', { name: 'Today' })
+    const eventsTab = screen.getByRole('tab', { name: 'Events' })
+
+    expect(primaryTabs).toHaveAttribute('aria-orientation', 'horizontal')
+    expect(todayTab).toHaveAttribute('aria-selected', 'true')
+
+    await user.click(eventsTab)
+
+    expect(eventsTab).toHaveAttribute('aria-selected', 'true')
+    expect(todayTab).toHaveAttribute('aria-selected', 'false')
+    expect(screen.getByRole('heading', { name: 'Events' })).toBeInTheDocument()
+    expect(screen.getByTestId('screen-page-events')).toHaveAttribute('aria-hidden', 'false')
+  })
+
   it('shows the optional display name in the stationary header', () => {
     store.settings = { ...DEFAULT_SETTINGS, displayName: 'Alex' }
 

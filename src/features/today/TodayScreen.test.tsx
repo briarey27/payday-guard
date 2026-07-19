@@ -13,6 +13,7 @@ import { todayKey } from '@/shared/lib/date'
 const addBalanceCorrection = vi.fn()
 const addCashMovement = vi.fn()
 const addCheckpoint = vi.fn()
+const recordGuidanceProgress = vi.fn()
 const saveDailyCheckIn = vi.fn()
 const resolveCheckpointOccurrence = vi.fn()
 
@@ -81,7 +82,7 @@ const store: AppStore = {
   isSaving: false,
   optionalExpenses: [],
   refresh: vi.fn(),
-  recordGuidanceProgress: vi.fn(),
+  recordGuidanceProgress,
   resetAppData: vi.fn(),
   resolveCheckpointOccurrence,
   saveDailyCheckIn,
@@ -100,7 +101,7 @@ vi.mock('@/app/state/app-store', () => ({
 }))
 
 function renderTodayScreen() {
-  render(
+  return render(
     <LocaleProvider locale="en">
       <MemoryRouter>
         <TodayScreen />
@@ -116,12 +117,13 @@ describe('TodayScreen setup', () => {
     store.snapshot = setupSnapshot
     addBalanceCorrection.mockResolvedValue(undefined)
     addCheckpoint.mockResolvedValue(undefined)
+    recordGuidanceProgress.mockResolvedValue(undefined)
   })
 
   it('saves first income and protected payment as monthly checkpoints', async () => {
     const user = userEvent.setup()
 
-    renderTodayScreen()
+    const { container, rerender } = renderTodayScreen()
 
     await user.clear(screen.getByLabelText('Current balance'))
     await user.type(screen.getByLabelText('Current balance'), '140')
@@ -155,6 +157,32 @@ describe('TodayScreen setup', () => {
       effect: 'outflow',
       recurrence: 'monthly',
     }))
+    expect(recordGuidanceProgress).toHaveBeenCalledWith({
+      campaignId: 'setup-completed',
+      version: 1,
+      status: 'completed',
+    })
+
+    store.snapshot = {
+      ...setupSnapshot,
+      currentBalance: 140,
+      dailySafeLimit: 5,
+      dailySafeToSpend: 5,
+      dangerReasons: [],
+      riskLevel: 'safe',
+      setupIncomplete: false,
+      warningReasons: [],
+    }
+    rerender(
+      <LocaleProvider locale="en">
+        <MemoryRouter>
+          <TodayScreen />
+        </MemoryRouter>
+      </LocaleProvider>,
+    )
+
+    expect(screen.queryByText('Setup saved.')).not.toBeInTheDocument()
+    expect(container.querySelector('aside')?.className).toContain('todayAlertsIdle')
   })
 })
 
@@ -215,9 +243,15 @@ describe('TodayScreen daily check-in', () => {
   it('saves a one-time income from the quick Dashboard action', async () => {
     const user = userEvent.setup()
 
-    renderTodayScreen()
+    const { container } = renderTodayScreen()
 
-    await user.click(screen.getByRole('button', { name: 'Money in' }))
+    expect(screen.getByText('Safe to spend today').tagName).toBe('P')
+    expect(container.querySelector('svg')).not.toBeInTheDocument()
+
+    const moneyInButton = screen.getByRole('button', { name: 'Money in' })
+    expect(moneyInButton).toHaveAttribute('aria-pressed', 'false')
+    await user.click(moneyInButton)
+    expect(moneyInButton).toHaveAttribute('aria-pressed', 'true')
     const amountInput = screen.getByLabelText('Amount')
     expect(amountInput).not.toHaveFocus()
     await user.type(amountInput, '250')

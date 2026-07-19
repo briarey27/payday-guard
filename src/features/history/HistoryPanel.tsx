@@ -6,6 +6,11 @@ import type { HistoryUndoEntity } from '@/domain/types'
 import { useI18n } from '@/shared/i18n/useI18n'
 import { formatDateForDisplay } from '@/shared/lib/date'
 import { formatAmount } from '@/shared/lib/format'
+import { IconButton } from '@/shared/ui/IconButton'
+import { Surface } from '@/shared/ui/Surface'
+import { Typography } from '@/shared/ui/Typography'
+
+import styles from './HistoryPanel.module.css'
 
 interface HistoryItem {
   id: string
@@ -122,37 +127,33 @@ export function HistoryPanel() {
   )
 
   if (recentHistory.length === 0) {
-    return <p>{t('forecast.history.none')}</p>
+    return <Typography tone="muted">{t('forecast.history.none')}</Typography>
   }
 
   return (
-    <ul className="plain-list">
+    <ul className={styles.list}>
       {recentHistory.map((item) => {
         const undoIndex = undoIndexByEntity.get(`${item.undoEntity}:${item.id}`)
         const isInUndoStack = undoIndex !== undefined
         const canUndo = undoIndex === 0
 
         return (
-          <li className="history-row" key={`${item.undoEntity}:${item.id}`}>
-            <div className="history-row__content">
-              <strong>{item.title}</strong>
-              <span>{item.description}</span>
-            </div>
+          <li className={styles.item} key={`${item.undoEntity}:${item.id}`}>
+            <Surface className={styles.row} padding="sm" radius="md" tone="soft">
+              <div className={styles.content}>
+                <Typography as="strong" weight="semibold">{item.title}</Typography>
+                <Typography as="span" size="caption" tone="muted">{item.description}</Typography>
+              </div>
             {isInUndoStack ? (
-              <button
-                aria-label={canUndo ? t('forecast.history.undoItem') : t('forecast.history.undoItemLocked')}
-                className="icon-button"
+              <IconButton
                 disabled={!canUndo || isSaving}
+                label={canUndo ? t('forecast.history.undoItem') : t('forecast.history.undoItemLocked')}
+                name="undo"
                 title={canUndo ? t('forecast.history.undoItem') : t('forecast.history.undoItemLocked')}
-                type="button"
                 onClick={() => void undoLastHistoryAction()}
-              >
-                <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
-                  <path d="M9 7 4 12l5 5" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
-                  <path d="M5 12h8a6 6 0 0 1 6 6" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
-                </svg>
-              </button>
+              />
             ) : null}
+            </Surface>
           </li>
         )
       })}

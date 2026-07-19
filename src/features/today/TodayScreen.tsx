@@ -1,4 +1,3 @@
-import { Screen } from '@/shared/ui/Screen'
 import { AffordabilityForm } from '@/features/today/components/AffordabilityForm'
 import { AttentionCard } from '@/features/today/components/AttentionCard'
 import { CheckInForm } from '@/features/today/components/CheckInForm'
@@ -10,6 +9,10 @@ import { TodayHero } from '@/features/today/components/TodayHero'
 import { TodaySetupForm } from '@/features/today/components/TodaySetupForm'
 import { UpcomingCheckpointsCard } from '@/features/today/components/UpcomingCheckpointsCard'
 import { useTodayScreenController } from '@/features/today/hooks/useTodayScreenController'
+import { Notice } from '@/shared/ui/Notice'
+import { Screen } from '@/shared/ui/Screen'
+import { Card } from '@/shared/ui/Surface'
+import { Typography } from '@/shared/ui/Typography'
 
 import styles from './TodayScreen.module.css'
 
@@ -18,15 +21,21 @@ export function TodayScreen() {
   const { localizeMessage, t } = controller.i18n
 
   if (controller.appStatus === 'loading' || controller.appStatus === 'idle') {
-    return <div className="card">{t('common.loadingLocalData')}</div>
+    return <Card><Typography>{t('common.loadingLocalData')}</Typography></Card>
   }
 
   if (controller.appStatus === 'error') {
-    return <div className="card">{controller.errorMessage ? localizeMessage(controller.errorMessage) : t('status.loadError')}</div>
+    return (
+      <Notice role="alert" tone="danger">
+        <Typography tone="danger">
+          {controller.errorMessage ? localizeMessage(controller.errorMessage) : t('status.loadError')}
+        </Typography>
+      </Notice>
+    )
   }
 
   if (!controller.settings || !controller.snapshot) {
-    return <div className="card">{t('common.loadingLocalData')}</div>
+    return <Card><Typography>{t('common.loadingLocalData')}</Typography></Card>
   }
 
   if (controller.snapshot.setupIncomplete) {

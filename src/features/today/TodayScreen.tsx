@@ -11,6 +11,8 @@ import { TodaySetupForm } from '@/features/today/components/TodaySetupForm'
 import { UpcomingCheckpointsCard } from '@/features/today/components/UpcomingCheckpointsCard'
 import { useTodayScreenController } from '@/features/today/hooks/useTodayScreenController'
 
+import styles from './TodayScreen.module.css'
+
 export function TodayScreen() {
   const controller = useTodayScreenController()
   const { localizeMessage, t } = controller.i18n
@@ -41,17 +43,32 @@ export function TodayScreen() {
     )
   }
 
+  const hasAlerts = (
+    controller.snapshot.dangerReasons.length > 0 ||
+    controller.snapshot.warningReasons.length > 0 ||
+    controller.snapshot.recurringMonthly.shortfall > 0 ||
+    controller.snapshot.overduePlannedOutflows.length > 0 ||
+    Boolean(controller.notice || controller.actionErrorMessage)
+  )
+
   return (
-    <Screen>
+    <Screen contentClassName={styles.todayLayout}>
       <TodayHero i18n={controller.i18n} snapshot={controller.snapshot} />
-      <AttentionCard i18n={controller.i18n} snapshot={controller.snapshot} />
-      <MonthlyShortfallAlert i18n={controller.i18n} summary={controller.snapshot.recurringMonthly} />
-      <OverdueOutflowsCard
-        i18n={controller.i18n}
-        reschedule={controller.reschedule}
-        snapshot={controller.snapshot}
-        today={controller.today}
-      />
+      <aside className={[styles.todayAlerts, !hasAlerts ? styles.todayAlertsIdle : ''].filter(Boolean).join(' ')}>
+        <AttentionCard i18n={controller.i18n} snapshot={controller.snapshot} />
+        <MonthlyShortfallAlert i18n={controller.i18n} summary={controller.snapshot.recurringMonthly} />
+        <OverdueOutflowsCard
+          i18n={controller.i18n}
+          reschedule={controller.reschedule}
+          snapshot={controller.snapshot}
+          today={controller.today}
+        />
+        <TodayFeedback
+          actionErrorMessage={controller.actionErrorMessage}
+          i18n={controller.i18n}
+          notice={controller.notice}
+        />
+      </aside>
       <CheckInForm checkInForm={controller.checkInForm} i18n={controller.i18n} isSaving={controller.isSaving} />
       <AffordabilityForm
         affordabilityResult={controller.affordabilityResult}
@@ -69,11 +86,6 @@ export function TodayScreen() {
         isSaving={controller.isSaving}
         upcomingCheckpointActions={controller.upcomingCheckpointActions}
         upcomingCheckpoints={controller.upcomingCheckpoints}
-      />
-      <TodayFeedback
-        actionErrorMessage={controller.actionErrorMessage}
-        i18n={controller.i18n}
-        notice={controller.notice}
       />
     </Screen>
   )

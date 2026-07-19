@@ -391,7 +391,7 @@ export function EventsScreen() {
   }
 
   return (
-    <Screen>
+    <Screen contentClassName={styles.eventsLayout}>
       <button aria-label={t('events.add')} className={styles.addAction} type="button" onClick={openCreate}>
         <span>{t('events.add')}</span>
         <span aria-hidden="true">+</span>
@@ -410,27 +410,29 @@ export function EventsScreen() {
 
       {notice ? <p className={styles.notice}>{notice}</p> : null}
 
-      {activeCheckpoints.length === 0 ? (
-        <article className="card">
-          <p>{t('events.empty')}</p>
-          <Button onClick={openCreate}>{t('events.add')}</Button>
-        </article>
-      ) : (
-        <section className={styles.eventsCard}>
-          <header className={styles.eventsHeader}>
-            <h2>{monthLabel}</h2>
-            <span>{t('events.visibleCount', { count: activeCheckpoints.length })}</span>
-          </header>
-          <ul className={styles.list}>{activeCheckpoints.map(renderEvent)}</ul>
-        </section>
-      )}
+      <div className={styles.eventsLists}>
+        {activeCheckpoints.length === 0 ? (
+          <article className="card">
+            <p>{t('events.empty')}</p>
+            <Button onClick={openCreate}>{t('events.add')}</Button>
+          </article>
+        ) : (
+          <section className={styles.eventsCard}>
+            <header className={styles.eventsHeader}>
+              <h2>{monthLabel}</h2>
+              <span>{t('events.visibleCount', { count: activeCheckpoints.length })}</span>
+            </header>
+            <ul className={styles.list}>{activeCheckpoints.map(renderEvent)}</ul>
+          </section>
+        )}
 
-      {archivedCheckpoints.length > 0 ? (
-        <section className={styles.eventsCard}>
-          <h3 className={styles.sectionTitle}>{t('events.archived')}</h3>
-          <ul className={styles.list}>{archivedCheckpoints.map(renderEvent)}</ul>
-        </section>
-      ) : null}
+        {archivedCheckpoints.length > 0 ? (
+          <section className={styles.eventsCard}>
+            <h3 className={styles.sectionTitle}>{t('events.archived')}</h3>
+            <ul className={styles.list}>{archivedCheckpoints.map(renderEvent)}</ul>
+          </section>
+        ) : null}
+      </div>
 
       <BottomSheetModal
         closeLabel={t('events.closeEditor')}

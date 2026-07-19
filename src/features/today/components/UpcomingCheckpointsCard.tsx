@@ -2,7 +2,6 @@ import type { TodayScreenController } from '@/features/today/hooks/useTodayScree
 import { describeCheckpointDate } from '@/features/today/lib/today-screen-model'
 import { formatDateForDisplay } from '@/shared/lib/date'
 import { formatAmount } from '@/shared/lib/format'
-import { Button } from '@/shared/ui/Button'
 import { Eyebrow } from '@/shared/ui/Typography'
 
 import styles from '../TodayScreen.module.css'
@@ -16,7 +15,6 @@ interface UpcomingCheckpointsCardProps {
 
 export function UpcomingCheckpointsCard({
   i18n,
-  isSaving,
   upcomingCheckpointActions,
   upcomingCheckpoints,
 }: UpcomingCheckpointsCardProps) {
@@ -31,23 +29,15 @@ export function UpcomingCheckpointsCard({
       ) : (
         (() => {
           const occurrenceDate = upcomingCheckpointActions.getOccurrenceDate(checkpoint)
-          const canPayNow = (
-            checkpoint.effect === 'outflow' &&
-            checkpoint.recurrence === 'monthly' &&
-            occurrenceDate !== null
-          )
 
           return (
             <div className={styles.upcomingMain}>
               <div>
                 <strong>{checkpoint.title}</strong>
                 <span className={styles.upcomingDate}>
-                  {describeCheckpointDate(checkpoint, t, intlLocale)}
-                  {occurrenceDate ? (
-                    <> · {t('today.upcoming.nextOccurrence', {
-                      date: formatDateForDisplay(occurrenceDate, intlLocale),
-                    })}</>
-                  ) : null}
+                  {occurrenceDate
+                    ? formatDateForDisplay(occurrenceDate, intlLocale)
+                    : describeCheckpointDate(checkpoint, t, intlLocale)}
                 </span>
               </div>
               <div className={styles.upcomingSide}>
@@ -57,16 +47,6 @@ export function UpcomingCheckpointsCard({
                 </strong>
                 <span>{t('today.upcoming.protected')}</span>
               </div>
-              {canPayNow ? (
-                <Button
-                  className={styles.upcomingPayNow}
-                  disabled={isSaving}
-                  variant="ghost"
-                  onClick={() => void upcomingCheckpointActions.payNow(checkpoint)}
-                >
-                  {t('today.upcoming.payNow')}
-                </Button>
-              ) : null}
             </div>
           )
         })()

@@ -1,3 +1,10 @@
+.forecastLayout {
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+  flex-direction: column;
+}
+
 .balanceSummary,
 .timelineCard,
 .correctionCard {
@@ -53,8 +60,11 @@
 
 .timelineCard {
   display: grid;
+  flex: 1 1 auto;
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 0.85rem;
-  min-height: 20rem;
+  min-height: 0;
+  overflow: hidden;
   background: var(--color-bg-elevated);
   box-shadow: 0 14px 32px var(--color-shadow);
   padding: 1.1rem;
@@ -82,13 +92,15 @@
 .timeline {
   display: grid;
   gap: 0;
-  max-height: min(52dvh, 31rem);
+  min-height: 0;
   margin: 0;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   padding: 0 0.15rem 0 0;
   list-style: none;
   scrollbar-color: #d8ded9 transparent;
   scrollbar-width: thin;
+  touch-action: pan-y;
 }
 
 .timelineItem,
@@ -199,6 +211,10 @@
   background: var(--color-bg-elevated);
   box-shadow: 0 14px 32px var(--color-shadow);
   padding: 1.05rem;
+  max-height: 44%;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
 }
 
 .correctionHeading {
@@ -246,5 +262,42 @@
 
   .timelineBalance {
     font-size: 0.84rem;
+  }
+}
+
+@media (max-height: 760px) {
+  .forecastLayout {
+    gap: 0.55rem;
+  }
+
+  .balanceSummary {
+    gap: 0.2rem;
+    padding: 0.75rem 0.9rem;
+  }
+
+  .balanceValue {
+    font-size: clamp(2rem, 10dvh, 2.75rem);
+  }
+
+  .timelineCard {
+    gap: 0.5rem;
+    padding: 0.8rem 0.9rem;
+  }
+
+  .timelineHeader h2 {
+    font-size: 1.08rem;
+  }
+
+  .correctionCard {
+    gap: 0.45rem;
+    padding: 0.75rem 0.9rem;
+  }
+
+  .correctionHeading h3 {
+    font-size: 0.92rem;
+  }
+
+  .correctionHeading button {
+    min-height: 2.6rem;
   }
 }

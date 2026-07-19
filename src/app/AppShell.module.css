@@ -86,15 +86,10 @@
   flex: 0 0 100%;
   width: 100%;
   height: 100%;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  padding: 0 0.05rem 1.4rem;
-  scrollbar-width: none;
-}
-
-.page::-webkit-scrollbar {
-  display: none;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 0.05rem;
+  touch-action: pan-y;
 }
 
 .screenMarker {
@@ -195,6 +190,27 @@
 
   .menuButton span {
     font-size: 0.82rem;
+  }
+}
+
+@media (max-height: 760px) {
+  .shell {
+    gap: 0.55rem;
+    padding-top: max(0.5rem, env(safe-area-inset-top));
+    padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+  }
+
+  .primaryTabs {
+    min-height: 2.75rem;
+  }
+
+  .screenMarker {
+    bottom: calc(5.25rem + env(safe-area-inset-bottom));
+  }
+
+  .floatingMenu {
+    bottom: max(0.5rem, env(safe-area-inset-bottom));
+    min-height: 3.25rem;
   }
 }
 

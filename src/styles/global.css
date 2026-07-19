@@ -78,7 +78,9 @@
 body {
   margin: 0;
   min-width: 320px;
+  height: 100dvh;
   min-height: 100vh;
+  overflow: hidden;
   background: linear-gradient(180deg, var(--color-gradient-start) 0%, var(--color-gradient-end) 100%);
   color: var(--color-text);
 }
@@ -95,7 +97,9 @@ a {
 }
 
 #root {
-  min-height: 100vh;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .app-shell {
@@ -156,6 +160,17 @@ a {
 .screen__content {
   display: grid;
   gap: 0.9rem;
+}
+
+.screen,
+.screen__content {
+  min-height: 0;
+  height: 100%;
+}
+
+.screen__content {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 
 .screen--today {

@@ -1,9 +1,13 @@
 import type { PropsWithChildren } from 'react'
 
-export function Screen({ children }: PropsWithChildren) {
+interface ScreenProps extends PropsWithChildren {
+  contentClassName?: string
+}
+
+export function Screen({ children, contentClassName }: ScreenProps) {
   return (
     <section className="screen">
-      <div className="screen__content">{children}</div>
+      <div className={['screen__content', contentClassName].filter(Boolean).join(' ')}>{children}</div>
     </section>
   )
 }

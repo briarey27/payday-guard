@@ -66,7 +66,7 @@ export function ForecastScreen() {
   }
 
   return (
-    <Screen>
+    <Screen contentClassName={styles.forecastLayout}>
       <section className={styles.balanceSummary}>
         <div className={styles.balanceHeading}>
           <Eyebrow>{t('today.balance.eyebrow')}</Eyebrow>

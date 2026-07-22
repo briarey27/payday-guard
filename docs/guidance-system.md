@@ -6,7 +6,7 @@ The guidance system introduces the app on a genuine first launch and can point
 out new features without coupling presentation logic to financial calculations.
 Only one guidance campaign may be visible at a time.
 
-## Campaign schedule
+## Current sequence and campaign schedule
 
 Campaign definitions live in
 `src/features/guidance/guidance-campaigns.ts`. A campaign has a stable id, a
@@ -25,17 +25,18 @@ version was dismissed. Existing users are migrated with the first-launch
 campaigns already resolved, so an application update does not replay initial
 onboarding.
 
-The first-run sequence is deliberately ordered:
+The implemented first-run sequence is deliberately ordered:
 
 1. the welcome animation settles and stays visible until the user chooses
    **Let's get started**;
-2. a non-dismissible preferences sheet asks only for language and light/dark
-   theme;
+2. a non-dismissible preferences sheet asks only for English/Russian language
+   and light/dark theme;
 3. saving those preferences records the `onboarding-preferences@1` milestone
    and reveals the financial setup form.
 
 The preferences step applies only while financial setup is incomplete. Users
-who have already completed setup are not interrupted by this milestone.
+who have already completed setup are not interrupted by this milestone. After
+setup, the current `safe-limit-intro@1` coachmark points to the Dashboard hero.
 
 ## Targets and coordinates
 

@@ -2,212 +2,172 @@
 
 ## Product architecture
 
-MVP is a local-first PWA.
+Payday Guard is a local-first, client-only PWA:
 
-No backend.
-No auth.
-No bank integrations.
-No server sync.
+- no backend, authentication, bank integration, or server sync;
+- no network call is required for core usage after the app shell is cached;
+- all financial source data lives in IndexedDB;
+- derived calculations are rebuilt from source records rather than persisted as
+  a second financial truth.
 
-The primary UI is one mobile workspace rendered by `AppShell`. Dashboard,
-Forecast, and Events stay mounted as three panels in a native horizontal CSS
-scroll-snap track. `AppShell` owns the active panel state while the browser owns
-touch direction locking, momentum, and settling; changing the panel does not
-navigate or write browser history. Nested vertical scrollers allow horizontal
-pan gestures to reach the workspace. Settings and History remain global
-shell-owned bottom sheets.
+`AppShell` owns one mobile workspace. Dashboard, Forecast, and Events remain
+mounted in a native horizontal CSS scroll-snap track. Header tabs can select a
+screen directly; touch scrolling follows browser direction locking and momentum.
+The active screen is also represented by a dot marker with an accessible
+position count. Screen changes do not navigate or add browser history.
 
-Every `BottomSheetModal`, including a sheet opened by a mounted panel, renders
-through a portal into `document.body`. A fixed overlay must not remain inside
-the horizontally scrolling track because the viewport would clip and offset it
-with its panel. The portal also keeps inactive-panel `inert` state away from the
-open sheet.
+History and Settings are shell-owned global bottom sheets. Every
+`BottomSheetModal`, including feature-owned forms, uses a portal into
+`document.body`; a fixed overlay must not remain inside the horizontally
+scrolling track. Transient notices and guidance overlays follow the same portal
+rule.
 
-Transient action feedback follows the same portal rule. Success and action-error
-messages render into a shared fixed viewport attached to `document.body`, above
-the application and modal layers, then dismiss automatically. Persistent risk
-explanations remain normal content and belong inside the Dashboard hero rather
-than the transient notification viewport.
+## Implemented stack
 
-Onboarding and feature coachmarks follow the same portal rule. Their targets use
-stable `data-guide-anchor` ids rather than stored coordinates. The guidance
-controller owns surface activation, scrolling, target measurement, campaign
-priority, and one-at-a-time presentation. See `docs/guidance-system.md`.
-
-## Frontend stack
-
-The presentation layer follows the shared component and token rules documented
-in `docs/ui-system.md`.
-
-- React
-- TypeScript
-- Vite
-- React Router
+- React 19 and TypeScript
+- Vite and vite-plugin-pwa
+- React Router (one catch-all application shell)
 - Zustand
-- React Hook Form
-- Zod
-- date-fns
 - Dexie
-- vite-plugin-pwa
-- Vitest
-- Playwright
+- Zod for backup validation and migration defaults
+- Vitest and Testing Library
+- Playwright for explicit end-to-end verification
 
-## Storage
+Date handling uses the local utilities in `src/shared/lib/date.ts`; the current
+implementation does not use date-fns. Feature forms currently use controlled
+React state rather than React Hook Form.
 
-Use IndexedDB through Dexie.
+## Source boundaries
 
-Tables:
+```text
+src/
+  app/        shell, lazy screens, and Zustand store
+  domain/     entities, pure calculation engine, goals, debt, and domain helpers
+  storage/    Dexie schema, repositories, migrations, backup, CSV, and app data service
+  features/   today, forecast, events, history, settings, and guidance
+  shared/     UI primitives, localization, icons, and generic utilities
+  styles/     global styles and design tokens
+```
+
+Rules:
+
+- calculation logic stays in pure TypeScript domain modules;
+- storage orchestration stays out of React components;
+- feature controllers connect the store to presentation;
+- React components do not duplicate daily-limit, risk, affordability,
+  correction, goal-contribution, or debt calculations;
+- shared presentation rules belong to [the UI system](./ui-system.md).
+
+## Calculation API
+
+The main public functions are:
+
+```ts
+getCurrentBalanceEstimate(input)
+getActivePlanningWindow(input)
+buildCheckpointOccurrences(input, horizonDays?)
+calculateSafeDailyLimit(input)
+buildDailyForecast(input)
+getRiskState(input)
+createFinancialPlan(input)
+applyDailyCheckIn(input)
+simulatePurchase(input, purchase)
+```
+
+`calculateFinancialSnapshot` is a compatibility alias for
+`createFinancialPlan`; `checkAffordability` is an alias for `simulatePurchase`.
+UI code should consume the complete plan or service result instead of composing
+partial engine outputs independently.
+
+## Storage and versions
+
+The current Dexie schema version is 11. Tables are:
 
 - `financialCheckpoints`
 - `checkpointOccurrenceResolutions`
 - `historyUndoEntries`
 - `dailyCheckIns`
 - `balanceCorrections`
-- `optionalExpenses`
 - `cashMovements`
-- `affordabilityChecks` optional
+- `optionalExpenses`
+- `affordabilityChecks` (available for optional persistence; current purchase
+  simulation is not automatically stored)
+- `categories`
 - `settings`
-- `guidanceProgress` for device-local onboarding and coachmark state
+- `guidanceProgress`
 
-## Local-first rules
+The JSON backup payload has its own version and is currently version 10. Database
+and backup versions are intentionally independent. Import accepts backup
+versions 3 through 10, normalizes legacy daily check-ins and recurring template
+statuses, then stores the result in the current shape.
 
-- App must work offline after first load.
-- All financial data is stored locally.
-- Export/import JSON is required.
-- JSON is the complete restorable backup format. CSV is a read-only normalized
-  table for spreadsheets and external analysis; it is not accepted by import.
-- CSV uses localized headers, stable record-type values, ISO dates, UTF-8 with
-  BOM, and quoted fields. Text cells that could be interpreted as spreadsheet
-  formulas are prefixed with an apostrophe.
-- CSV includes user-facing checkpoints, occurrence resolutions, one-time cash
-  movements, check-ins, balance corrections, optional expenses, affordability
-  checks, categories, and settings. It omits the internal undo journal.
-- No network call is required for core usage.
+JSON is the complete restorable financial backup and includes the undo journal.
+Guidance progress is device-local and is not part of the backup. Import replaces
+financial app tables but preserves current-device guidance state.
 
-## Business logic
+CSV is a read-only normalized export for spreadsheets and analysis:
 
-All calculation logic must live in pure TypeScript modules.
+- localized headers and stable record-type values;
+- ISO dates and UTF-8 with BOM;
+- quoted fields and apostrophe-prefix protection for formula-like text;
+- user-facing financial records, categories, and settings;
+- no guidance progress or internal undo journal;
+- never accepted by the import control.
 
-UI components must not duplicate:
+A full reset clears financial and guidance tables, after which bootstrap creates
+only default settings and built-in categories.
 
-- daily limit calculation,
-- risk calculation,
-- affordability simulation,
-- balance correction logic,
-- check-in estimation.
+## Domain invariants
 
-## Suggested source structure
+- Amounts are unitless plain numbers throughout storage, calculation, and UI.
+- Only `none` and `monthly` recurrence are supported. Multiple monthly dates are
+  separate checkpoints.
+- `riskLevel` and `balanceConfidence` are distinct derived values.
+- The latest balance correction is the calculation anchor; later exact records
+  override the same day's approximate check-in.
+- One-time and recurring completion timestamps are stored separately from their
+  planned dates so an event is applied once at the actual time.
+- Only the target in `settings.activePlanningTargetId` affects goal mode.
+- Savings progress is derived from initial saved money plus completed fixed
+  monthly contribution resolutions; no mutable progress total is stored.
+- Credit metadata augments a normal monthly outflow and never creates a second
+  deduction.
+- The phrase “free amount” is reserved for a future engine-derived maximum
+  one-time spend. Do not relabel current balance, daily safe limit, or projected
+  surplus as free amount.
 
-```text
-src/
-  domain/
-    types/
-    schemas/
-  engine/
-    balance/
-    checkpoints/
-    daily-limit/
-    check-in/
-    affordability/
-    forecast/
-    risk/
-    __tests__/
-  storage/
-    db/
-    repositories/
-    import-export/
-  features/
-    setup/
-    today/
-    check-in/
-    balance-correction/
-    affordability/
-    forecast/
-    settings/
-  shared/
-    ui/
-    utils/
+## Localization
+
+English and Russian are selectable and fully populated. The persisted locale
+enum also accepts `es` for compatibility, but Spanish content is not implemented
+and currently falls back to English; it is therefore not offered in Settings.
+
+## PWA behavior
+
+vite-plugin-pwa generates the manifest and service worker with automatic update
+registration. Static application assets are cached; financial records remain in
+IndexedDB. Install education is not currently implemented even though the built
+application is installable.
+
+## Verification
+
+Normal code verification uses:
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
 ```
 
-## Engine API target
+Calculation changes require unit tests for affected rules and canonical edge
+cases. End-to-end tests are not part of routine completion and run only when
+explicitly requested. Manual navigation, safe-area, bottom-sheet, offline, and
+installation checks live in [Manual QA](./manual-qa.md).
 
-```ts
-getCurrentBalanceEstimate(state): BalanceEstimate
-getActivePlanningWindow(state): PlanningWindow
-buildCheckpointOccurrences(state, horizonDays): CheckpointOccurrence[]
-calculateSafeDailyLimit(state): SafeDailyLimitResult
-buildDailyForecast(state): DailyForecastItem[]
-applyDailyCheckIn(state, input): DailyCheckInResult
-simulatePurchase(state, input): AffordabilityResult
-getRiskState(state): RiskState
-getBalanceConfidence(state): BalanceConfidence
-```
+## Future options, not MVP commitments
 
-Implementation constraints:
-
-- Persist `settings.activePlanningTargetId` when goal mode is selected or first-run fallback chooses a target.
-- Keep `riskLevel` and `balanceConfidence` as separate derived values.
-- Support only `none` and `monthly` recurrence in MVP.
-- Keep one day of month per monthly checkpoint. Multiple monthly payment or
-  income dates are separate checkpoints, not a multi-day recurrence template.
-- Model same-day check-in/correction ordering with `DailyCheckIn.recordedAt` and `BalanceCorrection.dateTime`.
-- Treat overdue planned outflows as danger states that require explicit user resolution.
-- Keep presentation preferences in the single local `settings` record. Theme
-  and display name must not branch or duplicate engine calculations. The MVP
-  theme preference is light/dark only; accent color customization is out of
-  scope.
-- Reserve the term "free amount" for an engine-derived maximum one-time spend
-  that preserves a non-negative forecast, mandatory outflows, the reserve
-  buffer, and the active target reserve. Do not relabel the daily safe limit,
-  current balance, or minimum projected surplus as this value.
-- Persist `calculationMode` as either `simple` or `detailed`. Detailed expenses
-  store a local business date and the day's limit snapshot; the engine derives
-  today's remaining allowance without duplicating calculations in React.
-- Store `FinancialCheckpoint.resolvedAt` only for completed one-time events.
-  Recurring templates keep per-occurrence completion timestamps in
-  `CheckpointOccurrenceResolution`.
-- Reuse `CheckpointOccurrenceResolution` for one fixed savings-goal decision
-  per month. `resolutionKind = "goal_contribution"` distinguishes it from a
-  generated checkpoint occurrence and keeps completion/skip actions inside the
-  existing local backup and strict LIFO undo path.
-- Keep goal progress derived from `FinancialCheckpoint.goal.initialSavedAmount`
-  plus completed fixed contribution resolutions. Do not persist a second
-  mutable progress total.
-- Keep credit metadata inside an optional `FinancialCheckpoint.debt` value.
-  `amount` remains the single monthly outflow used by the engine, so debt insight
-  cannot duplicate the payment in safe-to-spend calculations.
-- Distinguish fixed-schedule loans from credit cards. Compare a fixed loan's
-  remaining scheduled payments with the bank-quoted full-payoff amount; do not
-  estimate credit-card cost from its monthly obligation.
-- Show factual amounts and an approximation warning. Do not assign
-  "expensive/normal" labels or recommend a payoff order.
-- Backup payload version 10 adds the optional debt value. Older checkpoints and
-  backups remain valid regular events without debt insight.
-
-## Amount handling
-
-Amounts are plain numbers across storage, calculation, and UI. Do not add settings, schema fields, labels, symbols, or formatting styles that attach a money unit to an amount. The product assumes the user enters all amounts consistently in the unit they already use.
-
-## Testing requirements
-
-Any change to calculation behavior must include tests.
-
-Test especially:
-
-- check-in effects,
-- balance corrections,
-- missed check-ins,
-- recurring checkpoints,
-- same-day events,
-- affordability simulation,
-- zero and negative balance scenarios.
-
-## Future technical options
-
-Do not implement in MVP, but leave architecture open for:
-
-- Telegram companion bot,
-- cloud backup,
-- sync,
-- push reminders,
-- native mobile app.
+- cloud backup or synchronization;
+- push reminders;
+- companion bot;
+- native mobile application.

@@ -28,11 +28,12 @@ of declaring colors, font sizes, font weights, spacing, or radii directly.
   native form controls, labels, hints, errors, and accessibility attributes.
   Text-entry controls use 20 px text and stay constrained to their parent width
   even when their value is long.
-- `Surface` and `Card` own containers; `Badge` and `Notice` own compact and
-  prominent status presentation.
+- `Surface`, `Card`, `Screen`, and `StatusCard` own recurring containers and
+  screen structure; `Badge`, `Notice`, and `TransientNotice` own status and
+  feedback presentation.
 - `Stack`, `Inline`, `Divider`, and `ScrollArea` own recurring layout behavior.
-- `Tabs` owns tab navigation; `BottomSheetModal` owns portal, focus, inert,
-  drag, and dismissal behavior.
+- `Tabs` owns header tab navigation; `BottomSheetModal` owns portal, focus,
+  inert, drag, and dismissal behavior.
 - `Icon` is the only application icon renderer. SVG source files live in
   `src/assets/icons`; installable PWA icons live in `public/assets/icons`.
 

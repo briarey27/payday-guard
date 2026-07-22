@@ -1,12 +1,17 @@
 # AGENTS.md
 
 ## Project intent
+
 This project is an offline-first PWA for paycheck-based budgeting.
 It is not a generic finance tracker.
 The core question is: "How much can the user safely spend today?"
 
 ## Source of truth
+
+Start with `docs/README.md`; it assigns one owner document to each topic.
+
 Before changing business logic, read:
+
 - docs/vision.md
 - docs/mvp-scope.md
 - docs/domain-model.md
@@ -14,7 +19,13 @@ Before changing business logic, read:
 - docs/ux-principles.md
 - docs/technical-decisions.md
 
+Before changing presentation architecture or onboarding, also read:
+
+- docs/ui-system.md
+- docs/guidance-system.md
+
 ## Working rules
+
 - Do not invent product behavior.
 - If behavior is unclear, list assumptions first.
 - Keep business logic in pure TypeScript modules.
@@ -32,15 +43,18 @@ Before changing business logic, read:
 - Run e2e tests only when the user explicitly asks for them.
 
 ## Commands
-- Install: pnpm install
-- Dev: pnpm dev
-- Test: pnpm test
-- Lint: pnpm lint
-- Typecheck: pnpm typecheck
-- Build: pnpm build
+
+- Install: `pnpm install`
+- Dev: `pnpm dev`
+- Test: `pnpm test`
+- Lint: `pnpm lint`
+- Typecheck: `pnpm typecheck`
+- Build: `pnpm build`
 
 ## Definition of done
+
 A task is complete only if:
+
 - code compiles,
 - relevant tests pass,
 - types are valid,

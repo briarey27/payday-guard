@@ -5,20 +5,29 @@ Use this checklist before calling the check-in-first MVP done.
 ## Setup
 
 - Open the app in a fresh browser profile.
-- Confirm IndexedDB starts empty.
-- Confirm the app asks for current balance.
+- Confirm IndexedDB contains only bootstrap settings and built-in categories, not
+  demo financial records.
+- Confirm the welcome remains visible after its animation until the explicit
+  start action is selected.
+- Confirm a non-dismissible sheet asks only for English/Russian language and
+  light/dark theme before the financial form appears.
+- Confirm the app then asks for current balance.
 - Enter current balance.
 - Add next income.
 - Add at least one mandatory payment.
+- Confirm the first income and payment are saved as monthly events on their
+  selected days.
 - Confirm the Dashboard becomes available.
+- Confirm the safe-limit coachmark appears once after setup and blocks the
+  underlying action until closed.
 
 ## Dashboard
 
 - Confirm today's safe daily limit is the most prominent number.
-- Confirm current balance and protected context are visible below the limit.
+- Confirm plan state and, when eligible, the approximate mandatory-payment
+  runway are visible without relabeling them as spendable money.
 - Confirm affordability and daily check-in remain the primary actions.
 - Confirm risk state is visible but not aggressive.
-- Confirm balance confidence appears separately from risk when stale or unknown.
 - Save a one-time income and confirm current balance, daily limit, and Forecast update.
 - Save a one-time expense and confirm the same values recalculate downward.
 - Confirm neither quick action requires a category.
@@ -30,18 +39,25 @@ Use this checklist before calling the check-in-first MVP done.
 - Drag left and right and confirm the panel follows the finger before settling.
 - Start swipes on a button and inside each vertical scroll area; confirm horizontal
   movement changes panels while taps and vertical movement keep their normal behavior.
-- Confirm the header and floating menu do not move with the panel track.
+- Confirm the header tabs, position marker, and floating menu do not move with
+  the panel track.
 - Confirm mostly vertical gestures do not change screens.
 - Confirm swiping does not change the URL or browser history.
-- Confirm the header shows the active screen name and `1 / 3`, `2 / 3`, or `3 / 3`.
+- Confirm the selected header tab follows the active screen, the visible dot
+  marker follows it, and assistive text exposes `1 / 3`, `2 / 3`, or `3 / 3`.
+- Select each header tab and confirm it scrolls to the matching screen.
 - Confirm arrow keys switch screens when the main workspace has focus.
 - Confirm the floating menu has only Settings and History.
 - Confirm the menu respects the phone safe area and does not block the final form action while scrolled to the bottom.
-- Open and close both panels and confirm they animate in and out from the bottom.
+- Open and close both global sheets and confirm they animate in and out from the
+  bottom.
 
 ## Preferences
 
-- Save an optional display name and confirm it appears in the stationary header.
+- Save an optional display name and confirm it is included in the stationary
+  header's assistive text.
+- Switch between English and Russian and confirm the shell, active sheet, and
+  primary screens update.
 - Switch to dark theme, save, close Settings, and confirm every primary screen and bottom sheet uses it.
 - Reload the app and confirm the selected theme and display name persist.
 - Confirm simple calculation mode is selected.
@@ -122,25 +138,32 @@ Use this checklist before calling the check-in-first MVP done.
 
 - Simulate several days without check-ins.
 - Confirm the app does not invent exact spending.
-- Confirm balance confidence warning appears.
-- Confirm the app suggests balance correction.
+- Open Forecast and confirm balance confidence changes to stale independently of
+  the risk state.
+- Confirm balance correction remains available. A dedicated stale-balance
+  prompt is not implemented in the current UI.
 
 ## Affordability check
 
 - Test a small purchase.
 - Confirm result shows new daily limit.
 - Test a purchase that is technically affordable but leaves a very low daily limit.
-- Confirm practical warning appears.
 - Test a purchase that leaves minimum projected surplus at or below `reserveBuffer`.
-- Confirm practical warning appears even if the purchase is technically affordable.
+- Confirm the sheet still reports technical affordability. A distinct practical
+  warning is a known current UI gap covered by engine tests, not an expected
+  visible result.
 - Test a purchase that causes a negative forecast.
-- Confirm first risky date appears.
+- Confirm the first negative date appears.
+- Test a reserve-only failure that does not make ending balance negative and
+  confirm the purchase is rejected. Its affected date is not yet visible in the
+  current sheet.
 - Save simulated purchase as exact expense.
 - Confirm future limit updates.
 
 ## Forecast
 
 - Open Forecast.
+- Confirm current estimated balance and balance confidence appear at the top.
 - Confirm future checkpoints appear.
 - Confirm projected balance appears.
 - Confirm the daily limit and day count appear between significant dates.
@@ -195,6 +218,10 @@ Use this checklist before calling the check-in-first MVP done.
   checks, categories, and settings.
 - Confirm CSV does not contain the internal undo journal and cannot be selected
   in the JSON import control.
+- Dismiss a guidance campaign, import JSON, and confirm current-device guidance
+  progress is preserved rather than restored from the backup.
+- Perform a confirmed full reset and confirm guidance progress is cleared and
+  first-launch onboarding becomes eligible again.
 
 ## PWA and offline
 
@@ -213,7 +240,7 @@ Use this checklist before calling the check-in-first MVP done.
   - check-in,
   - balance correction,
   - checkpoint add/edit/delete,
-  - exact expense add/edit/delete,
+  - exact expense add and History undo,
   - backup import.
 
 - UI must never require exact expenses to calculate a daily limit.

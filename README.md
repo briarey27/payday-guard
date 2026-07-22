@@ -1,54 +1,58 @@
 # Payday Guard
 
-Offline-first PWA for paycheck-based budgeting.
+Payday Guard is an offline-first PWA for paycheck-based budgeting. Its main
+question is: how much can the user safely spend today without breaking known
+payments, reserves, and the active planning target?
 
-The product is centered on one question: how much can the user safely spend today without breaking future obligations.
+The app is deliberately not a generic finance dashboard or a transaction
+tracker. It works with a current-balance anchor, planned financial events, a
+short daily check-in, and optional exact purchases.
 
-## MVP features
-- Today screen with safe daily limit, risk state, and balance confidence
-- First-run setup for current balance, next income, and first protected payment
-- Daily check-ins: within limit, spent less, or overspent
-- Balance corrections as calculation anchors
-- Purchase check with `Can I afford it?`
-- Manual financial checkpoints for income, payments, and one active planning target
-- Optional exact expenses as a secondary action
-- Simple forecast timeline
-- Local Dexie storage without seeded financial records
-- JSON export/import backup
-- PWA manifest and service worker build output
+## Current MVP
 
-## Stack
-- React
-- TypeScript
-- Zustand
-- Dexie
-- Vite
-- Playwright
-- Vitest
+- First-launch welcome, language/theme choice, and financial setup.
+- Dashboard with today's safe amount, risk state, check-in or detailed expense
+  entry, purchase simulation, quick cash movements, and the next event.
+- Forecast with current balance, significant dates, projected balances,
+  occurrence completion, and balance correction.
+- Events management for income, payments, reserves, savings goals, installment
+  loans, and credit cards.
+- One active savings goal with monthly contribution planning and progress.
+- Global History and Settings sheets, including strict five-step LIFO undo.
+- English and Russian interface, light and dark themes, and simple/detailed
+  tracking modes.
+- Local Dexie/IndexedDB storage with no seeded financial records.
+- Restorable JSON backup, read-only CSV export, and offline PWA build output.
+
+## Implemented stack
+
+- React 19 and TypeScript
+- Vite and vite-plugin-pwa
+- React Router and Zustand
+- Dexie and Zod
+- Vitest and Playwright
 
 ## Commands
-- `pnpm install`
-- `pnpm dev`
-- `pnpm build`
-- `pnpm lint`
-- `pnpm typecheck`
-- `pnpm test`
-- `pnpm e2e`
 
-## E2E note
-Playwright smoke specs live in `tests/e2e`.
+```bash
+pnpm install
+pnpm dev
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+```
 
-Before the first `pnpm e2e` run, install the browser binary:
+End-to-end tests are intentionally outside the normal verification path. Run
+them only when that verification is explicitly needed:
 
 ```bash
 pnpm exec playwright install chromium
+pnpm e2e
 ```
 
-## Product docs
-- [vision](docs/vision.md)
-- [mvp scope](docs/mvp-scope.md)
-- [domain model](docs/domain-model.md)
-- [calculation rules](docs/calculation-rules.md)
-- [ux principles](docs/ux-principles.md)
-- [technical decisions](docs/technical-decisions.md)
-- [manual QA checklist](docs/manual-qa.md)
+## Documentation
+
+Start with the [documentation guide](docs/README.md). It identifies the owner
+document for each product and technical topic and links to the manual QA
+checklist.

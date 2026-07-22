@@ -11,13 +11,11 @@ The engine must protect mandatory outflows, the active savings contribution, leg
 The engine is not an accounting system.
 It is a planning and approximation system.
 
-The source of truth is:
-
-1. latest balance correction,
-2. planned and completed financial checkpoints,
-3. daily check-in estimates,
-4. optional exact expenses,
-5. completed one-time cash movements.
+The calculation is rebuilt from the latest balance correction, financial
+checkpoints and their occurrence resolutions, daily check-ins, exact expenses,
+and completed one-time cash movements. This list is not a precedence order:
+after the latest correction, exact outflows for a local date replace that day's
+approximate check-in estimate.
 
 Daily check-ins and balance corrections are enough for the core product. Exact expenses can improve precision, but the MVP must work without requiring itemized spending.
 
@@ -236,27 +234,36 @@ recurringMonthlyNet =
   - active recurring/monthly legacy reserve requirement, if applicable
 ```
 
-Reduce the current month's recurring pool by one-time requirements dated in the
-current month:
+Adjust the current month's pool by every non-skipped, non-archived one-time
+checkpoint dated in the current calendar month:
 
 ```text
-currentMonthOneTimeRequirements =
-  sum(one-time mandatory outflows dated in the current month)
-  + one-time active legacy target reserve due in the current month, if selected
+currentMonthOneTimeNet =
+  sum(one-time inflows dated in the current month)
+  - sum(one-time mandatory outflows dated in the current month)
+  - one-time active legacy target reserve due in the current month, if selected
 ```
 
 ```text
 recurringPeriodCap =
-  (recurringMonthlyNet - currentMonthOneTimeRequirements) / daysInCurrentMonth
+  (recurringMonthlyNet + currentMonthOneTimeNet) / daysInCurrentMonth
 ```
 
 Rules:
 
-- one-time income must not increase `recurringPeriodCap`,
-- one-time income must not be treated as recurring income in the current or future months,
-- before it arrives, one-time income participates in prefix liquidity only on or after its date,
-- after it arrives, one-time income must be reflected in the current balance and may increase the financial protection indicator,
-- one-time income may restore a limit that was reduced by insufficient liquidity, but it must not raise the final daily limit above the recurring cap,
+- a one-time income in the current month increases only the current month's
+  `recurringPeriodCap`; it does not enter the structural recurring-monthly
+  summary and does not repeat in later months,
+- a one-time income outside the current month does not change the current
+  month's recurring cap,
+- before a planned one-time income arrives, prefix liquidity includes it only on
+  and after its date; current cash must still survive every earlier prefix,
+- after receipt, current balance must represent the money through a correction,
+  completed checkpoint, or immediate cash movement,
+- only a dated one-time `FinancialCheckpoint` enters
+  `currentMonthOneTimeNet`; a standalone correction or cash inflow improves
+  prefix liquidity but does not by itself raise the recurring-period cap,
+- skipped and archived one-time checkpoints are excluded from the monthly pool,
 - if planned one-time income does not arrive, the user should mark it skipped or archived,
 - this cap is not enough by itself because it does not know whether the user has enough cash before the next inflow.
 
@@ -274,6 +281,7 @@ requiredAvailableByDate(d) =
   currentBalance
   + sum(projected inflows from today through d)
   - sum(projected mandatory outflows from today through d)
+  - sum(exact optional expenses from today through d)
   - protectedActiveTargetRequirementAsOf(d)
   - protectedOverdueOutflows
   - settings.reserveBuffer
@@ -281,7 +289,8 @@ requiredAvailableByDate(d) =
 
 ```text
 spendDaysCount(d) =
-  number of discretionary spend days from today through d
+  number of discretionary spend days from today through
+  min(d, the active daily-spending end)
 ```
 
 ```text
@@ -294,9 +303,9 @@ prefixLiquidityCap =
   minimum prefixCap(d) across all relevant dates
 ```
 
-Relevant dates must include:
+Relevant dates include:
 
-- every day in the horizon, or at least every checkpoint date plus month end,
+- every day in the horizon,
 - every income date,
 - every mandatory outflow date,
 - the active savings contribution date or legacy target reserve date,
@@ -317,10 +326,12 @@ Use the existing forecast result:
 financialProtectionAmount = max(0, minProjectedSurplus)
 ```
 
-`minProjectedSurplus` is the lowest projected surplus inside the calculation
-horizon after daily discretionary spending, mandatory outflows, the configured
-reserve buffer, overdue protected outflows, and the active target reserve have
-been accounted for.
+Despite its legacy field name, `CalculationSnapshot.minProjectedSurplus` is the
+lowest `availableSurplus` inside the calculation horizon: ending balance after
+daily discretionary spending and mandatory outflows, less overdue protected
+outflows and the active target reserve, but before subtracting
+`settings.reserveBuffer`. Risk uses the stricter
+`projectedSurplus = availableSurplus - reserveBuffer`.
 
 Estimate how long that protection can cover known recurring mandatory outflows:
 
@@ -336,6 +347,9 @@ Rules:
 - treat protection as meaningful only when the unrounded duration is at least one month,
 - label the duration as an approximation based on known recurring mandatory payments,
 - do not include future income in the duration denominator,
+- the displayed amount includes the configured buffer because the underlying
+  field is measured before the buffer subtraction; it still is not spendable
+  cash,
 - do not describe the amount as protected savings or a savings goal,
 - do not describe the amount as money available to spend today,
 - if there are no recurring mandatory outflows, omit the indicator because its duration cannot be estimated,
@@ -437,6 +451,9 @@ Rules:
 - this is an approximate comparison, not an amortization schedule or a promise
   of savings;
 - the current month counts only when its payment occurrence has not passed;
+- the comparison is calendar-based and does not currently subtract a
+  same-month occurrence already completed early, so it remains an approximate
+  schedule view rather than a resolution-aware payoff ledger;
 - if the end date is already past, remaining payments are zero;
 - a positive shortfall means the entered payment/end date cannot cover the
   entered payoff amount and must be shown as inconsistent data;
@@ -500,19 +517,24 @@ Uncertainty must not be encoded as a risk level.
 
 - projected balance never negative,
 - no overdue outflow requires resolution,
-- daily limit is above `lowDailyThreshold`.
+- structural recurring income covers recurring outflows and the active monthly
+  target contribution,
+- daily limit is at or above `lowDailyThreshold`.
 
 ### warning
 
 - projected balance never negative,
 - but daily limit is below `lowDailyThreshold`,
-- or no future income exists.
+- or planning is in fallback mode because neither future income nor an active
+  target exists.
 
 ### danger
 
 - projected balance becomes negative,
 - or required outflow cannot be paid,
 - or active target reserve cannot be met,
+- or recurring outflows plus the active monthly target contribution exceed
+  recurring monthly income,
 - or an unresolved overdue explicit outflow exists.
 
 ### balanceConfidence
@@ -596,7 +618,10 @@ A purchase is practically dangerous if it is technically affordable but either:
 - `dailyLimitAfterPurchase < settings.lowDailyThreshold`,
 - or `minProjectedSurplusAfterPurchase <= settings.reserveBuffer`.
 
-See `affordability-rules.md`.
+The engine also returns the first affected checkpoint id when a protected
+requirement, rather than a negative ending balance, creates the first risky day.
+The current UI accepts only an amount and simulates today, although the engine
+contract also supports a future purchase date, note, and category id.
 
 ## Forecast Horizon
 
@@ -657,33 +682,23 @@ final daily limit = min(20, 9.52) = 9.52
 
 ## One-Time Income Example
 
-If a one-time income of 500 is added in the current month:
-
-- it does not increase the recurring period cap,
-- it must not become recurring income in the current or future months,
-- it appears in prefix liquidity only on or after its date.
-- after receipt, it increases the current balance and may increase the financial protection amount.
-
-Do not allow spending one-time income before it arrives unless current balance already covers that earlier prefix safely.
-
-One-time income may remove a temporary liquidity restriction, but the final
-daily limit must remain at or below the recurring period cap.
-
-Example with a 30-day month:
+Continue the canonical 30-day month with recurring monthly net `600`, which
+normally gives a cap of `20`. Add a planned one-time income of `300` on day 10:
 
 ```text
-monthly recurring income = 60
-monthly recurring mandatory outflows = 30
-recurringPeriodCap = (60 - 30) / 30 = 1
-
-received one-time income = 1000
-final daily limit remains 1
-financialProtectionAmount = 1000
-knownMandatoryRunwayMonths = 1000 / 30 = 33.3
+currentMonthOneTimeNet = 300
+recurringPeriodCap = (600 + 300) / 30 = 30
 ```
 
-The Dashboard may present this as approximately 33.3 months of known mandatory
-payments. It must not imply that all living costs are covered for that period.
+The final limit can reach `30` only if prefix liquidity remains safe before day
+10. With too little current cash, an earlier prefix still lowers the final
+limit; the engine never spends the future income before it arrives. The same
+one-time income dated in the next month does not change the current month's cap,
+and it never becomes part of recurring monthly income.
+
+After receipt, the income may also raise the Dashboard's approximate financial
+protection indicator. That indicator covers only known recurring mandatory
+payments; it does not claim that all living costs are covered.
 
 ## Required Regression Tests
 
@@ -692,9 +707,12 @@ The engine must cover at least these cases:
 1. The two-income / three-outflow monthly example returns 20 on day 5, not 60.
 2. The same example does not become negative after day 20 when spending exactly the returned limit.
 3. Starting on day 10 with real balance 600 returns about 9.52 when today is included.
-4. A one-time income does not increase the recurring period cap and does not become spendable before its date.
-5. A received one-time income may restore a liquidity-limited daily limit, but not above the recurring period cap.
-6. Financial protection increases after a received one-time income without changing the sustainable daily limit.
+4. A one-time income in the current month increases the current-month recurring
+   cap but does not become spendable before its date.
+5. A one-time income in the next month does not increase the current-month
+   recurring cap and never becomes recurring income.
+6. Prefix liquidity can keep the limit below the current-month cap until cash
+   can safely reach a planned one-time income.
 7. Exact expenses and daily check-in on the same day are not double-counted; exact expenses win.
 8. Latest balance correction resets previous check-in drift.
 9. Same-day correction/check-in ordering uses `recordedAt`.

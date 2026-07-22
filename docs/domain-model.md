@@ -247,6 +247,27 @@ Rules:
 - Detailed expenses use the existing strict LIFO undo stack; they do not have a
   separate editing flow.
 
+## Entity: Category
+
+Categories support detailed purchase entry; they are not a budgeting taxonomy
+or reporting hierarchy.
+
+```ts
+type CategoryKind = "essential" | "optional" | "harmful" | "other";
+
+interface Category {
+  id: string;
+  name: string;
+  kind: CategoryKind;
+  isSystem: boolean;
+}
+```
+
+Bootstrap creates the built-in categories used by the current UI. `Other` is
+the default detailed-purchase category. Category kind maps to an expense's
+stored `necessity`; it does not alter the safe-to-spend algorithm independently
+of the expense amount.
+
 ## Entity: CashMovement
 
 A one-time inflow or outflow that has already happened and should immediately
@@ -270,7 +291,7 @@ Rules:
 - Dashboard quick actions create cash movements for the current moment.
 - Inflows increase the current balance estimate; outflows decrease it.
 - Amount must be greater than zero.
-- Category and note are optional; the simple mode must not require either.
+- Note is optional; the current cash-movement model has no category field.
 - A movement after the latest balance correction affects calculations. A
   movement before that anchor is already represented by the corrected balance.
 - One-time outflows are exact spend records for their calendar day and prevent
@@ -301,6 +322,8 @@ interface AffordabilityCheck {
 Rules:
 
 - Storing affordability checks is optional in MVP.
+- The current purchase flow returns a transient simulation and does not
+  automatically persist an `AffordabilityCheck` record.
 - The calculation result must come from the engine, not from UI code.
 
 ## Entity: Settings
@@ -359,10 +382,37 @@ const defaultSettings = {
 Rules:
 
 - `displayName` is optional, local-only, and trimmed before saving.
+- English and Russian are selectable. `es` remains accepted in persisted data
+  for compatibility but currently falls back to English and is not selectable.
 - Theme affects presentation only and never changes calculation results.
 - `simple` uses one approximate daily check-in.
 - `detailed` replaces the check-in with individual purchase entry and persists
   exact categorized expenses.
+
+## Entity: GuidanceProgress
+
+Device-local presentation state for first-launch and coachmark campaigns.
+
+```ts
+type GuidanceProgressStatus = "completed" | "dismissed";
+
+interface GuidanceProgress {
+  id: string;
+  campaignId: string;
+  version: number;
+  status: GuidanceProgressStatus;
+  shownAt: string;
+  updatedAt: string;
+}
+```
+
+Rules:
+
+- `id` is `${campaignId}@${version}`.
+- A new campaign version can become eligible independently of an older version.
+- Guidance progress never participates in financial calculations.
+- It is omitted from JSON/CSV export, preserved during JSON import, and cleared
+  by a full app reset.
 
 ## Derived concepts
 
@@ -387,11 +437,3 @@ type BalanceConfidence = "fresh" | "acceptable" | "stale" | "unknown";
 
 `riskLevel` describes whether known obligations, target reserves, and buffers can be met.
 `balanceConfidence` describes how trustworthy the current balance estimate is.
-
-## Legacy mapping
-
-Old entities can map to the new model:
-
-- `IncomeEvent` -> `FinancialCheckpoint` with `effect = "inflow"`.
-- `Obligation` -> `FinancialCheckpoint` with `effect = "outflow"`.
-- `Expense` remains optional as `OptionalExpense`.

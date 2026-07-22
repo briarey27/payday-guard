@@ -68,14 +68,15 @@ Critical actions must be easy on a phone:
 - test a purchase.
 
 The primary workspace uses three horizontally ordered screens: Dashboard,
-Forecast, and Events. A floating bottom menu exposes only Settings and History
-on every screen. Fixed controls must respect the device safe area and must not
-cover page content.
+Forecast, and Events. Header tabs provide direct selection, and a floating
+bottom menu exposes only History and Settings on every screen. Fixed controls
+must respect the device safe area and must not cover page content.
 
 The horizontal track must visibly follow the user's finger and smoothly settle
-on the nearest screen. Swiping does not change routes. The stationary header
-shows the active screen name and its position out of three. Horizontal
-navigation must not interfere with normal vertical scrolling or form controls.
+on the nearest screen. Swiping does not change routes. Horizontal navigation
+must not interfere with normal vertical scrolling or form controls. The header
+shows all three screen names as tabs. A separate dot marker shows the visual
+position and exposes the numeric position to assistive technology.
 
 ## 8. Numbers before charts
 
@@ -128,14 +129,13 @@ The product must feel like a guardrail, not a punishment.
 
 ## 12. Installable PWA onboarding
 
-Installation guidance is a separate planned onboarding task and is not part of
-the current mobile stabilization work. Before public onboarding is considered
-complete, add clear platform-specific instructions for installing the PWA on a
-home screen. Many users do not know this browser capability exists.
+The app is installable, but platform-specific installation guidance is not
+implemented. It remains outside the current MVP boundary and must not be implied
+by the existing first-launch financial onboarding.
 
 ## 13. Onboarding and feature guidance
 
-First-launch animation should be brief and calm, then remain on its completed
+First-launch animation is brief and calm, then remains on its completed
 state until the user explicitly starts. Before the required financial setup
 form appears, the user must choose a language and light/dark theme in a focused,
 non-dismissible step. This prevents the setup form from appearing in an

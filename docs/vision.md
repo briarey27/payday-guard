@@ -2,18 +2,11 @@
 
 ## Product
 
-Working name: **Payday Guard**.
+**Payday Guard** is a local-first PWA that gives the user a safe daily spending
+boundary across upcoming financial obligations and one active planning target.
 
-## New direction
-
-Payday Guard is a local-first PWA that gives the user a safe daily spending limit across upcoming financial checkpoints.
-
-It is not a generic budgeting app.
-It is not an expense tracker.
-It is not a debt planner.
-It is not only a savings app.
-
-It is a daily financial guardrail.
+It is not a generic budgeting app, an expense tracker, a debt payoff planner,
+or a savings-only product. It is a daily financial guardrail.
 
 ## Core promise
 
@@ -23,83 +16,51 @@ The app does not primarily answer:
 
 It answers:
 
-> How much can I safely spend today and still reach the next financial date?
+> How much can I safely spend today while keeping my known payments and active
+> plan feasible?
+
+The next payday helps the user orient themselves, but it does not truncate the
+calculation. Later obligations inside the protected horizon still matter.
 
 ## Problem
 
-Many people do not fail financially because they cannot calculate totals.
-They fail because they treat visible balance as available money.
-
-They may have:
-- future rent,
-- loan payments,
-- friend debts,
-- bills,
-- savings goals,
-- long gaps before the next income.
-
-The real problem is not lack of reports.
-The real problem is lack of a daily boundary.
+People often treat a visible account balance as money available to spend even
+when it already needs to cover rent, debt payments, bills, a long gap before
+income, or a savings contribution. The missing tool is usually a useful daily
+boundary, not another report.
 
 ## Target user
 
 A person who:
-- wants a simple daily spending guardrail,
-- does not want to connect bank accounts,
-- values privacy and local storage,
-- may live paycheck to paycheck,
-- may be saving for something,
-- may have debt or mandatory payments,
-- can use a simple daily check-in or opt into recording individual purchases.
 
-## Positioning
-
-Primary positioning:
-
-> A simple daily limit that helps you reach payday, a bill, or a savings goal without guessing.
-
-Alternative landing-page phrases to test:
-
-1. "Know how much you can spend today and still reach payday."
-2. "A daily spending limit for your next financial goal."
-3. "Private budgeting without bank connections or transaction tracking."
+- wants a simple daily spending guardrail;
+- does not want to connect bank accounts or create an account;
+- values private, local data;
+- may live paycheck to paycheck, save toward a goal, or have mandatory debt and
+  bill payments;
+- is willing to make a short daily check-in or optionally record purchases.
 
 ## Main use cases
 
-1. User enters current balance.
-2. User adds upcoming income and mandatory payments.
-3. User optionally adds a savings goal.
-4. App calculates today's safe daily limit.
-5. In the evening, user checks in: within limit, under limit, or over limit.
-6. If needed, user corrects current balance.
-7. Before a purchase, user checks "Can I afford it?".
-8. App recalculates future daily limit.
+1. Establish current balance, expected income, and mandatory payments.
+2. Optionally select a reserve or savings goal.
+3. See today's safe spending amount and plan state.
+4. Report the day approximately or add exact purchases.
+5. Correct the real balance when the estimate drifts.
+6. Test a purchase before making it.
+7. Review upcoming events and resolve them when they happen.
 
 ## Product personality
 
-The app should feel:
-- calm,
-- practical,
-- non-judgmental,
-- private,
-- lightweight,
-- supportive.
+The app should feel calm, practical, private, lightweight, supportive, and
+non-judgmental. It must not feel like a bank, an accounting system, a punishment
+tool, or a moralizing debt app.
 
-It must not feel like:
-- a bank,
-- an accounting system,
-- a punishment tool,
-- a moralizing debt app.
+## Non-goals for the MVP
 
-## Non-goals for MVP
-
-- bank integrations,
-- server sync,
-- account registration,
-- credit scoring,
-- debt snowball planning,
-- AI advisor,
-- detailed category analytics,
-- family budgeting,
-- receipt scanning,
-- investment tracking.
+- bank integrations, server sync, accounts, or authentication;
+- credit scoring or automated debt payoff advice;
+- AI financial advice;
+- detailed category analytics or charts-heavy reporting;
+- family budgeting, receipt scanning, investments, or payment processing;
+- push notifications, bots, or native mobile applications.

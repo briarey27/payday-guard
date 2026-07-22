@@ -1,58 +1,54 @@
 # Payday Guard Documentation
 
-This documentation is the source of truth for the MVP.
+These documents describe the current implemented MVP. Historical build prompts
+and completed delivery plans are intentionally not kept as active
+documentation; Git history remains the archive for them.
 
-The product direction is now **check-in-first**, not expense-tracking-first.
+The product direction is check-in-first, not expense-tracking-first. The app
+answers:
 
-Current delivery plan: [mobile redesign](./mobile-redesign-plan.md).
+> How much can the user safely spend today while preserving known obligations,
+> the configured buffer, and the active planning target across the calculation
+> horizon?
 
-## Core idea
+## Topic ownership
 
-The app answers one question:
+Each topic has one owner. Supporting documents may link to a rule, but should
+not restate its formula or data contract.
 
-> How much can the user safely spend today without breaking mandatory outflows and protected reserves in the current calculation horizon?
+| Topic | Owner document |
+| --- | --- |
+| Product purpose, audience, and non-goals | [Product vision](./vision.md) |
+| Implemented MVP boundary and screens | [MVP scope](./mvp-scope.md) |
+| Persisted entities and field semantics | [Domain model](./domain-model.md) |
+| Safe-to-spend, forecast, risk, check-in, correction, and affordability rules | [Calculation rules](./calculation-rules.md) |
+| Interaction, copy, navigation, and accessibility principles | [UX principles](./ux-principles.md) |
+| Application architecture, storage, backup, and testing decisions | [Technical decisions](./technical-decisions.md) |
+| Presentation primitives and design tokens | [UI system](./ui-system.md) |
+| First-launch and coachmark behavior | [Guidance system](./guidance-system.md) |
+| Manual product verification | [Manual QA](./manual-qa.md) |
 
-A checkpoint can be:
-- next payday,
-- rent,
-- debt payment,
-- mandatory bill,
-- savings goal,
-- custom financial date.
+## Conflict rule
 
-The next payday is an orientation checkpoint, but it does not stop the calculation horizon.
-The safe daily limit must still account for mandatory outflows and active reserves later in the current month and forecast horizon.
+Use the owner document for the topic in question. For example,
+`calculation-rules.md` owns a formula even when `mvp-scope.md` summarizes the
+feature. If implementation or tests disagree with an owner document, treat that
+as a product-contract mismatch: do not silently invent a third behavior. Update
+the rule, its tests, and affected documentation together after the intended
+behavior is confirmed.
 
-## Product model
+## Core product model
 
-The MVP should not require the user to log every purchase.
+1. The user establishes a real balance and planned financial events.
+2. The engine calculates one safe daily amount across the protected horizon.
+3. In simple mode the user gives one approximate daily check-in; in detailed
+   mode they record individual purchases.
+4. A later balance correction resets accumulated estimation drift.
+5. A purchase can be simulated before it is saved as an expense.
 
-Primary interaction:
-1. user sets balance and financial checkpoints,
-2. app calculates a daily safe limit,
-3. user does a short daily check-in,
-4. user occasionally corrects real balance,
-5. user can test a purchase through "Can I afford it?".
+Amounts are unitless numbers. The app neither stores nor displays currency
+symbols or currency codes; the user must enter all values consistently in the
+same unit.
 
-All money amounts are plain numbers. The app does not ask for or display money symbols or money codes; users enter amounts in the unit they already use in daily life.
-
-## Documentation priority
-
-When files conflict, use this priority order:
-
-1. `vision.md`
-2. `mvp-scope.md`
-3. `calculation-rules.md`
-4. `check-in-model.md`
-5. `balance-correction-rules.md`
-6. `affordability-rules.md`
-7. `domain-model.md`
-8. `ux-principles.md`
-9. `technical-decisions.md`
-
-## Important implementation rule
-
-Do not build a classic budgeting app.
-Do not make expenses, categories, charts, or statistics the center of the product.
-
-The MVP is successful only if the user can understand and use the app without becoming a bookkeeper.
+Do not turn the product into a classic budgeting dashboard. Categories,
+statistics, and itemized expenses remain secondary to the daily guardrail.

@@ -1,150 +1,159 @@
 # MVP Scope
 
-## MVP strategy
+## Product hypothesis
 
-Build the smallest product that can test whether users return for a daily financial check-in.
+The MVP tests whether people return for a useful daily spending boundary when
+they are not required to log every transaction.
 
-The MVP must prove or disprove this behavioral hypothesis:
+## Implemented scope
 
-> Users will use a simple daily safe limit if the app does not require detailed transaction logging.
+### First launch and setup
 
-## Included in MVP
+- Show a first-launch welcome that waits for an explicit start action.
+- Require language and light/dark theme selection before financial setup.
+- Ask for current balance, the next income, and the first mandatory payment.
+- Save the first income and payment as monthly templates using their selected
+  day of month; an optional first reserve remains a one-time target.
+- Do not seed demo financial data. Bootstrap only settings and built-in expense
+  categories.
 
-### Core setup
+### Safe-to-spend calculation
 
-- Enter current balance.
-- Add next income/payday.
-- Add mandatory payments.
-- Treat first setup income/payday and first protected payment as monthly by default, using the selected dates as the next occurrence and day-of-month template.
-- Add optional savings goal.
-- Select one active planning target when using goal mode.
-- Show saved amount and progress for a savings goal.
-- Plan one savings contribution per month, after a suitable income and only
-  after mandatory payments remain covered.
-- Let the user confirm or skip the current month's contribution.
-- Include the pending contribution in the safe daily limit and label a goal as
-  hard when the resulting limit is below the configured low-limit threshold.
-- Choose daily low-limit threshold.
-- Enter all money amounts as plain numbers without money symbols or codes.
+- Calculate today's safe daily amount across the full protected horizon.
+- Protect mandatory outflows, overdue one-time payments, the configured buffer,
+  and the selected reserve or savings contribution.
+- Forecast projected balances and expose the first shortfall/risky date.
+- Derive risk separately from balance confidence.
+- Recalculate after every financial mutation, check-in, exact expense, settings
+  change, balance correction, undo, or backup import.
 
-### Core calculation
+The exact contract belongs to [calculation rules](./calculation-rules.md).
 
-- Calculate safe daily limit.
-- Forecast balance until the active checkpoint.
-- Show risk level.
-- Show balance confidence separately from risk.
-- Recalculate after check-ins and balance corrections.
-- Keep overdue planned outflows protected and require user resolution.
+### Daily tracking
 
-### Daily check-in
+Simple mode:
 
-- One check-in per day.
-- Three states:
-  - within limit,
-  - under limit,
-  - over limit.
-- For under/over, ask approximate delta.
-- Store daily limit snapshot.
-- Store both business date and `recordedAt`.
-- Recalculate future limit.
+- one check-in per local calendar date;
+- `within limit`, `spent less`, or `overspent`;
+- an approximate delta for under/over;
+- the day's displayed limit and actual `recordedAt` timestamp are stored;
+- an existing check-in is edited rather than duplicated.
 
-### Detailed daily tracking
+Detailed mode:
 
-- Let the user opt into detailed tracking in Settings.
-- Replace the daily check-in card with one quick "Add expense" action.
-- Save an amount and one of the built-in purchase categories.
-- Preselect `Other`, so saving a purchase does not require an extra category tap.
-- Keep the limit captured at the start of detailed tracking for the business day.
-- Subtract each tracked purchase from today's remaining allowance exactly.
-- Let the aggregate spend affect the recalculated safe limit for following days.
-- Start a fresh daily allowance when the local calendar date changes.
-- Use the existing five-action strict LIFO undo stack instead of separate expense editing.
+- replace the check-in card with one `Add expense` action;
+- store an exact amount and a built-in category, with `Other` preselected;
+- keep the allowance captured at the start of that business day;
+- subtract today's purchases exactly and allow a negative remainder;
+- begin a fresh allowance on the next local date;
+- use History undo instead of a separate expense editor.
 
-### Balance correction
+### Balance and immediate cash movements
 
-- User can update real current balance at any time.
-- Latest balance correction becomes the new calculation anchor.
-- App can ask for correction after missed check-ins.
+- Allow a real-balance correction at any time; the latest correction becomes
+  the calculation anchor.
+- Derive when a stale estimate should request correction. The current UI shows
+  confidence and always offers correction on Forecast, but does not yet render a
+  dedicated stale-balance prompt.
+- Let the user record an immediate one-time inflow or outflow from the
+  Dashboard without requiring a category.
 
-### Affordability check
+### Events and goals
 
-- User enters a purchase amount.
-- App simulates the purchase.
-- App returns:
-  - technically affordable: yes/no,
-  - new daily limit,
-  - first risky date if any,
-  - practical warning if remaining daily limit is too low.
+- Create, edit, archive/restore, and permanently delete income, outflow, credit,
+  and reserve events.
+- Support only one-time and monthly recurrence. One monthly event has one day of
+  month; two paydays require two events.
+- Complete or skip one generated monthly occurrence without disabling its
+  recurring template.
+- Keep overdue explicit one-time payments protected until the user completes,
+  skips, reschedules, archives, or deletes them.
+- Select at most one active reserve/savings target for calculation.
+- For an active savings goal, derive progress from the initial saved amount and
+  completed fixed contributions, schedule one contribution per month, and let
+  the user complete or skip the current contribution.
+- For installment loans, compare remaining scheduled payments with the
+  user-entered full-payoff amount. Credit cards remain monthly outflows without
+  cost analysis or payoff advice.
 
-### Local-first PWA
+### Purchase check
 
-- Installable PWA.
-- IndexedDB storage.
-- Offline-first behavior.
-- Export/import JSON backup.
-- Read-only CSV export for spreadsheets and external analysis.
-- No backend.
-- No login.
+- Simulate a positive purchase amount through the same engine used by the main
+  plan.
+- In the current UI, simulate the purchase for today.
+- Show yes/no, the new daily limit, simulated balance, and first negative date
+  when one exists.
+- Derive technical affordability separately from a technically possible
+  purchase that leaves too little daily room or reaches the reserve buffer.
+  The engine exposes both values; the current sheet does not yet render a
+  dedicated practical-warning message.
+- Let the user save the simulated purchase as an exact expense.
 
-## Optional but allowed in MVP
+### Forecast, history, and undo
 
-- Exact expense logging as a secondary action.
-- Simple forecast list.
-- Simple history of check-ins and corrections.
-- Demo scenario.
-- Monthly recurrence for repeated checkpoints.
+- Show current estimated balance and confidence on Forecast.
+- Keep the baseline day, financial-event days, exact future expenses, and risk
+  transitions while hiding unchanged forecast rows.
+- Complete planned inflow/outflow occurrences from Forecast.
+- Show up to 10 recent check-ins, corrections, cash movements, exact expenses,
+  event resolutions, and savings contributions in the global History sheet.
+- Persist at most five undo entries and allow undo only in strict LIFO order.
 
-## Excluded from MVP
+### Settings, backup, and local-first PWA
 
-- Bank connections.
-- Server sync.
-- Authentication.
-- Push notifications.
-- Telegram bot.
-- Telegram Mini App.
-- Payment system.
-- Detailed category analytics.
-- Charts-heavy dashboard.
-- Debt payoff planner.
-- Semi-monthly or custom recurrence.
-- AI recommendations.
-- Native mobile app.
+- Provide English and Russian UI selection, light/dark theme, optional local
+  display name, and simple/detailed mode.
+- Keep engine settings in a collapsed advanced section.
+- Store financial data in IndexedDB with no backend, login, or network
+  dependency for core use.
+- Export/import a versioned JSON backup.
+- Export a localized, read-only CSV; CSV is never accepted for restore.
+- Allow a confirmed full local reset.
+- Build as an installable PWA that reloads and accepts financial actions offline
+  after assets have been cached.
 
-## MVP screens
+## Product surfaces
 
-After first setup, the phone-first workspace has three primary screens:
+After setup, one phone-first workspace keeps three horizontally ordered screens
+mounted:
 
-1. Dashboard with the safe daily limit, the selected daily tracking action, and affordability check.
-2. Forecast with event dates, projected balances, and balance correction.
-3. Events with planned checkpoint management.
+1. **Dashboard** — safe amount, plan status, daily tracking, purchase check,
+   quick cash movement, overdue action card, and next event.
+2. **Forecast** — current balance/confidence, significant forecast dates,
+   occurrence completion, and balance correction.
+3. **Events** — event lifecycle, reserve/savings progress, and factual credit
+   details.
 
-Settings and History are global bottom sheets available from every primary
-screen. All three primary screens stay mounted in one workspace and move inside
-a smooth horizontal pager. Swiping does not change the URL.
+Header tabs and horizontal swiping select the screen without changing the URL.
+History and Settings are global bottom sheets.
 
-Settings may store an optional local display name, light/dark theme, language,
-and calculation-mode preference. Simple mode uses one approximate daily
-check-in. Detailed mode records individual purchases with quick categories.
-Theme selection changes only light/dark appearance; accent color customization
-is outside the MVP.
+## Known implementation gaps
 
-## MVP success criteria
+- `shouldAskForBalanceCorrection` is derived, but the UI does not yet show a
+  dedicated stale-balance prompt.
+- Affordability derives `isPracticallyDangerous` and an affected checkpoint, but
+  the sheet currently shows only technical yes/no, new limit, simulated balance,
+  and a negative-balance date. A reserve-only risky date and distinct practical
+  warning are not visible.
+- The installment-loan schedule comparison is calendar-based and does not
+  subtract a current-month occurrence completed before its due date.
+- The optional display name is present only in assistive header text, not as
+  visible personalization.
 
-The MVP is worth continuing if a small test group shows:
+## Explicitly excluded
 
-- user can complete setup without help,
-- user understands the daily limit,
-- user returns at least several times in the first week,
-- user uses check-in or balance correction,
-- user tries "Can I afford it?",
-- user says the app reduced guessing before spending.
+- bank connections, server sync, authentication, or cloud backup;
+- semi-monthly/custom recurrence templates;
+- push notifications, bots, payments, or native apps;
+- custom accent themes;
+- category analytics, charts-heavy dashboards, or accounting workflows;
+- debt ranking, interest reconstruction, or payoff recommendations;
+- PWA installation education (the app is installable, but dedicated guidance is
+  not implemented).
 
-## MVP anti-goals
+## Success criteria
 
-Do not optimize for beautiful reports.
-Do not optimize for detailed expense categorization.
-Do not optimize for accounting correctness.
-
-Optimize for one behavior:
-
-> The user comes back and checks whether today is safe.
+The product is worth continuing if users can complete setup without help,
+understand the daily amount, return several times in the first week, use daily
+tracking or balance correction, try the purchase check, and report less guessing
+before spending.

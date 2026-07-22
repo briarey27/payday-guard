@@ -51,10 +51,7 @@ async function resetLegacyDataOnce() {
 export async function ensureBootstrapData() {
   await resetLegacyDataOnce()
 
-  const [settings, categoryCount] = await Promise.all([
-    repositories.settings.get('default'),
-    repositories.categories.count(),
-  ])
+  const settings = await repositories.settings.get('default')
 
   await appDatabase.transaction(
     'rw',
@@ -81,9 +78,7 @@ export async function ensureBootstrapData() {
         })
       }
 
-      if (categoryCount === 0) {
-        await repositories.categories.bulkPut(getSystemCategories())
-      }
+      await repositories.categories.bulkPut(getSystemCategories())
     },
   )
 }

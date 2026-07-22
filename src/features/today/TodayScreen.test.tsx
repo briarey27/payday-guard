@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AppStore } from '@/app/state/app-store.types'
-import { DEFAULT_SETTINGS } from '@/domain/constants'
+import { DEFAULT_SETTINGS, SYSTEM_CATEGORIES } from '@/domain/constants'
 import type { CalculationSnapshot } from '@/domain/engine/calculation-engine'
 import { TodayScreen } from '@/features/today/TodayScreen'
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider'
@@ -13,6 +13,7 @@ import { todayKey } from '@/shared/lib/date'
 const addBalanceCorrection = vi.fn()
 const addCashMovement = vi.fn()
 const addCheckpoint = vi.fn()
+const addOptionalExpense = vi.fn()
 const recordGuidanceProgress = vi.fn()
 const saveDailyCheckIn = vi.fn()
 const resolveCheckpointOccurrence = vi.fn()
@@ -61,7 +62,7 @@ const store: AppStore = {
   addCashMovement,
   addCategory: vi.fn(),
   addCheckpoint,
-  addOptionalExpense: vi.fn(),
+  addOptionalExpense,
   affordabilityChecks: [],
   affordabilityResult: null,
   balanceCorrections: [],
@@ -194,6 +195,10 @@ describe('TodayScreen daily check-in', () => {
     vi.clearAllMocks()
     saveDailyCheckIn.mockResolvedValue(undefined)
     addCashMovement.mockResolvedValue(undefined)
+    addOptionalExpense.mockResolvedValue(undefined)
+    store.settings = DEFAULT_SETTINGS
+    store.categories = SYSTEM_CATEGORIES
+    store.optionalExpenses = []
     store.snapshot = {
       ...setupSnapshot,
       currentBalance: 500,
@@ -351,6 +356,53 @@ describe('TodayScreen daily check-in', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'How did today go?' })).not.toBeInTheDocument())
     await user.click(screen.getByRole('button', { name: 'Check in' }))
     expect(screen.queryByLabelText('Roughly how much less?')).not.toBeInTheDocument()
+  })
+
+  it('replaces the check-in with quick categorized expense entry in detailed mode', async () => {
+    const user = userEvent.setup()
+    store.settings = { ...DEFAULT_SETTINGS, calculationMode: 'detailed' }
+    store.snapshot = {
+      ...store.snapshot!,
+      dailySafeLimit: 18,
+      dailySafeToSpend: 13,
+    }
+    store.optionalExpenses = [{
+      id: 'expense-1',
+      amount: 5,
+      date: todayKey(),
+      dateTime: `${todayKey()}T10:00:00.000Z`,
+      categoryId: 'groceries',
+      necessity: 'essential',
+      dailyLimitSnapshot: 18,
+      createdAt: `${todayKey()}T10:00:00.000Z`,
+      updatedAt: `${todayKey()}T10:00:00.000Z`,
+    }]
+
+    renderTodayScreen()
+
+    expect(screen.getByText('13')).toBeInTheDocument()
+    expect(screen.getByText('remaining today')).toBeInTheDocument()
+    expect(screen.queryByText('How did today go?')).not.toBeInTheDocument()
+    expect(screen.getByText('Spent 5 · 1 purchases')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Add expense' }))
+
+    expect(screen.getByRole('dialog', { name: 'Add today’s expense' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText('Amount')).toHaveFocus())
+    expect(screen.getByRole('button', { name: 'Other' })).toHaveAttribute('aria-pressed', 'true')
+
+    await user.type(screen.getByLabelText('Amount'), '7,5')
+    expect(screen.getByLabelText('Amount')).toHaveValue('7.5')
+    await user.click(screen.getByRole('button', { name: 'Save expense' }))
+
+    expect(addOptionalExpense).toHaveBeenCalledWith({
+      amount: 7.5,
+      date: todayKey(),
+      dateTime: expect.any(String),
+      categoryId: 'other',
+      necessity: 'unknown',
+      dailyLimitSnapshot: 18,
+    })
   })
 
   it('selects the default zero and resets the purchase form after closing', async () => {

@@ -1,14 +1,17 @@
 # UX Principles
 
-## 1. Check-in first
+## 1. Low-friction daily tracking
 
 The app must not require the user to record every transaction.
 
-The primary daily interaction is:
+In simple mode, the primary daily interaction is:
 
 ```text
 Within limit / Spent less / Overspent
 ```
+
+In detailed mode, it is one prominent `Add expense` action. The sheet asks for
+the amount and shows tap-sized categories with `Other` already selected.
 
 ## 2. Safe daily limit is the hero
 
@@ -60,6 +63,7 @@ The app is used in small moments.
 Critical actions must be easy on a phone:
 
 - check in,
+- add a detailed expense,
 - correct balance,
 - test a purchase.
 
@@ -110,10 +114,10 @@ The product should clearly communicate:
 - local data,
 - export/import backup.
 
-## 10. Expenses are optional
+## 10. Detailed tracking is opt-in
 
-Do not force category selection.
-Do not force exact itemization.
+Do not force exact itemization in simple mode.
+In detailed mode, preselect `Other` instead of forcing a category decision.
 Do not turn the app into accounting software.
 
 ## 11. Calm visual language

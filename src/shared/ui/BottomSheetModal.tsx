@@ -1,4 +1,4 @@
-import { type CSSProperties, type PointerEvent, type PropsWithChildren, useEffect, useId, useRef, useState } from 'react'
+import { type CSSProperties, type PointerEvent, type PropsWithChildren, type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { Button } from './Button'
@@ -12,6 +12,7 @@ interface BottomSheetModalProps extends PropsWithChildren {
   closeLabel?: string
   dismissible?: boolean
   dragLabel?: string
+  initialFocusRef?: RefObject<HTMLElement | null>
   open: boolean
   onAfterClose?: () => void
   onOpenChange: (open: boolean) => void
@@ -36,6 +37,7 @@ export function BottomSheetModal({
   closeLabel = 'Close',
   dismissible = true,
   dragLabel = 'Drag down to close',
+  initialFocusRef,
   open,
   onAfterClose,
   onOpenChange,
@@ -110,7 +112,12 @@ export function BottomSheetModal({
     }
 
     const sheet = sheetRef.current
-    sheet?.focus({ preventScroll: true })
+    const initialFocusTarget = initialFocusRef?.current
+    if (initialFocusTarget) {
+      initialFocusTarget.focus({ preventScroll: true })
+    } else {
+      sheet?.focus({ preventScroll: true })
+    }
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape' && dismissible) {
@@ -149,7 +156,7 @@ export function BottomSheetModal({
 
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [dismissible, isRendered, onOpenChange, open])
+  }, [dismissible, initialFocusRef, isRendered, onOpenChange, open])
 
   useEffect(() => {
     if (!isRendered) {

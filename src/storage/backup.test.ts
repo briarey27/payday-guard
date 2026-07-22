@@ -32,6 +32,40 @@ describe('storage backup JSON utilities', () => {
     expect(parsed.categories).toHaveLength(SYSTEM_CATEGORIES.length)
   })
 
+  it('preserves detailed mode and daily expense snapshots', () => {
+    const payload = snapshotToBackupPayload({
+      categories: SYSTEM_CATEGORIES,
+      financialCheckpoints: [],
+      guidanceProgress: [],
+      historyUndoEntries: [],
+      checkpointOccurrenceResolutions: [],
+      dailyCheckIns: [],
+      balanceCorrections: [],
+      cashMovements: [],
+      optionalExpenses: [{
+        id: 'expense',
+        amount: 12,
+        date: '2026-07-19',
+        dateTime: '2026-07-19T10:00:00.000Z',
+        categoryId: 'groceries',
+        necessity: 'essential',
+        dailyLimitSnapshot: 40,
+        createdAt: '2026-07-19T10:00:00.000Z',
+        updatedAt: '2026-07-19T10:00:00.000Z',
+      }],
+      affordabilityChecks: [],
+      settings: { ...DEFAULT_SETTINGS, calculationMode: 'detailed' },
+    })
+
+    const parsed = parseBackupJson(serializeBackup(payload))
+
+    expect(parsed.settings[0]?.calculationMode).toBe('detailed')
+    expect(parsed.optionalExpenses[0]).toMatchObject({
+      date: '2026-07-19',
+      dailyLimitSnapshot: 40,
+    })
+  })
+
   it('rejects invalid backup JSON structures', () => {
     expect(() => parseBackupJson('{"version":4}')).toThrow('Invalid backup JSON.')
     expect(() => parseBackupJson('{')).toThrow('Invalid backup JSON.')

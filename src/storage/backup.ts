@@ -127,9 +127,11 @@ const dailyCheckInSchema = z.object({
 const optionalExpenseSchema = z.object({
   id: z.string(),
   amount: z.number(),
+  date: z.string().optional(),
   dateTime: z.string(),
   categoryId: z.string().optional(),
   necessity: z.enum(['essential', 'optional', 'harmful', 'unknown']),
+  dailyLimitSnapshot: z.number().optional(),
   note: z.string().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -283,7 +285,6 @@ export function parseBackupJson(json: string): BackupPayload {
       settings: payload.settings.map((settings) => ({
         ...settings,
         displayName: settings.displayName?.trim() || undefined,
-        calculationMode: 'simple',
       })),
     }
   } catch {

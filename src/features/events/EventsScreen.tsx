@@ -302,7 +302,7 @@ export function EventsScreen() {
         displayName: settings.displayName,
         locale: settings.locale,
         theme: settings.theme,
-        calculationMode: 'simple',
+        calculationMode: settings.calculationMode,
         activePlanningTargetId: undefined,
         roundingMode: settings.roundingMode,
         reserveBuffer: settings.reserveBuffer,

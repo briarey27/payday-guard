@@ -160,8 +160,9 @@ Implementation constraints:
   that preserves a non-negative forecast, mandatory outflows, the reserve
   buffer, and the active target reserve. Do not relabel the daily safe limit,
   current balance, or minimum projected surplus as this value.
-- Persist `calculationMode = "simple"`; expose detailed mode only after its
-  calculation rules and migration are implemented.
+- Persist `calculationMode` as either `simple` or `detailed`. Detailed expenses
+  store a local business date and the day's limit snapshot; the engine derives
+  today's remaining allowance without duplicating calculations in React.
 - Store `FinancialCheckpoint.resolvedAt` only for completed one-time events.
   Recurring templates keep per-occurrence completion timestamps in
   `CheckpointOccurrenceResolution`.

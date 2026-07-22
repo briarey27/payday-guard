@@ -1,4 +1,4 @@
-import { type InputHTMLAttributes, type ReactNode, useId } from 'react'
+import { type InputHTMLAttributes, type ReactNode, type Ref, useId } from 'react'
 
 import { Typography } from './Typography'
 import styles from './Field.module.css'
@@ -8,6 +8,7 @@ export interface TextInputProps extends InputHTMLAttributes<HTMLInputElement> {
   hint?: ReactNode
   inputClassName?: string
   label?: ReactNode
+  ref?: Ref<HTMLInputElement>
   variant?: 'default' | 'amount'
 }
 export function TextInput({
@@ -19,6 +20,7 @@ export function TextInput({
   id,
   inputClassName,
   label,
+  ref,
   variant = 'default',
   ...props
 }: TextInputProps) {
@@ -33,6 +35,7 @@ export function TextInput({
       aria-invalid={ariaInvalid ?? (error ? true : undefined)}
       className={[styles.control, variant === 'amount' ? styles.amount : '', inputClassName ?? ''].filter(Boolean).join(' ')}
       id={controlId}
+      ref={ref}
       {...props}
     />
   )

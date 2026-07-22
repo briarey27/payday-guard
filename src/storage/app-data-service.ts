@@ -104,9 +104,11 @@ export interface SaveDailyCheckInInput {
 
 export interface CreateOptionalExpenseInput {
   amount: number
+  date?: ISODateString
   dateTime?: string
   categoryId?: string
   necessity?: OptionalExpense['necessity']
+  dailyLimitSnapshot?: number
   note?: string
 }
 
@@ -130,7 +132,7 @@ export interface UpdateSettingsInput {
   displayName?: string
   locale: Settings['locale']
   theme: Settings['theme']
-  calculationMode: 'simple'
+  calculationMode: Settings['calculationMode']
   activePlanningTargetId?: string
   roundingMode: RoundingMode
   reserveBuffer: number
@@ -278,9 +280,11 @@ function buildOptionalExpenseRecord(input: CreateOptionalExpenseInput): Optional
   return {
     id: createId(),
     amount: input.amount,
+    date: input.date,
     dateTime: input.dateTime ?? timestamp,
     categoryId: input.categoryId,
     necessity: input.necessity ?? 'unknown',
+    dailyLimitSnapshot: input.dailyLimitSnapshot,
     note: input.note?.trim() || undefined,
     createdAt: timestamp,
     updatedAt: timestamp,
@@ -325,7 +329,6 @@ function normalizeSettingsRecord(settings: Settings): Settings {
   return {
     ...DEFAULT_SETTINGS,
     ...settings,
-    calculationMode: 'simple',
     locale: settings.locale ?? detectPreferredLocale(),
     createdAt: settings.createdAt ?? timestamp,
     updatedAt: settings.updatedAt ?? timestamp,
@@ -686,6 +689,10 @@ export async function addOptionalExpenseAndRecalculate(
   input: CreateOptionalExpenseInput,
   referenceDate = todayKey(),
 ): Promise<AppDataWithPlan> {
+  if (!Number.isFinite(input.amount) || input.amount <= 0) {
+    throw new Error('Expense amount must be greater than zero.')
+  }
+
   const record = buildOptionalExpenseRecord(input)
 
   return writeAndReload(async () => {

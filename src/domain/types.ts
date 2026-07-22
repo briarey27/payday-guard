@@ -127,9 +127,11 @@ export type CategoryKind = 'essential' | 'optional' | 'harmful' | 'other'
 export interface OptionalExpense {
   id: string
   amount: number
+  date?: ISODateString
   dateTime: ISODateTimeString
   categoryId?: string
   necessity: ExpenseNecessity
+  dailyLimitSnapshot?: number
   note?: string
   createdAt: ISODateTimeString
   updatedAt: ISODateTimeString

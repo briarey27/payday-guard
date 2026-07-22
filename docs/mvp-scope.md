@@ -48,6 +48,18 @@ The MVP must prove or disprove this behavioral hypothesis:
 - Store both business date and `recordedAt`.
 - Recalculate future limit.
 
+### Detailed daily tracking
+
+- Let the user opt into detailed tracking in Settings.
+- Replace the daily check-in card with one quick "Add expense" action.
+- Save an amount and one of the built-in purchase categories.
+- Preselect `Other`, so saving a purchase does not require an extra category tap.
+- Keep the limit captured at the start of detailed tracking for the business day.
+- Subtract each tracked purchase from today's remaining allowance exactly.
+- Let the aggregate spend affect the recalculated safe limit for following days.
+- Start a fresh daily allowance when the local calendar date changes.
+- Use the existing five-action strict LIFO undo stack instead of separate expense editing.
+
 ### Balance correction
 
 - User can update real current balance at any time.
@@ -102,7 +114,7 @@ The MVP must prove or disprove this behavioral hypothesis:
 
 After first setup, the phone-first workspace has three primary screens:
 
-1. Dashboard with the safe daily limit, daily check-in, and affordability check.
+1. Dashboard with the safe daily limit, the selected daily tracking action, and affordability check.
 2. Forecast with event dates, projected balances, and balance correction.
 3. Events with planned checkpoint management.
 
@@ -111,8 +123,8 @@ screen. All three primary screens stay mounted in one workspace and move inside
 a smooth horizontal pager. Swiping does not change the URL.
 
 Settings may store an optional local display name, light/dark theme, language,
-and calculation-mode preference. Only the simple calculation mode is available
-in the current MVP; detailed mode remains disabled until separately specified.
+and calculation-mode preference. Simple mode uses one approximate daily
+check-in. Detailed mode records individual purchases with quick categories.
 Theme selection changes only light/dark appearance; accent color customization
 is outside the MVP.
 

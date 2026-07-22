@@ -1,4 +1,4 @@
-import { type FormEvent, useMemo, useState } from 'react'
+import { type FormEvent, useEffect, useMemo, useState } from 'react'
 
 import { useAppStore } from '@/app/state/app-store'
 import { appStoreSelectors } from '@/app/state/app-store.selectors'
@@ -10,6 +10,11 @@ import type {
   Recurrence,
 } from '@/domain/types'
 import { getNextUnresolvedMonthlyOccurrenceDate } from '@/domain/checkpoint-occurrences'
+import { SYSTEM_CATEGORIES } from '@/domain/constants'
+import {
+  getDetailedDayExpenseSummaryAfterCorrection,
+  getExpenseNecessity,
+} from '@/domain/expenses'
 import { useI18n } from '@/shared/i18n/useI18n'
 import { addDays, todayKey } from '@/shared/lib/date'
 import {
@@ -34,11 +39,15 @@ export function useTodayScreenController() {
   const settings = useAppStore(appStoreSelectors.settings)
   const checkpoints = useAppStore(appStoreSelectors.financialCheckpoints)
   const dailyCheckIns = useAppStore(appStoreSelectors.dailyCheckIns)
+  const optionalExpenses = useAppStore(appStoreSelectors.optionalExpenses)
+  const balanceCorrections = useAppStore(appStoreSelectors.balanceCorrections)
+  const categories = useAppStore(appStoreSelectors.categories)
   const occurrenceResolutions = useAppStore(appStoreSelectors.checkpointOccurrenceResolutions)
   const affordabilityResult = useAppStore(appStoreSelectors.affordabilityResult)
   const isSaving = useAppStore(appStoreSelectors.isSaving)
   const isCheckingAffordability = useAppStore(appStoreSelectors.isCheckingAffordability)
   const addBalanceCorrection = useAppStore(appStoreSelectors.addBalanceCorrection)
+  const refresh = useAppStore(appStoreSelectors.refresh)
   const addCashMovement = useAppStore(appStoreSelectors.addCashMovement)
   const addCheckpoint = useAppStore(appStoreSelectors.addCheckpoint)
   const updateCheckpoint = useAppStore(appStoreSelectors.updateCheckpoint)
@@ -48,7 +57,7 @@ export function useTodayScreenController() {
   const simulatePurchase = useAppStore(appStoreSelectors.simulatePurchase)
   const clearAffordabilityResult = useAppStore(appStoreSelectors.clearAffordabilityResult)
   const recordGuidanceProgress = useAppStore(appStoreSelectors.recordGuidanceProgress)
-  const { intlLocale, localizeMessage, t } = useI18n()
+  const { intlLocale, localizeMessage, t, translateCategoryName } = useI18n()
 
   const [setupBalance, setSetupBalance] = useState('1000')
   const [setupIncomeAmount, setSetupIncomeAmount] = useState('1000')
@@ -77,10 +86,38 @@ export function useTodayScreenController() {
   const [notice, setNotice] = useState<string | null>(null)
 
   const today = todayKey()
+
+  useEffect(() => {
+    const now = new Date()
+    const nextLocalDay = new Date(now)
+    nextLocalDay.setHours(24, 0, 0, 25)
+    const timeout = window.setTimeout(() => {
+      void refresh()
+    }, nextLocalDay.getTime() - now.getTime())
+
+    return () => window.clearTimeout(timeout)
+  }, [refresh, today])
+
   const todayCheckIn = useMemo(
     () => dailyCheckIns.find((checkIn) => checkIn.date === today) ?? null,
     [dailyCheckIns, today],
   )
+  const detailedDaySummary = useMemo(
+    () => getDetailedDayExpenseSummaryAfterCorrection(
+        optionalExpenses,
+        balanceCorrections,
+        today,
+        snapshot?.dailySafeLimit ?? 0,
+      ),
+    [balanceCorrections, optionalExpenses, snapshot?.dailySafeLimit, today],
+  )
+  const detailedCategories = useMemo(() => {
+    const categoryById = new Map(categories.map((category) => [category.id, category]))
+    return SYSTEM_CATEGORIES.flatMap((category) => {
+      const storedCategory = categoryById.get(category.id)
+      return storedCategory ? [storedCategory] : []
+    })
+  }, [categories])
   const upcomingCheckpoints = useMemo(
     () => getUpcomingPlannedCheckpoints(checkpoints, occurrenceResolutions, today),
     [checkpoints, occurrenceResolutions, today],
@@ -353,16 +390,48 @@ export function useTodayScreenController() {
     return true
   }
 
+  async function handleDetailedExpenseSubmit(amount: number, categoryId: string) {
+    const category = categories.find((item) => item.id === categoryId)
+
+    if (amount <= 0) {
+      setNotice(t('message.expenseAmountRequired'))
+      return false
+    }
+
+    if (!category) {
+      setNotice(t('message.expenseCategoryRequired'))
+      return false
+    }
+
+    await addOptionalExpense({
+      amount,
+      date: today,
+      dateTime: new Date().toISOString(),
+      categoryId: category.id,
+      necessity: getExpenseNecessity(category.kind),
+      dailyLimitSnapshot: detailedDaySummary.limitSnapshot,
+    })
+    setNotice(t('message.expenseSaved'))
+    return true
+  }
+
   async function handleSavePurchase() {
     if (!affordabilityResult) {
       return
     }
 
+    const defaultCategory = categories.find((category) => category.id === 'other')
+    const isDetailed = settings?.calculationMode === 'detailed'
+
     await addOptionalExpense({
       amount: affordabilityResult.amount,
+      date: today,
       dateTime: `${affordabilityResult.date}T23:59:59.999Z`,
-      necessity: 'optional',
-      note: 'Saved from affordability check',
+      categoryId: isDetailed ? defaultCategory?.id : undefined,
+      necessity: isDetailed && defaultCategory
+        ? getExpenseNecessity(defaultCategory.kind)
+        : 'optional',
+      dailyLimitSnapshot: isDetailed ? detailedDaySummary.limitSnapshot : undefined,
     })
     clearAffordabilityResult()
     setPurchaseAmount('0')
@@ -399,6 +468,13 @@ export function useTodayScreenController() {
       status: checkInStatus,
       submit: handleDeltaCheckInSubmit,
     },
+    detailedExpenseForm: {
+      categories: detailedCategories,
+      expenseCount: detailedDaySummary.expenseCount,
+      limitSnapshot: detailedDaySummary.limitSnapshot,
+      save: handleDetailedExpenseSubmit,
+      spentAmount: detailedDaySummary.spentAmount,
+    },
     checkpointForm: {
       amount: checkpointAmount,
       date: checkpointDate,
@@ -424,6 +500,7 @@ export function useTodayScreenController() {
       intlLocale,
       localizeMessage,
       t,
+      translateCategoryName,
     },
     isCheckingAffordability,
     isSaving,

@@ -9,6 +9,11 @@ import {
   isGoalContributionResolution,
   isSavingsGoal,
 } from '@/domain/goal-contributions'
+import {
+  getDetailedDayExpenseSummaryAfterCorrection,
+  getExpenseBusinessDate,
+  isExpenseAfterBalanceCorrection,
+} from '@/domain/expenses'
 import type {
   BalanceConfidence,
   BalanceCorrection,
@@ -307,7 +312,7 @@ function getCalculationHorizonEnd(input: FinancialPlanInput) {
   const settings = getSettings(input.settings)
   const today = toDateKey(input.today)
   const selectedCheckpointDate = getSelectedPlanningCheckpointDate(input)
-  const optionalExpenseDates = input.optionalExpenses.map((expense) => toDateKey(expense.dateTime))
+  const optionalExpenseDates = input.optionalExpenses.map(getExpenseBusinessDate)
   const horizonDates = [
     addDays(today, settings.forecastHorizonDays),
     getMonthEnd(today),
@@ -424,21 +429,6 @@ export function buildCheckpointOccurrences(
   return sortByDate(occurrences, (occurrence) => occurrence.date)
 }
 
-function isExpenseAfterAnchor(expense: OptionalExpense, anchor: BalanceCorrection) {
-  const expenseDate = toDateKey(expense.dateTime)
-  const anchorDate = toDateKey(anchor.dateTime)
-
-  if (compareDateKeys(expenseDate, anchorDate) < 0) {
-    return false
-  }
-
-  if (compareDateKeys(expenseDate, anchorDate) > 0) {
-    return true
-  }
-
-  return isAfterTimestamp(expense.dateTime, anchor.dateTime)
-}
-
 function isCashMovementAfterAnchor(movement: CashMovement, anchor: BalanceCorrection) {
   const movementDate = toDateKey(movement.dateTime)
   const anchorDate = toDateKey(anchor.dateTime)
@@ -469,13 +459,13 @@ function isCheckInAfterAnchor(checkIn: DailyCheckIn, anchor: BalanceCorrection) 
   return isAfterTimestamp(checkIn.recordedAt, anchor.dateTime)
 }
 
-function getExactExpenseDates(expenses: Array<{ dateTime: ISODateTimeString }>) {
-  return new Set(expenses.map((expense) => toDateKey(expense.dateTime)))
+function getExactExpenseDates(expenses: Array<{ date?: ISODateString; dateTime: ISODateTimeString }>) {
+  return new Set(expenses.map(getExpenseBusinessDate))
 }
 
 function getEligibleCheckIns(
   checkIns: DailyCheckIn[],
-  exactExpenses: Array<{ dateTime: ISODateTimeString }>,
+  exactExpenses: Array<{ date?: ISODateString; dateTime: ISODateTimeString }>,
   anchor: BalanceCorrection,
   today: ISODateString,
 ) {
@@ -606,7 +596,7 @@ export function getCurrentBalanceEstimate(input: FinancialPlanInput): BalanceEst
   }
 
   const exactExpensesAfterAnchor = input.optionalExpenses.filter(
-    (expense) => compareDateKeys(toDateKey(expense.dateTime), today) <= 0 && isExpenseAfterAnchor(expense, anchor),
+    (expense) => compareDateKeys(getExpenseBusinessDate(expense), today) <= 0 && isExpenseAfterBalanceCorrection(expense, anchor),
   )
   const cashMovementsAfterAnchor = (input.cashMovements ?? []).filter(
     (movement) => compareDateKeys(toDateKey(movement.dateTime), today) <= 0 && isCashMovementAfterAnchor(movement, anchor),
@@ -869,7 +859,7 @@ function getContributionDateChoice(input: {
   const optionalExpenseLookup = new Map<ISODateString, number>()
 
   for (const expense of input.optionalExpenses) {
-    const date = toDateKey(expense.dateTime)
+    const date = getExpenseBusinessDate(expense)
     if (compareDateKeys(date, input.today) >= 0 && compareDateKeys(date, periodEnd) <= 0) {
       optionalExpenseLookup.set(date, (optionalExpenseLookup.get(date) ?? 0) + expense.amount)
     }
@@ -1023,7 +1013,7 @@ function simulateDailyLimit(input: {
   const optionalExpenseLookup = new Map<ISODateString, number>()
 
   for (const expense of input.optionalExpenses) {
-    const expenseDate = toDateKey(expense.dateTime)
+    const expenseDate = getExpenseBusinessDate(expense)
     optionalExpenseLookup.set(expenseDate, (optionalExpenseLookup.get(expenseDate) ?? 0) + expense.amount)
   }
 
@@ -1189,8 +1179,8 @@ function getFutureOptionalExpenses(
 ) {
   return input.optionalExpenses.filter(
     (expense) =>
-      compareDateKeys(toDateKey(expense.dateTime), today) > 0 &&
-      compareDateKeys(toDateKey(expense.dateTime), horizonEnd) <= 0,
+      compareDateKeys(getExpenseBusinessDate(expense), today) > 0 &&
+      compareDateKeys(getExpenseBusinessDate(expense), horizonEnd) <= 0,
   )
 }
 
@@ -1216,7 +1206,7 @@ function getRequiredAvailableByDate(input: {
       (occurrence) => occurrence.amount,
     ) -
     sumAmounts(
-      input.optionalExpenses.filter((expense) => compareDateKeys(toDateKey(expense.dateTime), input.date) <= 0),
+      input.optionalExpenses.filter((expense) => compareDateKeys(getExpenseBusinessDate(expense), input.date) <= 0),
       (expense) => expense.amount,
     ) -
     getActiveTargetRequirement(input.activeTarget, input.date, input.today) -
@@ -1488,6 +1478,24 @@ export function getRiskState(input: FinancialPlanInput): RiskState {
   }
 }
 
+function getDailySafeToSpend(
+  input: FinancialPlanInput,
+  settings: Settings,
+  dailySafeLimit: number,
+) {
+  if (settings.calculationMode !== 'detailed') {
+    return dailySafeLimit
+  }
+
+  const today = toDateKey(input.today)
+  return getDetailedDayExpenseSummaryAfterCorrection(
+    input.optionalExpenses,
+    input.balanceCorrections,
+    today,
+    dailySafeLimit,
+  ).remainingAmount
+}
+
 export function createFinancialPlan(input: FinancialPlanInput): CalculationSnapshot {
   const settings = getSettings(input.settings)
   const today = toDateKey(input.today)
@@ -1499,6 +1507,7 @@ export function createFinancialPlan(input: FinancialPlanInput): CalculationSnaps
   const activeTargetReserve = getActiveTargetOccurrence(occurrences, settings, today)
   const overduePlannedOutflows = getOverduePlannedOutflows(input, today)
   const dailyLimit = calculateSafeDailyLimit(input)
+  const dailySafeToSpend = getDailySafeToSpend(input, settings, dailyLimit.amount)
   const activeGoalContributionBase = getActiveGoalContributionPlan(input, balance, occurrences)
   const activeGoalContribution = activeGoalContributionBase
     ? {
@@ -1536,7 +1545,7 @@ export function createFinancialPlan(input: FinancialPlanInput): CalculationSnaps
     overduePlannedOutflows,
     protectedAmount,
     dailySafeLimit: dailyLimit.amount,
-    dailySafeToSpend: dailyLimit.amount,
+    dailySafeToSpend,
     divisor: dailyLimit.divisor,
     riskLevel: riskState.riskLevel,
     warningReasons: riskState.warningReasons,
@@ -1583,6 +1592,7 @@ function buildHypotheticalExpense(input: AffordabilityInput, today: ISODateStrin
   return {
     id: 'hypothetical-purchase',
     amount: input.amount,
+    date,
     dateTime,
     categoryId: input.categoryId,
     necessity: 'optional',

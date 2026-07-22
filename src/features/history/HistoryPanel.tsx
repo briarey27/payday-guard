@@ -30,16 +30,21 @@ export function HistoryPanel() {
   const dailyCheckIns = useAppStore(appStoreSelectors.dailyCheckIns)
   const balanceCorrections = useAppStore(appStoreSelectors.balanceCorrections)
   const cashMovements = useAppStore(appStoreSelectors.cashMovements)
+  const categories = useAppStore(appStoreSelectors.categories)
   const optionalExpenses = useAppStore(appStoreSelectors.optionalExpenses)
   const occurrenceResolutions = useAppStore(appStoreSelectors.checkpointOccurrenceResolutions)
   const historyUndoEntries = useAppStore(appStoreSelectors.historyUndoEntries)
   const undoLastHistoryAction = useAppStore(appStoreSelectors.undoLastHistoryAction)
   const isSaving = useAppStore(appStoreSelectors.isSaving)
-  const { intlLocale, t } = useI18n()
+  const { intlLocale, t, translateCategoryName } = useI18n()
 
   const checkpointLookup = useMemo(
     () => new Map(checkpoints.map((checkpoint) => [checkpoint.id, checkpoint])),
     [checkpoints],
+  )
+  const categoryLookup = useMemo(
+    () => new Map(categories.map((category) => [category.id, category])),
+    [categories],
   )
   const undoIndexByEntity = useMemo(
     () => new Map(
@@ -75,7 +80,14 @@ export function HistoryPanel() {
           id: expense.id,
           undoEntity: 'optionalExpenses' as const,
           title: t('forecast.history.optionalExpense'),
-          description: `${formatDateForDisplay(expense.dateTime, intlLocale)} · ${formatAmount(expense.amount, intlLocale)}${expense.note ? ` · ${expense.note}` : ''}`,
+          description: [
+            formatDateForDisplay(expense.date ?? expense.dateTime, intlLocale),
+            formatAmount(expense.amount, intlLocale),
+            expense.categoryId && categoryLookup.has(expense.categoryId)
+              ? translateCategoryName(categoryLookup.get(expense.categoryId)!)
+              : null,
+            expense.note,
+          ].filter(Boolean).join(' · '),
           timestamp: expense.dateTime,
         })),
         ...checkpoints.flatMap((checkpoint) => {
@@ -134,7 +146,7 @@ export function HistoryPanel() {
           }]
         }),
       ].sort((left, right) => toTimestamp(right.timestamp) - toTimestamp(left.timestamp)).slice(0, 10),
-    [balanceCorrections, cashMovements, checkpointLookup, checkpoints, dailyCheckIns, intlLocale, occurrenceResolutions, optionalExpenses, t],
+    [balanceCorrections, cashMovements, categoryLookup, checkpointLookup, checkpoints, dailyCheckIns, intlLocale, occurrenceResolutions, optionalExpenses, t, translateCategoryName],
   )
 
   if (recentHistory.length === 0) {

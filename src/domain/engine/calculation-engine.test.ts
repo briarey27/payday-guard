@@ -86,9 +86,11 @@ function makeExpense(overrides: Partial<OptionalExpense>): OptionalExpense {
   return {
     id: overrides.id ?? crypto.randomUUID(),
     amount: overrides.amount ?? 0,
+    date: overrides.date,
     dateTime: overrides.dateTime ?? '2026-01-01T12:00:00.000Z',
     categoryId: overrides.categoryId,
     necessity: overrides.necessity ?? 'optional',
+    dailyLimitSnapshot: overrides.dailyLimitSnapshot,
     note: overrides.note,
     createdAt: overrides.createdAt ?? overrides.dateTime ?? '2026-01-01T12:00:00.000Z',
     updatedAt: overrides.updatedAt ?? overrides.dateTime ?? '2026-01-01T12:00:00.000Z',
@@ -355,6 +357,87 @@ describe('check-in-first calculation engine', () => {
     }))
 
     expect(estimate.amount).toBe(980)
+  })
+
+  it('subtracts detailed purchases from the captured limit for today only', () => {
+    const settings = { ...TEST_SETTINGS, calculationMode: 'detailed' as const }
+    const snapshot = calculateFinancialSnapshot(makeInput({
+      today: '2026-05-03',
+      settings,
+      balanceCorrections: [makeCorrection({ amount: 1000, dateTime: '2026-05-03T09:00:00.000Z' })],
+      optionalExpenses: [
+        makeExpense({
+          amount: 25,
+          date: '2026-05-03',
+          dateTime: '2026-05-03T10:00:00.000Z',
+          dailyLimitSnapshot: 100,
+        }),
+      ],
+    }))
+
+    expect(snapshot.dailySafeToSpend).toBe(75)
+    expect(snapshot.dailySafeLimit).not.toBe(snapshot.dailySafeToSpend)
+  })
+
+  it('keeps a detailed daily overspend visible instead of clamping it to zero', () => {
+    const snapshot = calculateFinancialSnapshot(makeInput({
+      today: '2026-05-03',
+      settings: { ...TEST_SETTINGS, calculationMode: 'detailed' },
+      optionalExpenses: [
+        makeExpense({
+          amount: 110,
+          date: '2026-05-03',
+          dailyLimitSnapshot: 100,
+        }),
+      ],
+    }))
+
+    expect(snapshot.dailySafeToSpend).toBe(-10)
+  })
+
+  it('starts a fresh detailed allowance on the next business date', () => {
+    const settings = { ...TEST_SETTINGS, calculationMode: 'detailed' as const }
+    const snapshot = calculateFinancialSnapshot(makeInput({
+      today: '2026-05-04',
+      settings,
+      optionalExpenses: [
+        makeExpense({
+          amount: 25,
+          date: '2026-05-03',
+          dailyLimitSnapshot: 100,
+        }),
+      ],
+    }))
+
+    expect(snapshot.dailySafeToSpend).toBe(snapshot.dailySafeLimit)
+  })
+
+  it('uses the explicit business date for expenses recorded around local midnight', () => {
+    const snapshot = calculateFinancialSnapshot(makeInput({
+      today: '2026-05-04',
+      settings: { ...TEST_SETTINGS, calculationMode: 'detailed' },
+      optionalExpenses: [
+        makeExpense({
+          amount: 20,
+          date: '2026-05-04',
+          dateTime: '2026-05-03T21:30:00.000Z',
+          dailyLimitSnapshot: 80,
+        }),
+      ],
+    }))
+
+    expect(snapshot.dailySafeToSpend).toBe(60)
+  })
+
+  it('does not apply detailed allowance tracking in simple mode', () => {
+    const snapshot = calculateFinancialSnapshot(makeInput({
+      today: '2026-05-03',
+      optionalExpenses: [
+        makeExpense({ amount: 25, date: '2026-05-03', dailyLimitSnapshot: 100 }),
+      ],
+    }))
+
+    expect(snapshot.dailySafeToSpend).toBe(snapshot.dailySafeLimit)
   })
 
   it('applies one-time cash movements after the anchor without double-counting the daily check-in', () => {

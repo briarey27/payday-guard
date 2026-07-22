@@ -98,16 +98,16 @@ export function SettingsPreferencesForm({
             onChange={() => settingsForm.updateDraft({ calculationMode: 'simple' })}
           />
           <Radio
-            disabled
+            checked={draft.calculationMode === 'detailed'}
             label={(
               <Stack gap="none">
                 <Typography as="strong" weight="semibold">{t('settings.calculationMode.detailed')}</Typography>
                 <Typography as="small" size="caption" tone="muted">{t('settings.calculationMode.detailedDescription')}</Typography>
-                <Badge size="sm">{t('settings.calculationMode.later')}</Badge>
               </Stack>
             )}
             name="calculation-mode"
             value="detailed"
+            onChange={() => settingsForm.updateDraft({ calculationMode: 'detailed' })}
           />
         </RadioGroup>
       )}

@@ -21,6 +21,35 @@ The source of truth is:
 
 Daily check-ins and balance corrections are enough for the core product. Exact expenses can improve precision, but the MVP must work without requiring itemized spending.
 
+## Detailed Daily Allowance
+
+Detailed mode separates today's visible remaining allowance from the safe limit
+recalculated for future days.
+
+On the first detailed expense for local business date `d`:
+
+```text
+dayLimitSnapshot(d) = safeDailyLimit immediately before saving the expense
+```
+
+Every later detailed expense on `d` reuses the same snapshot:
+
+```text
+dailySafeToSpend(d) = dayLimitSnapshot(d) - sum(detailed expenses on d)
+```
+
+Rules:
+
+- do not clamp a negative result; an over-limit amount remains visible,
+- do not replace today's remaining amount with the newly recalculated future limit,
+- exact expenses still reduce the current balance and therefore affect the safe
+  limit calculated for subsequent days,
+- when the local business date changes, no previous-day expense is subtracted
+  from the new day's allowance,
+- `dailySafeLimit` remains the engine-derived baseline; `dailySafeToSpend` is the
+  detailed-mode amount shown for today,
+- in simple mode, `dailySafeToSpend = dailySafeLimit`.
+
 ## Day Model
 
 All calculations use local calendar dates.

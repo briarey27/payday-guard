@@ -50,7 +50,7 @@ A person who:
 - may live paycheck to paycheck,
 - may be saving for something,
 - may have debt or mandatory payments,
-- does not want to manually record every transaction.
+- can use a simple daily check-in or opt into recording individual purchases.
 
 ## Positioning
 

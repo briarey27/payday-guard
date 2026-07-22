@@ -25,8 +25,8 @@ export function formatDateForDisplay(date: ISODateString, locale = getDocumentLo
   }).format(parseDateKey(date))
 }
 
-export function todayKey() {
-  return formatDateKey(new Date())
+export function todayKey(date = new Date()) {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 
 export function addDays(date: ISODateString, days: number) {

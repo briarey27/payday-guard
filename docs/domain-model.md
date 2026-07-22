@@ -222,9 +222,11 @@ type ExpenseNecessity = "essential" | "optional" | "harmful" | "unknown";
 interface OptionalExpense {
   id: string;
   amount: number;
+  date?: string;
   dateTime: string;
   categoryId?: string;
   necessity: ExpenseNecessity;
+  dailyLimitSnapshot?: number;
   note?: string;
   createdAt: string;
   updatedAt: string;
@@ -233,9 +235,17 @@ interface OptionalExpense {
 
 Rules:
 
-- Exact expenses may be used by users who want more precision.
-- Exact expenses should not be required for the app to be useful.
-- MVP UI must not force category selection.
+- Exact expenses may be used by users who choose detailed mode or save an
+  affordability simulation as an expense.
+- `date` is the local business date. Legacy records without it fall back to the
+  date portion of `dateTime`.
+- `dailyLimitSnapshot` captures the allowance at the start of detailed tracking
+  for that business date. Every later detailed expense that day reuses it.
+- Exact expenses remain optional in simple mode.
+- Detailed entry preselects the system `other` category, so category choice does
+  not add a required interaction.
+- Detailed expenses use the existing strict LIFO undo stack; they do not have a
+  separate editing flow.
 
 ## Entity: CashMovement
 
@@ -350,10 +360,9 @@ Rules:
 
 - `displayName` is optional, local-only, and trimmed before saving.
 - Theme affects presentation only and never changes calculation results.
-- `simple` is the only enabled calculation mode until the detailed algorithm is
-  specified and implemented.
-- `detailed` may be shown as unavailable in Settings but must not be persisted
-  through the current UI.
+- `simple` uses one approximate daily check-in.
+- `detailed` replaces the check-in with individual purchase entry and persists
+  exact categorized expenses.
 
 ## Derived concepts
 

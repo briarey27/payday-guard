@@ -160,7 +160,7 @@ describe('SettingsScreen backup panel', () => {
     clickSpy.mockRestore()
   })
 
-  it('saves the display name and theme while keeping detailed mode unavailable', async () => {
+  it('saves the display name, theme, and detailed calculation mode', async () => {
     const user = userEvent.setup()
 
     const { container } = renderSettingsScreen()
@@ -169,13 +169,14 @@ describe('SettingsScreen backup panel', () => {
     await user.click(screen.getByText('Dark'))
 
     expect(screen.getByRole('radio', { name: /Simple/ })).toBeChecked()
-    expect(screen.getByRole('radio', { name: /Detailed/ })).toBeDisabled()
+    expect(screen.getByRole('radio', { name: /Detailed/ })).toBeEnabled()
+    await user.click(screen.getByRole('radio', { name: /Detailed/ }))
 
     await user.click(screen.getByRole('button', { name: 'Save preferences' }))
 
     await waitFor(() => {
       expect(updateSettings).toHaveBeenCalledWith(expect.objectContaining({
-        calculationMode: 'simple',
+        calculationMode: 'detailed',
         displayName: 'Alex',
         locale: 'en',
         theme: 'dark',

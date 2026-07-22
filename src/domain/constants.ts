@@ -21,8 +21,11 @@ export const DEFAULT_SETTINGS: Settings = {
 }
 
 export const SYSTEM_CATEGORIES: Category[] = [
-  { id: 'essential', name: 'Essential', kind: 'essential', isSystem: true },
-  { id: 'optional', name: 'Optional', kind: 'optional', isSystem: true },
-  { id: 'harmful', name: 'Harmful', kind: 'harmful', isSystem: true },
+  { id: 'groceries', name: 'Groceries', kind: 'essential', isSystem: true },
+  { id: 'transport', name: 'Transport', kind: 'essential', isSystem: true },
+  { id: 'fun', name: 'Fun', kind: 'optional', isSystem: true },
+  { id: 'takeout', name: 'Bars and restaurants', kind: 'optional', isSystem: true },
+  { id: 'impulse', name: 'Harmful', kind: 'harmful', isSystem: true },
+  { id: 'household', name: 'Household', kind: 'essential', isSystem: true },
   { id: 'other', name: 'Other', kind: 'other', isSystem: true },
 ]

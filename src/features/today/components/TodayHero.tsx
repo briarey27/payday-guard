@@ -11,6 +11,7 @@ import styles from '../TodayScreen.module.css'
 type Snapshot = NonNullable<TodayScreenController['snapshot']>
 
 interface TodayHeroProps {
+  calculationMode: 'simple' | 'detailed'
   i18n: TodayScreenController['i18n']
   planIssue: TodayScreenController['planIssue']
   snapshot: Snapshot
@@ -28,7 +29,7 @@ function getRiskTone(riskLevel: Snapshot['riskLevel']): BadgeTone {
   return 'danger'
 }
 
-export function TodayHero({ i18n, planIssue, snapshot }: TodayHeroProps) {
+export function TodayHero({ calculationMode, i18n, planIssue, snapshot }: TodayHeroProps) {
   const { intlLocale, t } = i18n
   const financialProtection = getFinancialProtectionSummary(snapshot)
   const formattedRunwayMonths = financialProtection
@@ -46,10 +47,15 @@ export function TodayHero({ i18n, planIssue, snapshot }: TodayHeroProps) {
         </Badge>
       </div>
       <Typography className={styles.heroValue} numeric size="display" tone="inverse" weight="bold">
-        {formatAmount(snapshot.dailySafeLimit, intlLocale)}
+        {formatAmount(
+          calculationMode === 'detailed' ? snapshot.dailySafeToSpend : snapshot.dailySafeLimit,
+          intlLocale,
+        )}
       </Typography>
       <div className={styles.heroContextLine}>
-        <Typography size="body" tone="inverse">{t('today.hero.dailyExpenses')}</Typography>
+        <Typography size="body" tone="inverse">
+          {t(calculationMode === 'detailed' ? 'today.hero.remainingToday' : 'today.hero.dailyExpenses')}
+        </Typography>
         {financialProtection && formattedRunwayMonths ? (
           <Typography
             aria-label={t('today.protection.runway', { months: formattedRunwayMonths })}

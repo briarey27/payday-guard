@@ -1,5 +1,6 @@
 import { AffordabilityForm } from '@/features/today/components/AffordabilityForm'
 import { CheckInForm } from '@/features/today/components/CheckInForm'
+import { DetailedExpenseForm } from '@/features/today/components/DetailedExpenseForm'
 import { QuickCashMovement } from '@/features/today/components/QuickCashMovement'
 import { OverdueOutflowsCard } from '@/features/today/components/OverdueOutflowsCard'
 import { TodayFeedback } from '@/features/today/components/TodayFeedback'
@@ -53,7 +54,12 @@ export function TodayScreen() {
 
   return (
     <Screen contentClassName={styles.todayLayout}>
-      <TodayHero i18n={controller.i18n} planIssue={controller.planIssue} snapshot={controller.snapshot} />
+      <TodayHero
+        calculationMode={controller.settings.calculationMode}
+        i18n={controller.i18n}
+        planIssue={controller.planIssue}
+        snapshot={controller.snapshot}
+      />
       <TodayFeedback dismissNotice={controller.dismissNotice} notice={controller.notice} />
       {hasAlerts ? (
         <aside className={styles.todayAlerts}>
@@ -65,7 +71,15 @@ export function TodayScreen() {
           />
         </aside>
       ) : null}
-      <CheckInForm checkInForm={controller.checkInForm} i18n={controller.i18n} isSaving={controller.isSaving} />
+      {controller.settings.calculationMode === 'detailed' ? (
+        <DetailedExpenseForm
+          expenseForm={controller.detailedExpenseForm}
+          i18n={controller.i18n}
+          isSaving={controller.isSaving}
+        />
+      ) : (
+        <CheckInForm checkInForm={controller.checkInForm} i18n={controller.i18n} isSaving={controller.isSaving} />
+      )}
       <AffordabilityForm
         affordabilityResult={controller.affordabilityResult}
         i18n={controller.i18n}

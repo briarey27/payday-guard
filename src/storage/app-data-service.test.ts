@@ -170,6 +170,7 @@ vi.mock('@/storage/repositories', () => ({
 import {
   addCheckpointAndRecalculate,
   addCashMovementAndRecalculate,
+  addOptionalExpenseAndRecalculate,
   loadAppData,
   recordGuidanceProgress,
   resetAppDataAndRecalculate,
@@ -617,6 +618,41 @@ describe('app data reset service', () => {
 
     expect(undone.cashMovements).toEqual([])
     expect(undone.snapshot.currentBalance).toBe(500)
+  })
+
+  it('stores a detailed daily expense and makes it the latest undo action', async () => {
+    repositoryData.optionalExpenses = []
+    repositoryData.dailyCheckIns = []
+    repositoryData.settings = {
+      ...repositoryData.settings!,
+      calculationMode: 'detailed',
+    }
+
+    const result = await addOptionalExpenseAndRecalculate({
+      amount: 12.5,
+      date: '2026-06-07',
+      dateTime: '2026-06-07T10:00:00.000Z',
+      categoryId: 'groceries',
+      necessity: 'essential',
+      dailyLimitSnapshot: 20,
+    }, '2026-06-07')
+
+    expect(result.optionalExpenses[0]).toMatchObject({
+      amount: 12.5,
+      date: '2026-06-07',
+      categoryId: 'groceries',
+      dailyLimitSnapshot: 20,
+    })
+    expect(result.snapshot.dailySafeToSpend).toBe(7.5)
+    expect(result.historyUndoEntries[0]).toMatchObject({
+      action: 'optional_expense_saved',
+      entity: 'optionalExpenses',
+    })
+  })
+
+  it('rejects non-positive exact expenses', async () => {
+    await expect(addOptionalExpenseAndRecalculate({ amount: 0 }, '2026-06-07'))
+      .rejects.toThrow('Expense amount must be greater than zero.')
   })
 
   it('keeps only the five latest undo entries', async () => {

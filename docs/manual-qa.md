@@ -45,7 +45,8 @@ Use this checklist before calling the check-in-first MVP done.
 - Switch to dark theme, save, close Settings, and confirm every primary screen and bottom sheet uses it.
 - Reload the app and confirm the selected theme and display name persist.
 - Confirm simple calculation mode is selected.
-- Confirm detailed calculation mode is visible as unavailable and cannot be selected.
+- Select detailed calculation mode, save, reload, and confirm it remains selected.
+- Switch back to simple mode and confirm the daily check-in returns.
 - Export and re-import JSON, then confirm the preferences are restored.
 
 ## Events screen
@@ -165,11 +166,17 @@ Use this checklist before calling the check-in-first MVP done.
 - Confirm undo icons appear on the five reversible history rows: the newest is enabled and older rows are disabled.
 - Create more than five history actions and confirm only five undo steps remain available.
 
-## Optional exact expense
+## Detailed daily expense
 
-- Add exact expense.
-- Confirm category is optional.
-- Confirm exact expense affects current balance.
+- Enable detailed mode and confirm the daily check-in is replaced by `Add expense`.
+- Open expense entry and confirm the amount field receives focus and `Other` is selected.
+- Save expenses in several categories.
+- Confirm each amount is subtracted exactly from today's remaining allowance.
+- Confirm the future safe limit recalculates without replacing today's remaining amount.
+- Cross local midnight and confirm the new day starts with a fresh allowance.
+- Add more than the daily allowance and confirm the negative remainder stays visible.
+- Undo detailed expenses through History and confirm strict LIFO order and the five-action limit.
+- Confirm each exact expense affects current balance.
 - Confirm same-day check-in does not double-count if exact expenses are configured to win.
 
 ## Backup

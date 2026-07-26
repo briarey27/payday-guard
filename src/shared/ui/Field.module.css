@@ -44,6 +44,11 @@
 
 .control[aria-invalid='true'] {
   border-color: var(--color-danger);
+  box-shadow: 0 0 0 var(--border-width) var(--color-danger-soft);
+}
+
+.control[aria-invalid='true']:focus-visible {
+  outline-color: var(--color-danger-soft);
 }
 
 .amount {

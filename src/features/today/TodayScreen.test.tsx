@@ -129,15 +129,11 @@ describe('TodayScreen setup', () => {
 
     const { container, rerender } = renderTodayScreen()
 
-    await user.clear(screen.getByLabelText('Current balance'))
     await user.type(screen.getByLabelText('Current balance'), '140')
-    await user.clear(screen.getByLabelText('Next monthly income amount'))
     await user.type(screen.getByLabelText('Next monthly income amount'), '120')
-    await user.clear(screen.getByLabelText('Next monthly income date'))
     await user.type(screen.getByLabelText('Next monthly income date'), '2026-06-20')
-    await user.clear(screen.getByLabelText('Monthly payment amount'))
+    await user.type(screen.getByLabelText('First mandatory payment'), 'Rent')
     await user.type(screen.getByLabelText('Monthly payment amount'), '95')
-    await user.clear(screen.getByLabelText('Next monthly payment date'))
     await user.type(screen.getByLabelText('Next monthly payment date'), '2026-06-15')
 
     await user.click(screen.getByRole('button', { name: 'Save setup' }))
@@ -187,6 +183,56 @@ describe('TodayScreen setup', () => {
 
     expect(screen.queryByText('Setup saved.')).not.toBeInTheDocument()
     expect(container.querySelector('aside')).not.toBeInTheDocument()
+  })
+
+  it('starts setup without demo financial data and requires an explicit balance', async () => {
+    const user = userEvent.setup()
+
+    renderTodayScreen()
+
+    expect(screen.getByLabelText('Current balance')).toHaveValue('')
+    expect(screen.getByLabelText('Next monthly income amount')).toHaveValue('')
+    expect(screen.getByLabelText('Next monthly income date')).toHaveValue('')
+    expect(screen.getByLabelText('First mandatory payment')).toHaveValue('')
+    expect(screen.getByLabelText('Monthly payment amount')).toHaveValue('')
+    expect(screen.getByLabelText('Next monthly payment date')).toHaveValue('')
+    expect(screen.getByLabelText('Optional reserve target')).toHaveValue('')
+    expect(screen.getByLabelText('Reserve amount')).toHaveValue('')
+    expect(screen.getByLabelText('Reserve date')).toHaveValue('')
+
+    const balance = screen.getByLabelText('Current balance')
+    await user.click(screen.getByRole('button', { name: 'Save setup' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter the current balance.')
+    expect(balance).toHaveAttribute('aria-invalid', 'true')
+    expect(addBalanceCorrection).not.toHaveBeenCalled()
+
+    await user.type(balance, '0')
+    expect(balance).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('shows setup validation once and marks the missing field', async () => {
+    const user = userEvent.setup()
+
+    renderTodayScreen()
+    await user.type(screen.getByLabelText('Current balance'), '140')
+    await user.type(screen.getByLabelText('Next monthly income amount'), '120')
+    await user.type(screen.getByLabelText('First mandatory payment'), 'Rent')
+    await user.type(screen.getByLabelText('Monthly payment amount'), '95')
+    await user.type(screen.getByLabelText('Next monthly payment date'), '2026-06-15')
+    const incomeDate = screen.getByLabelText('Next monthly income date')
+    await user.click(screen.getByRole('button', { name: 'Save setup' }))
+
+    const alert = screen.getByRole('alert')
+    const form = screen.getByRole('button', { name: 'Save setup' }).closest('form')
+
+    expect(alert).toHaveTextContent('Add the next income amount and date.')
+    expect(screen.getAllByText('Add the next income amount and date.')).toHaveLength(1)
+    expect(form).not.toContainElement(alert)
+    expect(incomeDate).toHaveAttribute('aria-invalid', 'true')
+
+    await user.type(incomeDate, '2026-06-20')
+    expect(incomeDate).not.toHaveAttribute('aria-invalid')
   })
 })
 
@@ -302,6 +348,34 @@ describe('TodayScreen daily check-in', () => {
     expect(screen.queryByText('Monthly plan shortfall')).not.toBeInTheDocument()
   })
 
+  it('renders the next event as a compact two-row summary', () => {
+    store.financialCheckpoints = [{
+      id: 'rent',
+      title: 'Rent',
+      kind: 'rent',
+      effect: 'outflow',
+      amount: 100,
+      date: '2026-08-02',
+      recurrence: 'none',
+      status: 'planned',
+      createdAt: '2026-07-01T00:00:00.000Z',
+      updatedAt: '2026-07-01T00:00:00.000Z',
+    }]
+
+    renderTodayScreen()
+
+    const card = screen.getByText('Next event').closest('article')
+    expect(card).not.toBeNull()
+
+    const [headingRow, eventRow] = [...(card?.children ?? [])]
+    expect(card?.children).toHaveLength(2)
+    expect(headingRow).toHaveTextContent('Next event')
+    expect(headingRow).toHaveTextContent('Aug 2, 2026')
+    expect(eventRow).toHaveTextContent('Rent')
+    expect(eventRow).toHaveTextContent('−100')
+    expect(within(card as HTMLElement).queryByText('mandatory payment')).not.toBeInTheDocument()
+  })
+
   it('shows a saved check-in and edits it instead of offering another new one', async () => {
     const user = userEvent.setup()
 
@@ -312,15 +386,19 @@ describe('TodayScreen daily check-in', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Close purchase check' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Test a purchase' })).not.toBeInTheDocument())
-    expect(screen.getByText("Today's check-in is saved")).toBeInTheDocument()
-    expect(screen.getByText('Overspent by 5.')).toBeInTheDocument()
     expect(screen.queryByText('How did today go?')).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Edit check-in' }))
+    await user.click(screen.getByRole('button', { name: 'Day result' }))
     expect(screen.getByRole('dialog', { name: "Update today's check-in" })).toBeInTheDocument()
-    const deltaInput = screen.getByLabelText('Roughly how much over?')
-    await user.clear(deltaInput)
-    await user.type(deltaInput, '10')
+    const amountInput = screen.getByLabelText('Amount spent')
+    const slider = screen.getByRole('slider', { name: 'Approximate spending' })
+    expect(amountInput).toHaveValue('25')
+    expect(slider).toHaveValue('25')
+    expect(slider).toHaveAttribute('max', '60')
+
+    await user.clear(amountInput)
+    await user.type(amountInput, '30')
+    expect(screen.getByText('10 above the limit')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
 
     expect(saveDailyCheckIn).toHaveBeenCalledWith({
@@ -340,22 +418,58 @@ describe('TodayScreen daily check-in', () => {
 
     renderTodayScreen()
 
-    const checkInCard = screen.getByText('How did today go?').closest('section')
-    expect(checkInCard).not.toBeNull()
-    expect(within(checkInCard as HTMLElement).getByRole('button', { name: 'Check in' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Spent less/ })).not.toBeInTheDocument()
+    const dayResultButton = screen.getByRole('button', { name: 'Day result' })
+    const purchaseButton = screen.getByRole('button', { name: 'Test a purchase' })
+    const checkInAction = dayResultButton.closest('section')
+    const purchaseAction = purchaseButton.closest('section')
 
-    await user.click(screen.getByRole('button', { name: 'Check in' }))
+    expect(checkInAction).not.toBeNull()
+    expect(purchaseAction).not.toBeNull()
+    expect(checkInAction?.parentElement).toBe(purchaseAction?.parentElement)
+    expect(screen.queryByRole('slider', { name: 'Approximate spending' })).not.toBeInTheDocument()
+
+    await user.click(dayResultButton)
     expect(screen.getByRole('dialog', { name: 'How did today go?' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /Spent less/ }))
-    const deltaInput = screen.getByLabelText('Roughly how much less?')
-    await user.clear(deltaInput)
-    await user.type(deltaInput, '15')
+    const slider = screen.getByRole('slider', { name: 'Approximate spending' })
+    const amountInput = screen.getByLabelText('Amount spent')
+    expect(slider).toHaveValue('20')
+    expect(slider).toHaveAttribute('min', '0')
+    expect(slider).toHaveAttribute('max', '60')
+    expect(amountInput).toHaveValue('20')
+
+    fireEvent.change(slider, { target: { value: '5' } })
+    expect(amountInput).toHaveValue('5')
+    expect(screen.getByText('15 below the limit')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Close daily check-in' }))
 
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'How did today go?' })).not.toBeInTheDocument())
-    await user.click(screen.getByRole('button', { name: 'Check in' }))
-    expect(screen.queryByLabelText('Roughly how much less?')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Day result' }))
+    expect(screen.getByRole('slider', { name: 'Approximate spending' })).toHaveValue('20')
+    expect(screen.getByLabelText('Amount spent')).toHaveValue('20')
+
+    await user.click(screen.getByRole('button', { name: 'Save check-in' }))
+
+    expect(saveDailyCheckIn).toHaveBeenCalledWith({
+      date: todayKey(),
+      status: 'within_limit',
+      dailyLimitSnapshot: 20,
+    })
+  })
+
+  it('marks an invalid manual check-in amount without adding an inline error', async () => {
+    const user = userEvent.setup()
+    store.dailyCheckIns = []
+
+    renderTodayScreen()
+
+    await user.click(screen.getByRole('button', { name: 'Day result' }))
+    const amountInput = screen.getByLabelText('Amount spent')
+    await user.clear(amountInput)
+    await user.click(screen.getByRole('button', { name: 'Save check-in' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent("Enter today's spending amount.")
+    expect(screen.getAllByText("Enter today's spending amount.")).toHaveLength(1)
+    expect(amountInput).toHaveAttribute('aria-invalid', 'true')
   })
 
   it('replaces the check-in with quick categorized expense entry in detailed mode', async () => {
@@ -382,7 +496,7 @@ describe('TodayScreen daily check-in', () => {
 
     expect(screen.getByText('13')).toBeInTheDocument()
     expect(screen.getByText('remaining today')).toBeInTheDocument()
-    expect(screen.queryByText('How did today go?')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Day result' })).not.toBeInTheDocument()
     expect(screen.getByText('Spent 5 · 1 purchases')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Add expense' }))
@@ -390,6 +504,9 @@ describe('TodayScreen daily check-in', () => {
     expect(screen.getByRole('dialog', { name: 'Add today’s expense' })).toBeInTheDocument()
     await waitFor(() => expect(screen.getByLabelText('Amount')).toHaveFocus())
     expect(screen.getByRole('button', { name: 'Other' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Work lunch' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sport' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Habits' })).toBeInTheDocument()
 
     await user.type(screen.getByLabelText('Amount'), '7,5')
     expect(screen.getByLabelText('Amount')).toHaveValue('7.5')
@@ -427,6 +544,27 @@ describe('TodayScreen daily check-in', () => {
 
     await user.click(screen.getByRole('button', { name: /Test a purchase/ }))
     expect(screen.getByLabelText('Purchase amount')).toHaveValue('0')
+  })
+
+  it('marks an invalid purchase amount and uses a single transient alert', async () => {
+    const user = userEvent.setup()
+
+    renderTodayScreen()
+    await user.click(screen.getByRole('button', { name: /Test a purchase/ }))
+    await user.click(screen.getByRole('button', { name: 'Run check' }))
+
+    const alert = screen.getByRole('alert')
+    const amountInput = screen.getByLabelText('Purchase amount')
+    const form = amountInput.closest('form')
+
+    expect(alert).toHaveTextContent('Enter a purchase amount above 0.')
+    expect(screen.getAllByText('Enter a purchase amount above 0.')).toHaveLength(1)
+    expect(form).not.toContainElement(alert)
+    expect(amountInput).toHaveAttribute('aria-invalid', 'true')
+
+    await user.clear(amountInput)
+    await user.type(amountInput, '25')
+    expect(amountInput).not.toHaveAttribute('aria-invalid')
   })
 
   it('saves a one-time income from the quick Dashboard action', async () => {

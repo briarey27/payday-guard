@@ -15,6 +15,7 @@ const iconNames: IconName[] = [
   'archive',
   'delete',
   'undo',
+  'check',
   'chevron-down',
   'close',
   'plus',
@@ -38,12 +39,13 @@ describe('Icon', () => {
     }
   })
 
-  it('supports an explicit accessible override and token-based size', () => {
-    render(<Icon aria-hidden={false} aria-label="Settings" name="settings" size="lg" />)
+  it('supports an explicit accessible override, token-based size, and semantic tone', () => {
+    render(<Icon aria-hidden={false} aria-label="Settings" name="settings" size="lg" tone="accent" />)
 
     const icon = screen.getByLabelText('Settings')
     expect(icon).toHaveAttribute('aria-hidden', 'false')
     expect(icon.className).toContain('sizeLg')
+    expect(icon.className).toContain('toneAccent')
   })
 })
 
@@ -60,5 +62,15 @@ describe('IconButton', () => {
 
     await user.click(button)
     expect(onClick).toHaveBeenCalledOnce()
+  })
+
+  it('supports a transparent button with a semantic icon tone', () => {
+    render(<IconButton label="Delete payment" name="delete" tone="danger" variant="unstyled" />)
+
+    const button = screen.getByRole('button', { name: 'Delete payment' })
+    const icon = button.querySelector('[aria-hidden="true"]')
+
+    expect(button.className).toContain('unstyled')
+    expect(icon?.className).toContain('toneDanger')
   })
 })

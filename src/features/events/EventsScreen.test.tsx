@@ -93,9 +93,9 @@ vi.mock('@/app/state/app-store', () => ({
   useAppStore: vi.fn((selector: (state: AppStore) => unknown) => selector(store)),
 }))
 
-function renderEvents() {
+function renderEvents(locale: 'en' | 'ru' = 'en') {
   return render(
-    <LocaleProvider locale="en">
+    <LocaleProvider locale={locale}>
       <EventsScreen />
     </LocaleProvider>,
   )
@@ -106,6 +106,7 @@ describe('EventsScreen', () => {
     vi.clearAllMocks()
     store.financialCheckpoints = []
     store.checkpointOccurrenceResolutions = []
+    store.settings = DEFAULT_SETTINGS
     store.snapshot = null
   })
 
@@ -141,7 +142,24 @@ describe('EventsScreen', () => {
     expect(within(monthlySummary!).getByText('Monthly payments')).toBeInTheDocument()
     expect(within(monthlySummary!).getByText('−95,000')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Active events' })).toBeInTheDocument()
+    expect(screen.getAllByText('Monthly on day 15')).toHaveLength(2)
+    expect(screen.queryByText('Payment · Monthly on day 15')).not.toBeInTheDocument()
+    expect(screen.getByText('Goal · Aug 18, 2026')).toBeInTheDocument()
     expect(screen.queryByText('Protected')).not.toBeInTheDocument()
+  })
+
+  it('keeps the event section heading outside the scrollable list', () => {
+    store.financialCheckpoints = [rent]
+
+    renderEvents()
+
+    const heading = screen.getByRole('heading', { name: 'Active events' })
+    const eventListScroll = screen.getByLabelText('Active events')
+
+    expect(eventListScroll).toHaveAttribute('tabindex', '0')
+    expect(eventListScroll).toContainElement(screen.getByText('Rent'))
+    expect(eventListScroll).not.toContainElement(heading)
+    expect(heading.closest('article')).toContainElement(eventListScroll)
   })
 
   it('creates a monthly event from the dedicated screen', async () => {
@@ -199,6 +217,30 @@ describe('EventsScreen', () => {
     })
   })
 
+  it('shows one danger alert and marks the invalid event field', async () => {
+    const user = userEvent.setup()
+
+    renderEvents()
+    await user.click(screen.getAllByRole('button', { name: 'Add event' })[0])
+    await screen.findByRole('dialog', { name: 'New event' })
+    await user.type(screen.getByLabelText('Title'), 'Emergency fund')
+    await user.type(screen.getByLabelText('Amount'), '600')
+    await user.selectOptions(screen.getByLabelText('Type'), 'target_reserve')
+    await user.click(screen.getByRole('button', { name: 'Create event' }))
+
+    const alert = screen.getByRole('alert')
+    const form = screen.getByRole('dialog', { name: 'New event' }).querySelector('form')
+    const dateInput = screen.getByLabelText('Date')
+
+    expect(alert).toHaveTextContent('Choose a checkpoint date.')
+    expect(screen.getAllByText('Choose a checkpoint date.')).toHaveLength(1)
+    expect(form).not.toContainElement(alert)
+    expect(dateInput).toHaveAttribute('aria-invalid', 'true')
+
+    await user.type(dateInput, '2026-12-20')
+    expect(dateInput).not.toHaveAttribute('aria-invalid')
+  })
+
   it('shows goal progress and lets the user confirm the current contribution', async () => {
     const user = userEvent.setup()
     const goal: FinancialCheckpoint = {
@@ -239,8 +281,50 @@ describe('EventsScreen', () => {
     expect(screen.getByText('100 of 600')).toBeInTheDocument()
     expect(screen.getByRole('progressbar', { name: 'Progress for Emergency fund' })).toHaveAttribute('value', '100')
     expect(screen.getByText(/Save 83.34 after income/)).toBeInTheDocument()
+    expect(screen.queryByText('active target')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'I saved it' }))
     expect(resolveGoalContribution).toHaveBeenCalledWith({ goalId: 'goal', status: 'completed' })
+  })
+
+  it('uses compact Russian labels for an active goal that is over the limit', () => {
+    const goal: FinancialCheckpoint = {
+      id: 'large-goal',
+      title: 'На копилку',
+      kind: 'saving_goal',
+      effect: 'target_reserve',
+      amount: 200_000,
+      date: '2026-11-30',
+      recurrence: 'none',
+      status: 'planned',
+      goal: { initialSavedAmount: 0 },
+      createdAt: '2026-07-01T08:00:00.000Z',
+      updatedAt: '2026-07-01T08:00:00.000Z',
+    }
+    store.financialCheckpoints = [goal]
+    store.settings = { ...DEFAULT_SETTINGS, activePlanningTargetId: goal.id, locale: 'ru' }
+    store.snapshot = calculateFinancialSnapshot({
+      today: '2026-07-10',
+      checkpoints: [goal],
+      checkpointOccurrenceResolutions: [],
+      balanceCorrections: [{
+        id: 'balance',
+        amount: 1_000,
+        dateTime: '2026-07-10T08:00:00.000Z',
+        reason: 'manual_correction',
+        createdAt: '2026-07-10T08:00:00.000Z',
+      }],
+      dailyCheckIns: [],
+      cashMovements: [],
+      optionalExpenses: [],
+      settings: store.settings,
+    })
+
+    renderEvents('ru')
+
+    expect(screen.getByText(/^Цель · /)).toBeInTheDocument()
+    expect(screen.queryByText(/^Целевой резерв · /)).not.toBeInTheDocument()
+    expect(screen.queryByText('активная цель')).not.toBeInTheDocument()
+    expect(screen.getByText('вне лимита')).toBeInTheDocument()
   })
 
   it('edits an existing event without changing its specific kind', async () => {
@@ -417,7 +501,14 @@ describe('EventsScreen', () => {
       </LocaleProvider>,
     )
 
-    await user.click(screen.getByRole('button', { name: 'Archived' }))
+    const activeEventsCard = screen.getByRole('heading', { name: 'Active events' }).closest('article')
+    expect(activeEventsCard).not.toBeNull()
+    expect(within(activeEventsCard!).queryByRole('button', { name: 'Archived' })).not.toBeInTheDocument()
+    expect(within(activeEventsCard!).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    const archiveDialog = await screen.findByRole('dialog', { name: 'Edit event' })
+    await user.click(within(archiveDialog).getByRole('button', { name: 'Archived' }))
     expect(updateCheckpoint).toHaveBeenCalledWith(expect.objectContaining({
       id: 'freelance-income',
       status: 'archived',
@@ -431,7 +522,13 @@ describe('EventsScreen', () => {
       </LocaleProvider>,
     )
 
-    await user.click(screen.getByRole('button', { name: 'Restore' }))
+    const archivedEventsCard = screen.getByRole('heading', { name: 'Archived events' }).closest('article')
+    expect(archivedEventsCard).not.toBeNull()
+    expect(within(archivedEventsCard!).queryByRole('button', { name: 'Restore' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    const restoreDialog = await screen.findByRole('dialog', { name: 'Edit event' })
+    await user.click(within(restoreDialog).getByRole('button', { name: 'Restore' }))
     expect(updateCheckpoint).toHaveBeenCalledWith(expect.objectContaining({
       id: 'freelance-income',
       status: 'planned',
@@ -444,7 +541,13 @@ describe('EventsScreen', () => {
       </LocaleProvider>,
     )
 
-    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    const restoredEventsCard = screen.getByRole('heading', { name: 'Active events' }).closest('article')
+    expect(restoredEventsCard).not.toBeNull()
+    expect(within(restoredEventsCard!).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    const deleteDialog = await screen.findByRole('dialog', { name: 'Edit event' })
+    await user.click(within(deleteDialog).getByRole('button', { name: 'Delete' }))
     expect(confirmSpy).toHaveBeenCalledWith('Delete "Consulting income"? This also removes its saved occurrences.')
     expect(deleteCheckpoint).toHaveBeenCalledWith('freelance-income')
     confirmSpy.mockRestore()

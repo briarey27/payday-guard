@@ -7,8 +7,13 @@ The app must not require the user to record every transaction.
 In simple mode, the primary daily interaction is:
 
 ```text
-Within limit / Spent less / Overspent
+Approximate amount spent today
 ```
+
+The check-in sheet renders the complete form immediately so its height does not
+change while the user answers. Its slider starts at the daily limit, reaches
+zero on the left and three daily limits on the right. A manual amount field is
+always available for precise input.
 
 In detailed mode, it is one prominent `Add expense` action. The sheet asks for
 the amount and shows tap-sized categories with `Other` already selected.
@@ -75,8 +80,14 @@ must respect the device safe area and must not cover page content.
 The horizontal track must visibly follow the user's finger and smoothly settle
 on the nearest screen. Swiping does not change routes. Horizontal navigation
 must not interfere with normal vertical scrolling or form controls. The header
-shows all three screen names as tabs. A separate dot marker shows the visual
-position and exposes the numeric position to assistive technology.
+shows all three screen names as tabs. Adjacent screens keep a visible spacing
+between them while swiping instead of appearing as one continuous surface. A
+separate dot marker shows the visual position and exposes the numeric position
+to assistive technology.
+
+In simple mode, the day-result and purchase-check actions share one compact row.
+Each is a plain button rather than a card, preserving vertical room for status
+details in the safe-limit hero.
 
 ## 8. Numbers before charts
 
@@ -88,6 +99,11 @@ The user needs clear numbers:
 - actual next checkpoint date in the upcoming-event card,
 - new limit after purchase.
 
+The upcoming-event card is a compact two-row summary: its heading and date sit
+on the first row, while the event title and amount sit on the second. It does
+not repeat an event-protection label already represented by the hero plan
+status.
+
 Do not put an unlabeled planning-window duration or an aggregate "protected"
 amount in the Dashboard hero. A visible plan status should answer whether all
 known obligations and the active target fit the forecast. If they do not, show
@@ -96,6 +112,15 @@ the first concrete shortfall instead.
 The Events screen must distinguish recurring income, recurring mandatory
 payments, and target reserves. Do not subtract a target reserve as if it were a
 payment, and do not label their combined total as "protected".
+Each event row exposes only its edit action. Archive/restore and permanent
+deletion live inside the event editor, and permanent deletion keeps an explicit
+confirmation step. This keeps rows compact and reduces accidental destructive
+actions. Row subtitles do not repeat income or payment when the icon already
+communicates the direction; a target reserve uses the short label "Goal". The
+active target needs no extra badge in its own row. Goal contribution actions
+share one full-width row so they remain predictable on narrow screens. Event
+section headings and counts remain visible while only the rows inside their
+card scroll, matching the forecast timeline behavior.
 
 Short action feedback must appear in a temporary notification layer at the top
 of the viewport. It must not take space inside a card or move page content, and
@@ -104,7 +129,18 @@ are not temporary notifications: show one concise reason inside the Dashboard
 hero card. Keep separate cards only for problems that require an explicit user
 action, such as resolving an overdue payment.
 
+Form validation uses the same temporary layer and must not repeat the message
+inside the form. Validation notifications use the danger tone and assertive
+announcement; each invalid or missing control is also marked with an error
+outline and `aria-invalid`.
+
 Amounts must appear as plain numbers. Do not show money symbols or money codes in labels, settings, summaries, forecast rows, or action buttons.
+Forecast timeline rows omit the year from their compact dates. Their one-time
+completion action uses an accessible check icon at the end of the row rather
+than a wide text button; a switch is reserved for persistent on/off settings.
+Every row reserves the same action column so its amounts stay aligned even when
+the action is unavailable. Activating the icon opens a confirmation sheet, and
+the occurrence is completed only after explicit confirmation.
 
 ## 9. Privacy is a feature
 
@@ -126,6 +162,13 @@ Do not turn the app into accounting software.
 Avoid aggressive red-heavy dashboards.
 Use warning states sparingly.
 The product must feel like a guardrail, not a punishment.
+
+Settings use the same calm, compact card language as the primary screens.
+Language and theme need no extra personalization heading; light and dark theme
+choices share one row. Backup, advanced rules, and reset actions each live in a
+soft flat card. Advanced calculation controls include a short factual note
+describing their effect, while internal target selection and unrelated record
+statistics stay out of Settings.
 
 ## 12. Installable PWA onboarding
 

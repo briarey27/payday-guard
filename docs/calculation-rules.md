@@ -213,6 +213,7 @@ The safe daily limit is the minimum of independent caps:
 ```text
 safeDailyLimit = max(0, min(
   recurringPeriodCap,   // when monthly recurring income exists
+  recoveryCap,          // when the current income segment has overspend or one-time outflows
   prefixLiquidityCap,   // always required
   activeTargetCap       // when an active target reserve exists
 ))
@@ -234,40 +235,90 @@ recurringMonthlyNet =
   - active recurring/monthly legacy reserve requirement, if applicable
 ```
 
-Adjust the current month's pool by every non-skipped, non-archived one-time
-checkpoint dated in the current calendar month:
-
-```text
-currentMonthOneTimeNet =
-  sum(one-time inflows dated in the current month)
-  - sum(one-time mandatory outflows dated in the current month)
-  - one-time active legacy target reserve due in the current month, if selected
-```
-
 ```text
 recurringPeriodCap =
-  (recurringMonthlyNet + currentMonthOneTimeNet) / daysInCurrentMonth
+  recurringMonthlyNet / daysInCurrentMonth
 ```
 
 Rules:
 
-- a one-time income in the current month increases only the current month's
-  `recurringPeriodCap`; it does not enter the structural recurring-monthly
-  summary and does not repeat in later months,
-- a one-time income outside the current month does not change the current
-  month's recurring cap,
+- one-time inflows never increase `recurringPeriodCap`,
+- a one-time inflow still raises current or projected balance at its actual or
+  planned date and can remove a prefix-liquidity shortfall,
+- one-time outflows do not change the structural recurring cap; they are
+  handled by `recoveryCap`, prefix liquidity, and active-target protection,
 - before a planned one-time income arrives, prefix liquidity includes it only on
   and after its date; current cash must still survive every earlier prefix,
 - after receipt, current balance must represent the money through a correction,
   completed checkpoint, or immediate cash movement,
-- only a dated one-time `FinancialCheckpoint` enters
-  `currentMonthOneTimeNet`; a standalone correction or cash inflow improves
-  prefix liquidity but does not by itself raise the recurring-period cap,
-- skipped and archived one-time checkpoints are excluded from the monthly pool,
+- a standalone correction or cash inflow improves prefix liquidity but does not
+  by itself raise the recurring-period cap,
 - if planned one-time income does not arrive, the user should mark it skipped or archived,
 - this cap is not enough by itself because it does not know whether the user has enough cash before the next inflow.
 
 If no monthly recurring income exists, omit `recurringPeriodCap` and rely on prefix-safe simulation across the active calculation context and forecast horizon.
+
+### Recovery Cap
+
+The recurring period cap is the structural daily baseline. Spending above that
+baseline and one-time outflows create temporary recovery debt inside the current
+recurring-income segment.
+
+The segment starts on the latest recurring inflow date and ends when the next
+recurring inflow begins. A one-time inflow is not a segment boundary.
+
+For every recorded spend date after the later of the segment start and latest
+balance correction:
+
+```text
+recordedSpendVariance(date) =
+  actual exact spend or check-in estimate
+  - rounded recurring daily baseline
+```
+
+Exact outflows still replace the check-in estimate for the same date. Missing
+dates contribute zero variance: they do not create artificial savings or debt.
+
+Add one-time outflows that belong to the current segment:
+
+- completed one-time checkpoint outflows after the segment/correction boundary,
+- planned one-time checkpoint outflows due before the next recurring inflow,
+- exact future expenses dated before the next recurring inflow.
+
+```text
+recoveryDebt = max(
+  0,
+  sum(recordedSpendVariance)
+  + oneTimeOutflowsBeforeNextRecurringInflow
+)
+```
+
+```text
+recoveryDays =
+  calendar days strictly after today and before the next recurring inflow
+```
+
+Use a divisor of 1 when no whole recovery day remains, so the current result can
+still fall to zero without division by zero.
+
+```text
+recoveryCap =
+  roundedRecurringDailyBaseline
+  - recoveryDebt / max(1, recoveryDays)
+```
+
+Rules:
+
+- `recoveryCap` may reduce the daily limit but never raise it above the
+  structural recurring cap,
+- spending below the structural baseline first repays accumulated recovery debt,
+- a one-time inflow neither repays recovery debt nor raises the structural cap,
+- on the next recurring inflow date, prior-segment recovery debt is discarded
+  and the new segment starts from the structural recurring cap,
+- a later balance correction resets earlier recorded spending variance because
+  the corrected balance becomes the new source of truth,
+- prefix liquidity and risk calculation still protect obligations beyond the
+  next income; the recovery boundary does not truncate the forecast horizon.
 
 ### Prefix Liquidity Cap
 
@@ -554,10 +605,11 @@ Never encode stale balance as `riskLevel = "danger"` by itself.
 When user saves today's check-in:
 
 1. Store daily limit snapshot.
-2. Convert status and delta into estimated spend.
-3. Update current balance estimate.
-4. Recalculate future daily limit.
-5. Show the user how tomorrow's limit changed.
+2. Compare the entered spend with that snapshot and derive status and delta.
+3. Convert the stored status and delta back into estimated spend.
+4. Update current balance estimate.
+5. Recalculate future daily limit.
+6. Show the user how tomorrow's limit changed.
 
 Only one check-in estimate may affect a business date. Editing today's check-in
 replaces its status and delta, preserves the original daily limit snapshot, and
@@ -568,22 +620,26 @@ Examples:
 
 ```text
 Today limit: 40
-User selects within_limit
+User leaves the initial amount at 40
+Stored status: within_limit
 Estimated spend: 40
 ```
 
 ```text
 Today limit: 40
-User selects under_limit by 15
+User enters 25
+Stored status: under_limit by 15
 Estimated spend: 25
-Future limit increases slightly
+Existing recovery debt decreases, but the limit does not rise above the
+structural recurring baseline
 ```
 
 ```text
 Today limit: 40
-User selects over_limit by 20
+User enters 60
+Stored status: over_limit by 20
 Estimated spend: 60
-Future limit decreases
+Future limit decreases until the next recurring income
 ```
 
 ## Balance Correction Effect
@@ -686,15 +742,13 @@ Continue the canonical 30-day month with recurring monthly net `600`, which
 normally gives a cap of `20`. Add a planned one-time income of `300` on day 10:
 
 ```text
-currentMonthOneTimeNet = 300
-recurringPeriodCap = (600 + 300) / 30 = 30
+recurringPeriodCap = 600 / 30 = 20
 ```
 
-The final limit can reach `30` only if prefix liquidity remains safe before day
-10. With too little current cash, an earlier prefix still lowers the final
-limit; the engine never spends the future income before it arrives. The same
-one-time income dated in the next month does not change the current month's cap,
-and it never becomes part of recurring monthly income.
+The one-time income can improve prefix liquidity on and after day 10, but it
+does not raise the structural daily limit above `20`. The engine never spends
+the future income before it arrives, and the income never becomes part of
+recurring monthly income.
 
 After receipt, the income may also raise the Dashboard's approximate financial
 protection indicator. That indicator covers only known recurring mandatory
@@ -707,10 +761,9 @@ The engine must cover at least these cases:
 1. The two-income / three-outflow monthly example returns 20 on day 5, not 60.
 2. The same example does not become negative after day 20 when spending exactly the returned limit.
 3. Starting on day 10 with real balance 600 returns about 9.52 when today is included.
-4. A one-time income in the current month increases the current-month recurring
-   cap but does not become spendable before its date.
-5. A one-time income in the next month does not increase the current-month
-   recurring cap and never becomes recurring income.
+4. A one-time income does not increase the recurring cap and does not become
+   available to prefix liquidity before its date.
+5. A one-time outflow before the next recurring income lowers the recovery cap.
 6. Prefix liquidity can keep the limit below the current-month cap until cash
    can safely reach a planned one-time income.
 7. Exact expenses and daily check-in on the same day are not double-counted; exact expenses win.
@@ -719,6 +772,8 @@ The engine must cover at least these cases:
 10. A one-time planned outflow before today creates danger as overdue.
 11. A generated monthly occurrence before app start does not create overdue danger.
 12. Affordability check uses the same algorithm and returns the new daily limit after purchase.
+13. A check-in overspend lowers the recovery cap until the next recurring
+    income, then no longer affects the new segment's cap.
 
 ## Edge Cases
 

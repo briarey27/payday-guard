@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactNode, useRef } from 'react'
+import { type CSSProperties, type KeyboardEvent, type ReactNode, useRef } from 'react'
 
 import { Button } from './Button'
 import styles from './Tabs.module.css'
@@ -10,18 +10,32 @@ export interface TabItem {
   value: string
 }
 export interface TabsProps {
+  animateVisualPosition?: boolean
   ariaLabel: string
   items: TabItem[]
   onValueChange: (value: string) => void
   value: string
+  visualPosition?: number | string
 }
 
-export function Tabs({ ariaLabel, items, onValueChange, value }: TabsProps) {
+export function Tabs({
+  animateVisualPosition = true,
+  ariaLabel,
+  items,
+  onValueChange,
+  value,
+  visualPosition,
+}: TabsProps) {
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
   const selectedIndex = items.findIndex((item) => item.value === value && !item.disabled)
   const tabStopIndex = selectedIndex >= 0
     ? selectedIndex
     : items.findIndex((item) => !item.disabled)
+  const indicatorPosition = visualPosition ?? Math.max(0, selectedIndex)
+  const tabsStyle = {
+    '--tabs-count': Math.max(1, items.length),
+    '--tabs-indicator-position': indicatorPosition,
+  } as CSSProperties
 
   function moveFocus(event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
@@ -54,39 +68,61 @@ export function Tabs({ ariaLabel, items, onValueChange, value }: TabsProps) {
   }
 
   return (
-    <div aria-label={ariaLabel} aria-orientation="horizontal" className={styles.tabs} role="tablist">
-      {items.map((item, index) => {
-        const isActive = item.value === value
-
-        return (
-          <Button
-            aria-selected={isActive}
-            className={[styles.tab, isActive ? styles.active : ''].filter(Boolean).join(' ')}
-            disabled={item.disabled}
-            key={item.value}
-            ref={(node) => {
-              tabRefs.current[index] = node
-            }}
-            role="tab"
-            size="md"
-            tabIndex={index === tabStopIndex ? 0 : -1}
-            variant={isActive ? 'primary' : 'secondary'}
-            onClick={() => onValueChange(item.value)}
-            onKeyDown={(event) => moveFocus(event, index)}
+    <div
+      aria-label={ariaLabel}
+      aria-orientation="horizontal"
+      className={[
+        styles.tabs,
+        animateVisualPosition ? '' : styles.directPosition,
+      ].filter(Boolean).join(' ')}
+      role="tablist"
+      style={tabsStyle}
+    >
+      <span aria-hidden="true" className={styles.indicator} />
+      {items.map((item, index) => (
+        <Button
+          aria-selected={item.value === value}
+          className={styles.tab}
+          disabled={item.disabled}
+          key={item.value}
+          ref={(node) => {
+            tabRefs.current[index] = node
+          }}
+          role="tab"
+          size="md"
+          tabIndex={index === tabStopIndex ? 0 : -1}
+          variant="unstyled"
+          onClick={() => onValueChange(item.value)}
+          onKeyDown={(event) => moveFocus(event, index)}
+        >
+          <Typography
+            align="center"
+            as="span"
+            className={styles.label}
+            size="label"
+            truncate
+            weight="bold"
           >
+            {item.label}
+          </Typography>
+        </Button>
+      ))}
+      <div aria-hidden="true" className={styles.activeLabels}>
+        {items.map((item) => (
+          <span className={styles.activeLabelCell} key={item.value}>
             <Typography
               align="center"
               as="span"
-              className={styles.label}
+              className={styles.activeLabel}
               size="label"
               truncate
               weight="bold"
             >
               {item.label}
             </Typography>
-          </Button>
-        )
-      })}
+          </span>
+        ))}
+      </div>
     </div>
   )
 }

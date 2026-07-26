@@ -37,14 +37,14 @@ export function TodayHero({ calculationMode, i18n, planIssue, snapshot }: TodayH
     : null
 
   return (
-    <Card className={styles.heroCard} data-guide-anchor="dashboard.safe-limit" elevation="none" padding="md">
+    <Card className={styles.heroCard} data-guide-anchor="dashboard.safe-limit">
       <div className={styles.heroTopline}>
-        <Typography caps size="caption" tone="inverse" weight="semibold">{t('today.hero.label')}</Typography>
-        <Badge dot size="sm" tone={getRiskTone(snapshot.riskLevel)}>
-          <Typography as="span" className={styles.inheritText} size="caption" weight="semibold">
-            {t(`today.hero.state.${snapshot.riskLevel}`)}
-          </Typography>
-        </Badge>
+        <Typography size="caption" tone="inverse">{t('today.hero.label')}</Typography>
+          <Badge dot size="sm" tone={getRiskTone(snapshot.riskLevel)}>
+            <Typography as="span" className={styles.inheritText} size="caption" weight="semibold">
+              {t(`today.hero.state.${snapshot.riskLevel}`)}
+            </Typography>
+          </Badge>
       </div>
       <Typography className={styles.heroValue} numeric size="display" tone="inverse" weight="bold">
         {formatAmount(

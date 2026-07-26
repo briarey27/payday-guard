@@ -474,6 +474,105 @@ describe('check-in-first calculation engine', () => {
     expect(changed.dailySafeLimit).toBeLessThan(baseline.dailySafeLimit)
   })
 
+  it('lowers the recurring limit for a one-time cash outflow but not for an inflow', () => {
+    const checkpoints = [
+      makeCheckpoint({
+        id: 'salary',
+        kind: 'income',
+        effect: 'inflow',
+        amount: 1000,
+        recurrence: 'monthly',
+        dayOfMonth: 20,
+      }),
+      makeCheckpoint({
+        id: 'rent',
+        kind: 'rent',
+        effect: 'outflow',
+        amount: 400,
+        recurrence: 'monthly',
+        dayOfMonth: 25,
+      }),
+    ]
+    const baseInput = makeInput({
+      today: '2026-06-05',
+      balanceCorrections: [
+        makeCorrection({ amount: 1000, dateTime: '2026-06-05T09:00:00.000Z' }),
+      ],
+      checkpoints,
+    })
+    const withOutflow = calculateFinancialSnapshot({
+      ...baseInput,
+      cashMovements: [
+        makeCashMovement({
+          direction: 'outflow',
+          amount: 70,
+          dateTime: '2026-06-05T10:00:00.000Z',
+        }),
+      ],
+    })
+    const withInflow = calculateFinancialSnapshot({
+      ...baseInput,
+      cashMovements: [
+        makeCashMovement({
+          direction: 'inflow',
+          amount: 500,
+          dateTime: '2026-06-05T10:00:00.000Z',
+        }),
+      ],
+    })
+
+    expect(calculateFinancialSnapshot(baseInput).dailySafeLimit).toBe(20)
+    expect(withOutflow.dailySafeLimit).toBe(16.42)
+    expect(withInflow.dailySafeLimit).toBe(20)
+  })
+
+  it('carries a check-in overspend only until the next recurring income', () => {
+    const checkpoints = [
+      makeCheckpoint({
+        id: 'salary',
+        kind: 'income',
+        effect: 'inflow',
+        amount: 1000,
+        recurrence: 'monthly',
+        dayOfMonth: 28,
+      }),
+      makeCheckpoint({
+        id: 'rent',
+        kind: 'rent',
+        effect: 'outflow',
+        amount: 500,
+        recurrence: 'monthly',
+        dayOfMonth: 21,
+      }),
+    ]
+    const checkIn = makeCheckIn({
+      date: '2026-07-26',
+      status: 'over_limit',
+      dailyLimitSnapshot: 16.12,
+      deltaAmount: 10,
+      recordedAt: '2026-07-26T21:00:00.000Z',
+    })
+    const beforePayday = calculateFinancialSnapshot(makeInput({
+      today: '2026-07-26',
+      balanceCorrections: [
+        makeCorrection({ amount: 1000, dateTime: '2026-07-26T09:00:00.000Z' }),
+      ],
+      checkpoints,
+      dailyCheckIns: [checkIn],
+    }))
+    const onPayday = calculateFinancialSnapshot(makeInput({
+      today: '2026-07-28',
+      balanceCorrections: [
+        makeCorrection({ amount: 1000, dateTime: '2026-07-26T09:00:00.000Z' }),
+      ],
+      checkpoints,
+      dailyCheckIns: [checkIn],
+    }))
+
+    expect(beforePayday.dailySafeLimit).toBe(6.12)
+    expect(onPayday.dailySafeLimit).toBe(16.12)
+  })
+
   it('lets the latest balance correction reset earlier estimated and completed drift', () => {
     const estimate = getCurrentBalanceEstimate(makeInput({
       today: '2026-05-04',
@@ -807,6 +906,62 @@ describe('check-in-first calculation engine', () => {
     expect(result.isTechnicallyAffordable).toBe(true)
     expect(result.isPracticallyDangerous).toBe(true)
     expect(result.dailyLimitAfterPurchase).toBeLessThan(TEST_SETTINGS.lowDailyThreshold)
+  })
+
+  it('uses purchase overspend as recovery debt until the next recurring income', () => {
+    const input = makeInput({
+      today: '2026-06-05',
+      balanceCorrections: [
+        makeCorrection({ amount: 1000, dateTime: '2026-06-05T09:00:00.000Z' }),
+      ],
+      checkpoints: [
+        makeCheckpoint({
+          id: 'salary-5',
+          kind: 'income',
+          effect: 'inflow',
+          amount: 1000,
+          recurrence: 'monthly',
+          dayOfMonth: 5,
+        }),
+        makeCheckpoint({
+          id: 'salary-20',
+          kind: 'income',
+          effect: 'inflow',
+          amount: 1000,
+          recurrence: 'monthly',
+          dayOfMonth: 20,
+        }),
+        makeCheckpoint({
+          id: 'bill-19',
+          kind: 'bill',
+          effect: 'outflow',
+          amount: 100,
+          recurrence: 'monthly',
+          dayOfMonth: 19,
+        }),
+        makeCheckpoint({
+          id: 'rent-25',
+          kind: 'rent',
+          effect: 'outflow',
+          amount: 1100,
+          recurrence: 'monthly',
+          dayOfMonth: 25,
+        }),
+        makeCheckpoint({
+          id: 'bill-27',
+          kind: 'bill',
+          effect: 'outflow',
+          amount: 200,
+          recurrence: 'monthly',
+          dayOfMonth: 27,
+        }),
+      ],
+    })
+
+    const result = simulatePurchase(input, { amount: 70 })
+
+    expect(result.dailyLimitBeforePurchase).toBe(20)
+    expect(result.dailyLimitAfterPurchase).toBe(16.42)
   })
 
   it('marks purchase practically dangerous when projected surplus is at the reserve buffer', () => {
@@ -1190,7 +1345,7 @@ describe('check-in-first calculation engine', () => {
     expect(snapshot.firstNegativeDate).toBeNull()
   })
 
-  it('adds one-time income in the current month to the monthly daily limit', () => {
+  it('does not add a future one-time income to the monthly daily limit', () => {
     const snapshot = calculateFinancialSnapshot(makeInput({
       today: '2026-06-05',
       balanceCorrections: [makeCorrection({ amount: 1000, dateTime: '2026-06-05T09:00:00.000Z' })],
@@ -1253,13 +1408,13 @@ describe('check-in-first calculation engine', () => {
       ],
     }))
 
-    expect(snapshot.dailySafeLimit).toBe(30)
+    expect(snapshot.dailySafeLimit).toBe(20)
     expect(snapshot.forecast.find((day) => day.date === '2026-06-10')?.inflowsTotal).toBe(300)
-    expect(snapshot.forecast.find((day) => day.date === '2026-06-25')?.discretionarySpend).toBe(30)
+    expect(snapshot.forecast.find((day) => day.date === '2026-06-25')?.discretionarySpend).toBe(20)
     expect(snapshot.firstNegativeDate).toBeNull()
   })
 
-  it('keeps a planned one-time income from earlier in the current month in the monthly daily limit', () => {
+  it('does not add an earlier one-time income to the monthly daily limit', () => {
     const snapshot = calculateFinancialSnapshot(makeInput({
       today: '2026-06-06',
       balanceCorrections: [makeCorrection({ amount: 2000, dateTime: '2026-06-06T09:00:00.000Z' })],
@@ -1322,11 +1477,11 @@ describe('check-in-first calculation engine', () => {
       ],
     }))
 
-    expect(snapshot.dailySafeLimit).toBe(53.33)
+    expect(snapshot.dailySafeLimit).toBe(20)
     expect(snapshot.firstNegativeDate).toBeNull()
   })
 
-  it('caps current-month one-time income until current cash can reach it', () => {
+  it('recovers a one-time outflow before payday without letting one-time income offset it', () => {
     const snapshot = calculateFinancialSnapshot(makeInput({
       today: '2026-06-05',
       balanceCorrections: [makeCorrection({ amount: 120, dateTime: '2026-06-05T09:00:00.000Z' })],
@@ -1396,7 +1551,7 @@ describe('check-in-first calculation engine', () => {
       ],
     }))
 
-    expect(snapshot.dailySafeLimit).toBe(22)
+    expect(snapshot.dailySafeLimit).toBe(19.28)
     expect(snapshot.firstNegativeDate).toBeNull()
   })
 

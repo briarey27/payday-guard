@@ -29,7 +29,6 @@
   flex: 1.55 1 0;
   gap: var(--space-0);
   min-height: var(--space-0);
-  overflow: hidden;
   border-radius: var(--radius-lg);
   background: linear-gradient(135deg, var(--color-primary), var(--color-primary-strong));
   color: var(--color-on-primary);
@@ -62,10 +61,10 @@
   display: grid;
   align-self: end;
   gap: var(--space-1);
-  margin-block-start: var(--space-2);
+  margin-block-start: var(--space-1);
   border: var(--border-width) solid color-mix(in srgb, currentColor 20%, transparent);
   border-radius: var(--radius-sm);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2);
   background: color-mix(in srgb, currentColor 8%, transparent);
 }
 
@@ -80,14 +79,17 @@
   color: inherit;
 }
 
-.checkInCard {
+.compactActions {
   display: grid;
-  flex: 1 1 0;
+  grid-template-columns: repeat(2, minmax(var(--space-0), 1fr));
   gap: var(--space-2);
-  min-height: var(--space-0);
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  scrollbar-width: thin;
+}
+
+.compactAction {
+  display: grid;
+  min-width: var(--space-0);
+  align-content: start;
+  gap: var(--space-1);
 }
 
 .detailedExpenseCard {
@@ -182,85 +184,31 @@
   background: var(--color-text-muted);
 }
 
-.checkInChoices {
+.checkInSheet {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-1);
+  gap: var(--space-4);
 }
 
-.checkInPrimary,
-.checkInChoice {
-  min-width: var(--space-0);
-  min-height: var(--control-height-md);
-  padding-inline: var(--space-1);
-  white-space: nowrap;
-}
-
-.checkInChoice[aria-pressed='true'] {
-  outline: var(--focus-width) solid var(--color-primary);
-  outline-offset: var(--focus-inset-offset);
-}
-
-.checkInEdit {
-  justify-self: start;
-}
-
-.deltaChoices {
+.checkInSummary {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-1);
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  align-items: end;
+  gap: var(--space-3);
+  min-width: var(--space-0);
 }
 
-.deltaChoices button {
+.checkInSummary > div {
+  display: grid;
+  gap: var(--space-0);
   min-width: var(--space-0);
-  padding-inline: var(--space-1);
+}
+
+.checkInComparison {
+  min-width: var(--space-0);
 }
 
 .fullAction {
   width: 100%;
-}
-
-.affordabilityTrigger {
-  display: block;
-  width: 100%;
-  min-height: var(--control-height-lg);
-  border-radius: var(--radius-sheet);
-  background: var(--color-accent-soft);
-  color: var(--color-text);
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-  text-align: start;
-  transition:
-    background-color var(--duration-fast) var(--ease-standard),
-    transform var(--duration-fast) var(--ease-standard);
-}
-
-.affordabilityTrigger > span {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  width: 100%;
-}
-
-.affordabilityTrigger:hover {
-  background: color-mix(in srgb, var(--color-accent-soft) 75%, var(--color-accent));
-}
-
-.affordabilityTrigger:active {
-  transform: scale(0.985);
-}
-
-.affordabilityCopy {
-  display: grid;
-}
-
-.affordabilityQuestion {
-  display: grid;
-  width: var(--icon-button-size-lg);
-  height: var(--icon-button-size-lg);
-  place-items: center;
-  border-radius: var(--radius-full);
-  background: var(--color-primary);
-  color: var(--color-accent);
 }
 
 .affordabilitySheet {
@@ -303,13 +251,10 @@
 }
 
 .quickMovementCard {
-  display: grid;
-  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-2);
-  min-height: var(--space-0);
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  scrollbar-width: thin;
+  min-height: unset;
 }
 
 .quickMovementHeading {
@@ -350,30 +295,16 @@
 
 .upcomingCard {
   display: grid;
-  flex: 0.72 1 0;
-  gap: var(--space-3);
-  min-height: var(--space-0);
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  scrollbar-width: thin;
+  gap: var(--space-2);
+  min-height: unset;
 }
 
-.upcomingMain {
+.upcomingRow {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
+  align-items: baseline;
   gap: var(--space-3);
-}
-
-.upcomingMain > div:first-child {
-  display: grid;
   min-width: var(--space-0);
-  gap: var(--space-1);
-}
-
-.upcomingSide {
-  display: grid;
-  justify-items: end;
 }
 
 .formGrid {
@@ -416,8 +347,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .quickMovementForm,
-  .affordabilityTrigger {
+  .quickMovementForm {
     animation-duration: var(--duration-reduced);
     transition-duration: var(--duration-reduced);
   }

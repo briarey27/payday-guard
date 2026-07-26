@@ -16,16 +16,17 @@ export function SettingsResetPanel({ i18n, isSaving, reset }: SettingsResetPanel
   const { t } = i18n
 
   return (
-    <Card className={styles.formGrid}>
+    <Card className={styles.formGrid} tone="soft">
       <Eyebrow>{t('settings.reset.eyebrow')}</Eyebrow>
       <Typography as="h3" size="title" weight="bold">{t('settings.reset.title')}</Typography>
       <Typography tone="muted">{t('settings.reset.description')}</Typography>
       <Button
         disabled={isSaving}
+        size="sm"
         variant="danger"
         onClick={() => void reset.resetAppData()}
       >
-        <Typography as="span" tone="inverse" weight="semibold">{t('settings.reset.button')}</Typography>
+        <Typography as="span" size="caption" tone="inverse" weight="semibold">{t('settings.reset.button')}</Typography>
       </Button>
     </Card>
   )

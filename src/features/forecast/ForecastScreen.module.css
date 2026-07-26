@@ -13,9 +13,7 @@
 }
 
 .balanceHeading,
-.timelineHeader,
-.timelineMeta,
-.checkpointLine {
+.timelineHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -63,10 +61,10 @@
 .timelineItemRisky {
   position: relative;
   display: grid;
-  grid-template-columns: var(--space-5) minmax(var(--space-0), 1fr) auto;
+  grid-template-columns: var(--space-5) minmax(var(--space-0), 1fr);
   gap: var(--space-2);
-  min-height: calc(var(--control-height-lg) + var(--space-4));
-  padding: var(--space-2) var(--space-0) var(--space-3);
+  min-height: calc(var(--control-height-sm) + var(--space-5));
+  padding: var(--space-1) var(--space-0) var(--space-2);
 }
 
 .timelineItem::before,
@@ -88,51 +86,82 @@
 .timelineDot {
   position: relative;
   z-index: 1;
-  width: var(--space-3);
-  height: var(--space-3);
+  width: var(--space-4);
+  height: var(--space-4);
   margin-top: var(--space-1);
   border: var(--focus-width) solid var(--color-bg-elevated);
   border-radius: var(--radius-full);
   background: var(--color-success);
-  box-shadow: 0 0 0 var(--border-width) var(--color-success);
 }
 
 .timelineItemRisky .timelineDot {
   background: var(--color-warning);
-  box-shadow: 0 0 0 var(--border-width) var(--color-warning);
 }
 
 .timelineCopy {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-0);
   min-width: var(--space-0);
 }
 
-.timelineMeta {
+.timelineMeta,
+.timelineDetails {
+  display: grid;
+  grid-template-columns: minmax(var(--space-0), 1fr) auto var(--icon-button-size-sm);
   gap: var(--space-3);
+}
+
+.timelineMeta {
+  align-items: start;
+}
+
+.timelineDetails {
+  align-items: center;
+  margin-top: calc(var(--space-1) * -1);
 }
 
 .checkpointStack {
   display: grid;
   gap: var(--space-1);
-}
-
-.checkpointLine {
-  gap: var(--space-2);
   min-width: var(--space-0);
 }
 
-.checkpointLine > :first-child {
-  flex: 1 1 auto;
+.checkpointTitle {
+  display: flex;
+  align-items: center;
+  min-height: var(--icon-button-size-sm);
+  min-width: var(--space-0);
 }
 
-.completeButton {
-  flex: none;
+.checkpointActions {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.metaActionSpacer {
+  display: block;
+  width: var(--icon-button-size-sm);
+}
+
+.actionSpacer {
+  display: block;
+  width: var(--icon-button-size-sm);
+  height: var(--icon-button-size-sm);
 }
 
 .timelineBalance {
-  align-self: center;
   white-space: nowrap;
+}
+
+.completionConfirmation {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.completionActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(var(--space-0), 1fr));
+  gap: var(--space-2);
 }
 
 .correctionCard {
@@ -178,11 +207,5 @@
   .timelineCard,
   .correctionCard {
     gap: var(--space-2);
-  }
-
-  .timelineItem,
-  .timelineItemRisky {
-    min-height: calc(var(--control-height-md) + var(--space-3));
-    padding-block: var(--space-1) var(--space-2);
   }
 }

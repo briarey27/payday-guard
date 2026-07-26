@@ -12,6 +12,8 @@ they are not required to log every transaction.
 - Show a first-launch welcome that waits for an explicit start action.
 - Require language and light/dark theme selection before financial setup.
 - Ask for current balance, the next income, and the first mandatory payment.
+- Start financial setup fields empty. Require the current balance to be entered
+  explicitly, while allowing zero and negative balances.
 - Save the first income and payment as monthly templates using their selected
   day of month; an optional first reserve remains a one-time target.
 - Do not seed demo financial data. Bootstrap only settings and built-in expense
@@ -22,6 +24,10 @@ they are not required to log every transaction.
 - Calculate today's safe daily amount across the full protected horizon.
 - Protect mandatory outflows, overdue one-time payments, the configured buffer,
   and the selected reserve or savings contribution.
+- Keep the structural daily baseline tied to recurring monthly income and
+  obligations: one-time income improves liquidity without raising that baseline.
+- Temporarily lower the limit for check-in overspend and one-time outflows until
+  the next recurring income starts a new recovery segment.
 - Forecast projected balances and expose the first shortfall/risky date.
 - Derive risk separately from balance confidence.
 - Recalculate after every financial mutation, check-in, exact expense, settings
@@ -34,8 +40,10 @@ The exact contract belongs to [calculation rules](./calculation-rules.md).
 Simple mode:
 
 - one check-in per local calendar date;
-- `within limit`, `spent less`, or `overspent`;
-- an approximate delta for under/over;
+- one stable amount form with a slider initially set to the day's limit;
+- slider bounds from zero to three daily limits, plus manual amount entry;
+- derive `within limit`, `spent less`, or `overspent` and the approximate delta
+  from the entered amount;
 - the day's displayed limit and actual `recordedAt` timestamp are stored;
 - an existing check-in is edited rather than duplicated.
 
@@ -102,8 +110,14 @@ Detailed mode:
 ### Settings, backup, and local-first PWA
 
 - Provide English and Russian UI selection, light/dark theme, optional local
-  display name, and simple/detailed mode.
-- Keep engine settings in a collapsed advanced section.
+  display-name compatibility, and simple/detailed mode. The current Settings UI
+  does not expose display-name editing because the product does not visibly
+  address the user by name.
+- Keep engine settings in a collapsed advanced card with a short explanation
+  for every control. Active-target selection is not exposed there: the current
+  target remains an internal calculation setting chosen from the user's goals.
+- Keep Settings focused on actions and preferences; do not show record or
+  expense statistics there.
 - Store financial data in IndexedDB with no backend, login, or network
   dependency for core use.
 - Export/import a versioned JSON backup.

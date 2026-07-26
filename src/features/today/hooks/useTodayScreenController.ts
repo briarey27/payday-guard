@@ -2,6 +2,10 @@ import { type FormEvent, useEffect, useMemo, useState } from 'react'
 
 import { useAppStore } from '@/app/state/app-store'
 import { appStoreSelectors } from '@/app/state/app-store.selectors'
+import {
+  classifyDailyCheckInSpend,
+  getDailyCheckInSpendAmount,
+} from '@/domain/daily-check-ins'
 import type {
   CashMovementDirection,
   CheckpointEffect,
@@ -21,6 +25,7 @@ import {
   SETUP_COMPLETED_MILESTONE_ID,
   SETUP_COMPLETED_MILESTONE_VERSION,
 } from '@/shared/guidance'
+import type { TransientNoticeState } from '@/shared/ui/TransientNotice'
 import {
   getCheckpointKind,
   getDayOfMonth,
@@ -30,7 +35,22 @@ import {
   readNumber,
 } from '@/features/today/lib/today-screen-model'
 
-type DeltaCheckInStatus = 'under_limit' | 'over_limit' | null
+type TodayValidationField =
+  | 'cashMovementAmount'
+  | 'checkInAmount'
+  | 'checkpointAmount'
+  | 'checkpointDate'
+  | 'checkpointDayOfMonth'
+  | 'checkpointTitle'
+  | 'expenseAmount'
+  | 'expenseCategory'
+  | 'purchaseAmount'
+  | 'setupBalance'
+  | 'setupIncomeAmount'
+  | 'setupIncomeDate'
+  | 'setupPaymentAmount'
+  | 'setupPaymentDate'
+  | 'setupPaymentTitle'
 
 export function useTodayScreenController() {
   const appStatus = useAppStore(appStoreSelectors.status)
@@ -59,15 +79,15 @@ export function useTodayScreenController() {
   const recordGuidanceProgress = useAppStore(appStoreSelectors.recordGuidanceProgress)
   const { intlLocale, localizeMessage, t, translateCategoryName } = useI18n()
 
-  const [setupBalance, setSetupBalance] = useState('1000')
-  const [setupIncomeAmount, setSetupIncomeAmount] = useState('1000')
-  const [setupIncomeDate, setSetupIncomeDate] = useState(addDays(todayKey(), 14))
-  const [setupPaymentTitle, setSetupPaymentTitle] = useState(() => t('default.rent'))
-  const [setupPaymentAmount, setSetupPaymentAmount] = useState('500')
-  const [setupPaymentDate, setSetupPaymentDate] = useState(addDays(todayKey(), 7))
-  const [setupReserveTitle, setSetupReserveTitle] = useState(() => t('default.reserveGoal'))
-  const [setupReserveAmount, setSetupReserveAmount] = useState('0')
-  const [setupReserveDate, setSetupReserveDate] = useState(addDays(todayKey(), 30))
+  const [setupBalance, setSetupBalance] = useState('')
+  const [setupIncomeAmount, setSetupIncomeAmount] = useState('')
+  const [setupIncomeDate, setSetupIncomeDate] = useState('')
+  const [setupPaymentTitle, setSetupPaymentTitle] = useState('')
+  const [setupPaymentAmount, setSetupPaymentAmount] = useState('')
+  const [setupPaymentDate, setSetupPaymentDate] = useState('')
+  const [setupReserveTitle, setSetupReserveTitle] = useState('')
+  const [setupReserveAmount, setSetupReserveAmount] = useState('')
+  const [setupReserveDate, setSetupReserveDate] = useState('')
   const [correctionAmount, setCorrectionAmount] = useState('')
   const [checkpointTitle, setCheckpointTitle] = useState(() => t('default.rent'))
   const [checkpointAmount, setCheckpointAmount] = useState('0')
@@ -75,15 +95,15 @@ export function useTodayScreenController() {
   const [checkpointDayOfMonth, setCheckpointDayOfMonth] = useState('1')
   const [checkpointEffect, setCheckpointEffect] = useState<CheckpointEffect>('outflow')
   const [checkpointRecurrence, setCheckpointRecurrence] = useState<Recurrence>('none')
-  const [checkInStatus, setCheckInStatus] = useState<DeltaCheckInStatus>(null)
-  const [checkInDelta, setCheckInDelta] = useState('0')
+  const [checkInAmount, setCheckInAmount] = useState('0')
   const [isEditingCheckIn, setIsEditingCheckIn] = useState(false)
   const [purchaseAmount, setPurchaseAmount] = useState('0')
   const [cashMovementDirection, setCashMovementDirection] = useState<CashMovementDirection | null>(null)
   const [cashMovementAmount, setCashMovementAmount] = useState('')
   const [cashMovementNote, setCashMovementNote] = useState('')
   const [rescheduleDates, setRescheduleDates] = useState<Record<string, string>>({})
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useState<TransientNoticeState | null>(null)
+  const [validationErrors, setValidationErrors] = useState<Partial<Record<TodayValidationField, boolean>>>({})
 
   const today = todayKey()
 
@@ -131,26 +151,79 @@ export function useTodayScreenController() {
     [checkpoints, snapshot?.planningWindow.boundaryCheckpointId],
   )
 
+  function showStatus(message: string) {
+    setNotice({ message, role: 'status' })
+  }
+
+  function showValidationError(message: string, fields: TodayValidationField[]) {
+    setValidationErrors((current) => ({
+      ...current,
+      ...Object.fromEntries(fields.map((field) => [field, true])),
+    }))
+    setNotice({ message, role: 'alert' })
+  }
+
+  function clearValidationError(field: TodayValidationField) {
+    setValidationErrors((current) => {
+      if (!current[field]) {
+        return current
+      }
+
+      const next = { ...current }
+      delete next[field]
+      return next
+    })
+  }
+
   async function handleSetupSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setNotice(null)
+    setValidationErrors({})
 
+    const balanceAmount = Number(setupBalance)
     const incomeAmount = readNumber(setupIncomeAmount)
     const paymentAmount = readNumber(setupPaymentAmount)
     const reserveAmount = readNumber(setupReserveAmount)
+    const balanceInvalid = !setupBalance.trim() || !Number.isFinite(balanceAmount)
+    const incomeAmountInvalid = incomeAmount <= 0
+    const incomeDateInvalid = !setupIncomeDate
+    const paymentAmountInvalid = paymentAmount <= 0
+    const paymentTitleInvalid = !setupPaymentTitle.trim()
+    const paymentDateInvalid = !setupPaymentDate
 
-    if (incomeAmount <= 0 || !setupIncomeDate) {
-      setNotice(t('message.addNextIncome'))
+    if (balanceInvalid) {
+      showValidationError(t('message.balanceAmountRequired'), ['setupBalance'])
       return
     }
 
-    if (paymentAmount <= 0 || !setupPaymentTitle.trim() || !setupPaymentDate) {
-      setNotice(t('message.addMandatoryPayment'))
+    if (incomeAmountInvalid || incomeDateInvalid) {
+      showValidationError(
+        t('message.addNextIncome'),
+        [
+          ...(incomeAmountInvalid ? ['setupIncomeAmount' as const] : []),
+          ...(incomeDateInvalid ? ['setupIncomeDate' as const] : []),
+          ...(paymentAmountInvalid ? ['setupPaymentAmount' as const] : []),
+          ...(paymentTitleInvalid ? ['setupPaymentTitle' as const] : []),
+          ...(paymentDateInvalid ? ['setupPaymentDate' as const] : []),
+        ],
+      )
+      return
+    }
+
+    if (paymentAmountInvalid || paymentTitleInvalid || paymentDateInvalid) {
+      showValidationError(
+        t('message.addMandatoryPayment'),
+        [
+          ...(paymentAmountInvalid ? ['setupPaymentAmount' as const] : []),
+          ...(paymentTitleInvalid ? ['setupPaymentTitle' as const] : []),
+          ...(paymentDateInvalid ? ['setupPaymentDate' as const] : []),
+        ],
+      )
       return
     }
 
     await addBalanceCorrection({
-      amount: readNumber(setupBalance),
+      amount: balanceAmount,
       reason: 'initial_setup',
     })
 
@@ -193,6 +266,7 @@ export function useTodayScreenController() {
       version: SETUP_COMPLETED_MILESTONE_VERSION,
       status: 'completed',
     })
+    setValidationErrors({})
     setNotice(null)
   }
 
@@ -203,7 +277,7 @@ export function useTodayScreenController() {
       reason: 'manual_correction',
     })
     setCorrectionAmount('')
-    setNotice(t('message.balanceUpdated'))
+    showStatus(t('message.balanceUpdated'))
   }
 
   async function handleCheckpointSubmit(event: FormEvent<HTMLFormElement>) {
@@ -211,19 +285,27 @@ export function useTodayScreenController() {
     const amount = readNumber(checkpointAmount)
     const dayOfMonth = Math.trunc(readNumber(checkpointDayOfMonth))
     const recurrence = checkpointEffect === 'target_reserve' ? 'none' : checkpointRecurrence
+    const titleInvalid = !checkpointTitle.trim()
+    const amountInvalid = amount <= 0
 
-    if (!checkpointTitle.trim() || amount <= 0) {
-      setNotice(t('message.addTitleAmount'))
+    if (titleInvalid || amountInvalid) {
+      showValidationError(
+        t('message.addTitleAmount'),
+        [
+          ...(titleInvalid ? ['checkpointTitle' as const] : []),
+          ...(amountInvalid ? ['checkpointAmount' as const] : []),
+        ],
+      )
       return
     }
 
     if (recurrence === 'none' && !checkpointDate) {
-      setNotice(t('message.chooseCheckpointDate'))
+      showValidationError(t('message.chooseCheckpointDate'), ['checkpointDate'])
       return
     }
 
     if (recurrence === 'monthly' && (dayOfMonth < 1 || dayOfMonth > 31)) {
-      setNotice(t('message.monthlyDayInvalid'))
+      showValidationError(t('message.monthlyDayInvalid'), ['checkpointDayOfMonth'])
       return
     }
 
@@ -237,51 +319,58 @@ export function useTodayScreenController() {
       recurrence,
     })
     setCheckpointAmount('0')
-    setNotice(t('message.checkpointSaved'))
+    setValidationErrors({})
+    showStatus(t('message.checkpointSaved'))
   }
 
-  async function saveCheckIn(status: 'within_limit' | 'under_limit' | 'over_limit', deltaAmount?: number) {
+  async function handleCheckInSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
     if (!snapshot) {
       return false
     }
 
-    await saveDailyCheckIn({
-      date: today,
-      status,
-      dailyLimitSnapshot: snapshot.dailySafeLimit,
-      deltaAmount,
-    })
-    setCheckInStatus(null)
-    setCheckInDelta('0')
-    setIsEditingCheckIn(false)
-    setNotice(t('message.checkInSaved'))
-    return true
-  }
+    const normalizedAmount = checkInAmount.replaceAll(',', '.')
+    const spendAmount = Number(normalizedAmount)
 
-  function startEditingCheckIn() {
-    if (!todayCheckIn) {
-      return
-    }
-
-    setCheckInStatus(todayCheckIn.status === 'within_limit' ? null : todayCheckIn.status)
-    setCheckInDelta(String(todayCheckIn.deltaAmount ?? 0))
-    setIsEditingCheckIn(true)
-  }
-
-  function cancelEditingCheckIn() {
-    setCheckInStatus(null)
-    setCheckInDelta('0')
-    setIsEditingCheckIn(false)
-  }
-
-  async function handleDeltaCheckInSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-
-    if (!checkInStatus) {
+    if (!checkInAmount.trim() || !Number.isFinite(spendAmount) || spendAmount < 0) {
+      showValidationError(t('message.checkInAmountRequired'), ['checkInAmount'])
       return false
     }
 
-    return saveCheckIn(checkInStatus, readNumber(checkInDelta))
+    const dailyLimitSnapshot = todayCheckIn?.dailyLimitSnapshot ?? snapshot.dailySafeLimit
+    const classification = classifyDailyCheckInSpend(dailyLimitSnapshot, spendAmount)
+
+    await saveDailyCheckIn({
+      date: today,
+      status: classification.status,
+      dailyLimitSnapshot,
+      ...(classification.deltaAmount === undefined
+        ? {}
+        : { deltaAmount: classification.deltaAmount }),
+    })
+    setCheckInAmount('0')
+    setIsEditingCheckIn(false)
+    clearValidationError('checkInAmount')
+    showStatus(t('message.checkInSaved'))
+    return true
+  }
+
+  function startCheckIn() {
+    const dailyLimitSnapshot = todayCheckIn?.dailyLimitSnapshot ?? snapshot?.dailySafeLimit ?? 0
+    const spendAmount = todayCheckIn
+      ? getDailyCheckInSpendAmount(todayCheckIn)
+      : dailyLimitSnapshot
+
+    setCheckInAmount(String(spendAmount))
+    setIsEditingCheckIn(Boolean(todayCheckIn))
+    clearValidationError('checkInAmount')
+  }
+
+  function cancelCheckIn() {
+    setCheckInAmount('0')
+    setIsEditingCheckIn(false)
+    clearValidationError('checkInAmount')
   }
 
   async function handleResolveCheckpoint(checkpoint: FinancialCheckpoint, status: Exclude<CheckpointStatus, 'planned'>) {
@@ -296,7 +385,7 @@ export function useTodayScreenController() {
       recurrence: checkpoint.recurrence,
       status,
     })
-    setNotice(t('message.checkpointMarked', { status: t(`enum.status.${status}`) }))
+    showStatus(t('message.checkpointMarked', { status: t(`enum.status.${status}`) }))
   }
 
   async function handlePayRecurringCheckpoint(checkpoint: FinancialCheckpoint) {
@@ -319,7 +408,7 @@ export function useTodayScreenController() {
       occurrenceDate,
       status: 'completed',
     })
-    setNotice(t('message.checkpointPaidNow', {
+    showStatus(t('message.checkpointPaidNow', {
       date: occurrenceDate,
       title: checkpoint.title,
     }))
@@ -344,7 +433,7 @@ export function useTodayScreenController() {
       status: 'planned',
     })
     setRescheduleDates((current) => ({ ...current, [checkpoint.id]: '' }))
-    setNotice(t('message.checkpointRescheduled'))
+    showStatus(t('message.checkpointRescheduled'))
   }
 
   function setRescheduleDate(checkpointId: string, date: string) {
@@ -359,15 +448,17 @@ export function useTodayScreenController() {
     const amount = readNumber(purchaseAmount)
 
     if (amount <= 0) {
-      setNotice(t('message.purchaseAmountRequired'))
+      showValidationError(t('message.purchaseAmountRequired'), ['purchaseAmount'])
       return
     }
 
+    clearValidationError('purchaseAmount')
     await simulatePurchase({ amount })
   }
 
   function resetPurchaseForm() {
     setPurchaseAmount('0')
+    clearValidationError('purchaseAmount')
     clearAffordabilityResult()
   }
 
@@ -377,7 +468,7 @@ export function useTodayScreenController() {
     const amount = readNumber(cashMovementAmount)
 
     if (!cashMovementDirection || amount <= 0) {
-      setNotice(t('message.cashMovementAmountRequired'))
+      showValidationError(t('message.cashMovementAmountRequired'), ['cashMovementAmount'])
       return false
     }
 
@@ -386,7 +477,8 @@ export function useTodayScreenController() {
       amount,
       note: cashMovementNote,
     })
-    setNotice(t('message.cashMovementSaved'))
+    clearValidationError('cashMovementAmount')
+    showStatus(t('message.cashMovementSaved'))
     return true
   }
 
@@ -394,12 +486,12 @@ export function useTodayScreenController() {
     const category = categories.find((item) => item.id === categoryId)
 
     if (amount <= 0) {
-      setNotice(t('message.expenseAmountRequired'))
+      showValidationError(t('message.expenseAmountRequired'), ['expenseAmount'])
       return false
     }
 
     if (!category) {
-      setNotice(t('message.expenseCategoryRequired'))
+      showValidationError(t('message.expenseCategoryRequired'), ['expenseCategory'])
       return false
     }
 
@@ -411,7 +503,9 @@ export function useTodayScreenController() {
       necessity: getExpenseNecessity(category.kind),
       dailyLimitSnapshot: detailedDaySummary.limitSnapshot,
     })
-    setNotice(t('message.expenseSaved'))
+    clearValidationError('expenseAmount')
+    clearValidationError('expenseCategory')
+    showStatus(t('message.expenseSaved'))
     return true
   }
 
@@ -435,7 +529,7 @@ export function useTodayScreenController() {
     })
     clearAffordabilityResult()
     setPurchaseAmount('0')
-    setNotice(t('message.purchaseSaved'))
+    showStatus(t('message.purchaseSaved'))
   }
 
   return {
@@ -444,32 +538,46 @@ export function useTodayScreenController() {
     boundaryCheckpoint,
     cashMovementForm: {
       amount: cashMovementAmount,
+      amountInvalid: validationErrors.cashMovementAmount ?? false,
       cancel: () => {
         setCashMovementDirection(null)
         setCashMovementAmount('')
         setCashMovementNote('')
+        clearValidationError('cashMovementAmount')
       },
       direction: cashMovementDirection,
       note: cashMovementNote,
-      selectDirection: setCashMovementDirection,
-      setAmount: setCashMovementAmount,
+      selectDirection: (direction: CashMovementDirection) => {
+        setCashMovementDirection(direction)
+        clearValidationError('cashMovementAmount')
+      },
+      setAmount: (value: string) => {
+        setCashMovementAmount(value)
+        clearValidationError('cashMovementAmount')
+      },
       setNote: setCashMovementNote,
       submit: handleCashMovementSubmit,
     },
     checkInForm: {
-      cancelEditing: cancelEditingCheckIn,
-      delta: checkInDelta,
+      amount: checkInAmount,
+      amountInvalid: validationErrors.checkInAmount ?? false,
+      cancel: cancelCheckIn,
+      dailyLimit: todayCheckIn?.dailyLimitSnapshot ?? snapshot?.dailySafeLimit ?? 0,
       existing: todayCheckIn,
       isEditing: isEditingCheckIn,
-      saveWithinLimit: () => saveCheckIn('within_limit'),
-      setDelta: setCheckInDelta,
-      setStatus: setCheckInStatus,
-      startEditing: startEditingCheckIn,
-      status: checkInStatus,
-      submit: handleDeltaCheckInSubmit,
+      setAmount: (value: string) => {
+        setCheckInAmount(value.replaceAll(',', '.'))
+        clearValidationError('checkInAmount')
+      },
+      start: startCheckIn,
+      submit: handleCheckInSubmit,
     },
     detailedExpenseForm: {
+      amountInvalid: validationErrors.expenseAmount ?? false,
       categories: detailedCategories,
+      categoryInvalid: validationErrors.expenseCategory ?? false,
+      clearAmountError: () => clearValidationError('expenseAmount'),
+      clearCategoryError: () => clearValidationError('expenseCategory'),
       expenseCount: detailedDaySummary.expenseCount,
       limitSnapshot: detailedDaySummary.limitSnapshot,
       save: handleDetailedExpenseSubmit,
@@ -480,13 +588,31 @@ export function useTodayScreenController() {
       date: checkpointDate,
       dayOfMonth: checkpointDayOfMonth,
       effect: checkpointEffect,
+      errors: {
+        amount: validationErrors.checkpointAmount ?? false,
+        date: validationErrors.checkpointDate ?? false,
+        dayOfMonth: validationErrors.checkpointDayOfMonth ?? false,
+        title: validationErrors.checkpointTitle ?? false,
+      },
       recurrence: checkpointRecurrence,
-      setAmount: setCheckpointAmount,
-      setDate: setCheckpointDate,
-      setDayOfMonth: setCheckpointDayOfMonth,
+      setAmount: (value: string) => {
+        setCheckpointAmount(value)
+        clearValidationError('checkpointAmount')
+      },
+      setDate: (value: string) => {
+        setCheckpointDate(value)
+        clearValidationError('checkpointDate')
+      },
+      setDayOfMonth: (value: string) => {
+        setCheckpointDayOfMonth(value)
+        clearValidationError('checkpointDayOfMonth')
+      },
       setEffect: setCheckpointEffect,
       setRecurrence: setCheckpointRecurrence,
-      setTitle: setCheckpointTitle,
+      setTitle: (value: string) => {
+        setCheckpointTitle(value)
+        clearValidationError('checkpointTitle')
+      },
       submit: handleCheckpointSubmit,
       title: checkpointTitle,
     },
@@ -509,9 +635,13 @@ export function useTodayScreenController() {
     planIssue,
     purchaseForm: {
       amount: purchaseAmount,
+      amountInvalid: validationErrors.purchaseAmount ?? false,
       reset: resetPurchaseForm,
       savePurchase: handleSavePurchase,
-      setAmount: setPurchaseAmount,
+      setAmount: (value: string) => {
+        setPurchaseAmount(value)
+        clearValidationError('purchaseAmount')
+      },
       submit: handlePurchaseSubmit,
     },
     reschedule: {
@@ -523,6 +653,14 @@ export function useTodayScreenController() {
     settings,
     setupForm: {
       balance: setupBalance,
+      errors: {
+        balance: validationErrors.setupBalance ?? false,
+        incomeAmount: validationErrors.setupIncomeAmount ?? false,
+        incomeDate: validationErrors.setupIncomeDate ?? false,
+        paymentAmount: validationErrors.setupPaymentAmount ?? false,
+        paymentDate: validationErrors.setupPaymentDate ?? false,
+        paymentTitle: validationErrors.setupPaymentTitle ?? false,
+      },
       incomeAmount: setupIncomeAmount,
       incomeDate: setupIncomeDate,
       paymentAmount: setupPaymentAmount,
@@ -531,12 +669,30 @@ export function useTodayScreenController() {
       reserveAmount: setupReserveAmount,
       reserveDate: setupReserveDate,
       reserveTitle: setupReserveTitle,
-      setBalance: setSetupBalance,
-      setIncomeAmount: setSetupIncomeAmount,
-      setIncomeDate: setSetupIncomeDate,
-      setPaymentAmount: setSetupPaymentAmount,
-      setPaymentDate: setSetupPaymentDate,
-      setPaymentTitle: setSetupPaymentTitle,
+      setBalance: (value: string) => {
+        setSetupBalance(value)
+        clearValidationError('setupBalance')
+      },
+      setIncomeAmount: (value: string) => {
+        setSetupIncomeAmount(value)
+        clearValidationError('setupIncomeAmount')
+      },
+      setIncomeDate: (value: string) => {
+        setSetupIncomeDate(value)
+        clearValidationError('setupIncomeDate')
+      },
+      setPaymentAmount: (value: string) => {
+        setSetupPaymentAmount(value)
+        clearValidationError('setupPaymentAmount')
+      },
+      setPaymentDate: (value: string) => {
+        setSetupPaymentDate(value)
+        clearValidationError('setupPaymentDate')
+      },
+      setPaymentTitle: (value: string) => {
+        setSetupPaymentTitle(value)
+        clearValidationError('setupPaymentTitle')
+      },
       setReserveAmount: setSetupReserveAmount,
       setReserveDate: setSetupReserveDate,
       setReserveTitle: setSetupReserveTitle,

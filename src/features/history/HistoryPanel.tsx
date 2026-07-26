@@ -172,6 +172,7 @@ export function HistoryPanel() {
                 disabled={!canUndo || isSaving}
                 label={canUndo ? t('forecast.history.undoItem') : t('forecast.history.undoItemLocked')}
                 name="undo"
+                size="sm"
                 title={canUndo ? t('forecast.history.undoItem') : t('forecast.history.undoItemLocked')}
                 onClick={() => void undoLastHistoryAction()}
               />

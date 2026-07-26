@@ -25,6 +25,14 @@ export function formatDateForDisplay(date: ISODateString, locale = getDocumentLo
   }).format(parseDateKey(date))
 }
 
+export function formatDateWithoutYear(date: ISODateString, locale = getDocumentLocale()) {
+  return new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(parseDateKey(date))
+}
+
 export function todayKey(date = new Date()) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }

@@ -1,10 +1,11 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Button } from '@/shared/ui/Button'
 import { Checkbox } from '@/shared/ui/Checkbox'
 import { Select } from '@/shared/ui/Select'
+import { Slider } from '@/shared/ui/Slider'
 import { Tabs } from '@/shared/ui/Tabs'
 import { TextInput } from '@/shared/ui/TextInput'
 import { Eyebrow, Text } from '@/shared/ui/Typography'
@@ -12,13 +13,14 @@ import { Eyebrow, Text } from '@/shared/ui/Typography'
 describe('shared form controls', () => {
   it('renders accessible typography, fields, select, checkbox, button, and tabs', async () => {
     const user = userEvent.setup()
+    const onSliderChange = vi.fn()
     const onTabChange = vi.fn()
 
     render(
       <>
         <Eyebrow>Daily check</Eyebrow>
         <Text muted>Local-only data</Text>
-        <TextInput label="Amount" value="10" inputMode="decimal" onChange={() => undefined} />
+        <TextInput aria-invalid label="Amount" value="10" inputMode="decimal" onChange={() => undefined} />
         <Select
           label="Checkpoint type"
           value="inflow"
@@ -29,6 +31,16 @@ describe('shared form controls', () => {
           ]}
         />
         <Checkbox label="Include today" checked onChange={() => undefined} />
+        <Slider
+          endLabel="60"
+          label="Approximate spending"
+          max={60}
+          min={0}
+          startLabel="0"
+          value={20}
+          valueLabel="20"
+          onChange={onSliderChange}
+        />
         <Button>Save</Button>
         <Tabs
           ariaLabel="Check-in mode"
@@ -44,9 +56,17 @@ describe('shared form controls', () => {
 
     expect(screen.getByText('Daily check')).toBeInTheDocument()
     expect(screen.getByLabelText('Amount')).toHaveValue('10')
+    expect(screen.getByLabelText('Amount')).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByLabelText('Checkpoint type')).toHaveValue('inflow')
     expect(screen.getByLabelText('Include today')).toBeChecked()
+    expect(screen.getByRole('slider', { name: 'Approximate spending' })).toHaveValue('20')
+    expect(screen.getByRole('slider', { name: 'Approximate spending' })).toHaveAttribute('max', '60')
     expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('type', 'button')
+
+    fireEvent.change(screen.getByRole('slider', { name: 'Approximate spending' }), {
+      target: { value: '25' },
+    })
+    expect(onSliderChange).toHaveBeenCalled()
 
     await user.click(screen.getByRole('tab', { name: 'Fast' }))
 

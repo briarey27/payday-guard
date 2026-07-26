@@ -13,7 +13,8 @@ buttons, fields, text styles, cards, badges, notices, or icons.
   three weights;
 - colors are semantic and support light and dark themes;
 - spacing follows a four-pixel rhythm;
-- radii, control sizes, shadows, focus styles, and motion use named tokens.
+- radii, control sizes, overlay shadows, focus styles, and motion use named
+  tokens.
 
 Feature CSS is limited to layout and geometry. It must reference tokens instead
 of declaring colors, font sizes, font weights, spacing, or radii directly.
@@ -24,17 +25,33 @@ of declaring colors, font sizes, font weights, spacing, or radii directly.
   through its `as` prop.
 - `Button` owns button variants, sizes, icon-only state, full-width state, and
   loading state. `IconButton` is the accessible icon-only specialization.
-- `TextInput`, `Select`, `Checkbox`, `RadioGroup`, `Radio`, and `FileInput` own
-  native form controls, labels, hints, errors, and accessibility attributes.
+  Actions placed inside a content block use the compact `sm` size; primary
+  screen actions and modal form actions can retain a larger task-appropriate
+  size.
+- `TextInput`, `Select`, `Checkbox`, `RadioGroup`, `Radio`, `Slider`, and
+  `FileInput` own native form controls, labels, hints, errors, and accessibility
+  attributes.
   Text-entry controls use 20 px text and stay constrained to their parent width
-  even when their value is long.
+  even when their value is long. Invalid controls expose `aria-invalid` and a
+  shared danger outline; a form-level transient alert owns the visible error
+  message so features do not duplicate it inline.
 - `Surface`, `Card`, `Screen`, and `StatusCard` own recurring containers and
-  screen structure; `Badge`, `Notice`, and `TransientNotice` own status and
-  feedback presentation.
+  screen structure. Content surfaces are flat and default to the compact `sm`
+  padding, which maps to `--space-3`; they do not use `box-shadow`.
+  `Badge`, `Notice`, and `TransientNotice` own status and feedback presentation.
+  Danger badges use an opaque danger background with high-contrast light text.
 - `Stack`, `Inline`, `Divider`, and `ScrollArea` own recurring layout behavior.
-- `Tabs` owns header tab navigation; `BottomSheetModal` owns portal, focus,
-  inert, drag, and dismissal behavior.
-- `Icon` is the only application icon renderer. SVG source files live in
+- `Tabs` owns header tab navigation and can separate its logical selection from
+  a continuously positioned visual indicator for swipe-driven workspaces.
+  `BottomSheetModal` owns portal, focus,
+  inert, drag, dismissal, and enter/exit behavior. A lazy-loaded sheet keeps its
+  Suspense boundary outside the modal so the entrance starts only after the
+  complete content is ready; a short loading fallback must not determine the
+  visible sheet height. Modal and guidance overlays may use shadow for layer
+  separation; ordinary content blocks and fixed navigation stay flat.
+- `Icon` is the only application icon renderer and owns semantic icon tones.
+  `IconButton` can pair those tones with a transparent button variant while
+  preserving an accessible touch target. SVG source files live in
   `src/assets/icons`; installable PWA icons live in `public/assets/icons`.
 
 ## Feature rules
@@ -46,3 +63,6 @@ of declaring colors, font sizes, font weights, spacing, or radii directly.
 5. Keep feature CSS structural and remove selectors when their markup is
    removed.
 6. Keep calculations and store actions outside UI primitives.
+7. Settings sections use flat `soft` surfaces. Compact option pairs may use a
+   two-column feature layout, while labels, hints, controls, and accessibility
+   remain owned by shared form primitives.

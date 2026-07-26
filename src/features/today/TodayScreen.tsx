@@ -40,10 +40,10 @@ export function TodayScreen() {
   if (controller.snapshot.setupIncomplete) {
     return (
       <Screen>
+        <TodayFeedback dismissNotice={controller.dismissNotice} notice={controller.notice} />
         <TodaySetupForm
           i18n={controller.i18n}
           isSaving={controller.isSaving}
-          notice={controller.notice}
           setupForm={controller.setupForm}
         />
       </Screen>
@@ -72,20 +72,30 @@ export function TodayScreen() {
         </aside>
       ) : null}
       {controller.settings.calculationMode === 'detailed' ? (
-        <DetailedExpenseForm
-          expenseForm={controller.detailedExpenseForm}
-          i18n={controller.i18n}
-          isSaving={controller.isSaving}
-        />
+        <>
+          <DetailedExpenseForm
+            expenseForm={controller.detailedExpenseForm}
+            i18n={controller.i18n}
+            isSaving={controller.isSaving}
+          />
+          <AffordabilityForm
+            affordabilityResult={controller.affordabilityResult}
+            i18n={controller.i18n}
+            isCheckingAffordability={controller.isCheckingAffordability}
+            purchaseForm={controller.purchaseForm}
+          />
+        </>
       ) : (
-        <CheckInForm checkInForm={controller.checkInForm} i18n={controller.i18n} isSaving={controller.isSaving} />
+        <div className={styles.compactActions}>
+          <CheckInForm checkInForm={controller.checkInForm} i18n={controller.i18n} isSaving={controller.isSaving} />
+          <AffordabilityForm
+            affordabilityResult={controller.affordabilityResult}
+            i18n={controller.i18n}
+            isCheckingAffordability={controller.isCheckingAffordability}
+            purchaseForm={controller.purchaseForm}
+          />
+        </div>
       )}
-      <AffordabilityForm
-        affordabilityResult={controller.affordabilityResult}
-        i18n={controller.i18n}
-        isCheckingAffordability={controller.isCheckingAffordability}
-        purchaseForm={controller.purchaseForm}
-      />
       <QuickCashMovement
         cashMovementForm={controller.cashMovementForm}
         i18n={controller.i18n}
@@ -93,7 +103,6 @@ export function TodayScreen() {
       />
       <UpcomingCheckpointsCard
         i18n={controller.i18n}
-        isSaving={controller.isSaving}
         upcomingCheckpointActions={controller.upcomingCheckpointActions}
         upcomingCheckpoints={controller.upcomingCheckpoints}
       />

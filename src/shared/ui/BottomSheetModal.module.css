@@ -45,6 +45,14 @@
 
 .sheet[data-state='opening'],
 .sheet[data-state='closing'] {
+  will-change: transform;
+}
+
+.sheet[data-state='opening'] {
+  animation: bottom-sheet-enter var(--duration-normal) var(--ease-emphasized) both;
+}
+
+.sheet[data-state='closing'] {
   transform: translateY(calc(100% + var(--sheet-hidden-offset)));
 }
 
@@ -52,9 +60,14 @@
   transform: translateY(var(--sheet-drag-offset, var(--space-0)));
 }
 
-.root[data-state='opening'] .backdrop,
+.root[data-state='opening'] .backdrop {
+  animation: bottom-sheet-backdrop-enter var(--duration-normal) var(--ease-standard) both;
+  will-change: opacity;
+}
+
 .root[data-state='closing'] .backdrop {
   opacity: var(--opacity-hidden);
+  will-change: opacity;
 }
 
 .header {
@@ -100,6 +113,26 @@
   padding: var(--space-2) var(--space-6) calc(var(--space-6) + env(safe-area-inset-bottom));
 }
 
+@keyframes bottom-sheet-enter {
+  from {
+    transform: translateY(calc(100% + var(--sheet-hidden-offset)));
+  }
+
+  to {
+    transform: translateY(var(--sheet-drag-offset, var(--space-0)));
+  }
+}
+
+@keyframes bottom-sheet-backdrop-enter {
+  from {
+    opacity: var(--opacity-hidden);
+  }
+
+  to {
+    opacity: var(--opacity-visible);
+  }
+}
+
 @media (max-width: 360px) {
   .header,
   .content {
@@ -110,6 +143,7 @@
 @media (prefers-reduced-motion: reduce) {
   .backdrop,
   .sheet {
+    animation-duration: var(--duration-reduced);
     transition-duration: var(--duration-reduced);
   }
 }

@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react'
 
 import { Button } from '@/shared/ui/Button'
-import { Icon, type IconName, type IconSize } from '@/shared/ui/Icon'
+import { Icon, type IconName, type IconSize, type IconTone } from '@/shared/ui/Icon'
 
 import styles from './IconButton.module.css'
 
@@ -13,6 +13,7 @@ interface IconButtonProps extends Omit<ButtonProps, 'aria-label' | 'children' | 
   label: string
   name: IconName
   size?: IconButtonSize
+  tone?: IconTone
 }
 
 const sizeClassNames: Record<IconButtonSize, string> = {
@@ -27,6 +28,7 @@ export function IconButton({
   label,
   name,
   size = 'md',
+  tone = 'inherit',
   variant = 'ghost',
   ...props
 }: IconButtonProps) {
@@ -39,7 +41,7 @@ export function IconButton({
       variant={variant}
       {...props}
     >
-      <Icon name={name} size={iconSize} />
+      <Icon name={name} size={iconSize} tone={tone} />
     </Button>
   )
 }

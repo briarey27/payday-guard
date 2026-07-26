@@ -18,20 +18,20 @@ export function SettingsBackupPanel({ backup, i18n }: SettingsBackupPanelProps) 
   const backupFileInputRef = useRef<HTMLInputElement>(null)
 
   return (
-    <Card className={styles.formGrid}>
+    <Card className={styles.formGrid} tone="soft">
       <Eyebrow>{t('settings.backup.eyebrow')}</Eyebrow>
       <Typography as="h3" size="title" weight="bold">{t('settings.backup.title')}</Typography>
       <div className={styles.inlineActions}>
-        <Button variant="ghost" onClick={() => void backup.exportBackup()}>
-          <Typography as="span" weight="semibold">{t('settings.backup.export')}</Typography>
+        <Button size="sm" variant="ghost" onClick={() => void backup.exportBackup()}>
+          <Typography as="span" size="caption" weight="semibold">{t('settings.backup.export')}</Typography>
         </Button>
-        <Button onClick={() => backupFileInputRef.current?.click()}>
-          <Typography as="span" tone="inverse" weight="semibold">{t('settings.backup.import')}</Typography>
+        <Button size="sm" onClick={() => backupFileInputRef.current?.click()}>
+          <Typography as="span" size="caption" tone="inverse" weight="semibold">{t('settings.backup.import')}</Typography>
         </Button>
       </div>
       <Typography tone="muted">{t('settings.backup.csvDescription')}</Typography>
-      <Button fullWidth variant="ghost" onClick={() => void backup.exportCsv()}>
-        <Typography as="span" weight="semibold">{t('settings.backup.exportCsv')}</Typography>
+      <Button fullWidth size="sm" variant="ghost" onClick={() => void backup.exportCsv()}>
+        <Typography as="span" size="caption" weight="semibold">{t('settings.backup.exportCsv')}</Typography>
       </Button>
       <FileInput
         ref={backupFileInputRef}

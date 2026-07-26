@@ -31,10 +31,13 @@ export function DetailedExpenseForm({
   function resetForm() {
     setAmount('')
     setSelectedCategoryId('other')
+    expenseForm.clearAmountError()
+    expenseForm.clearCategoryError()
   }
 
   function updateAmount(value: string) {
     setAmount(value.replaceAll(',', '.'))
+    expenseForm.clearAmountError()
   }
 
   async function submitExpense(event: FormEvent<HTMLFormElement>) {
@@ -48,7 +51,7 @@ export function DetailedExpenseForm({
 
   return (
     <>
-      <Surface as="section" className={styles.detailedExpenseCard} elevation="card" padding="md" radius="lg">
+      <Surface as="section" className={styles.detailedExpenseCard} radius="lg">
         <div className={styles.detailedExpenseSummary}>
           <div>
             <Typography as="h3" size="label" weight="bold">
@@ -73,10 +76,10 @@ export function DetailedExpenseForm({
         <Button
           className={styles.fullAction}
           disabled={isSaving}
-          size="lg"
+          size="sm"
           onClick={() => setIsOpen(true)}
         >
-          <Typography as="span" tone="inverse" weight="semibold">
+          <Typography as="span" size="caption" tone="inverse" weight="semibold">
             {t('today.expense.add')}
           </Typography>
         </Button>
@@ -92,6 +95,7 @@ export function DetailedExpenseForm({
       >
         <form className={styles.expenseSheet} onSubmit={submitExpense}>
           <TextInput
+            aria-invalid={expenseForm.amountInvalid || undefined}
             ref={amountInputRef}
             inputMode="decimal"
             label={t('today.expense.amount')}
@@ -101,7 +105,10 @@ export function DetailedExpenseForm({
             onChange={(event) => updateAmount(event.target.value)}
           />
 
-          <fieldset className={styles.expenseCategoryFieldset}>
+          <fieldset
+            aria-invalid={expenseForm.categoryInvalid || undefined}
+            className={styles.expenseCategoryFieldset}
+          >
             <Typography as="legend" className={styles.expenseCategoryLegend} weight="semibold">
               {t('today.expense.category')}
             </Typography>
@@ -116,7 +123,10 @@ export function DetailedExpenseForm({
                     data-kind={category.kind}
                     key={category.id}
                     variant="ghost"
-                    onClick={() => setSelectedCategoryId(category.id)}
+                    onClick={() => {
+                      setSelectedCategoryId(category.id)
+                      expenseForm.clearCategoryError()
+                    }}
                   >
                     <span aria-hidden="true" className={styles.expenseCategoryDot} />
                     <Typography as="span" size="caption" weight="semibold">

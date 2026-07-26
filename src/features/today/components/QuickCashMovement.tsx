@@ -35,7 +35,7 @@ export function QuickCashMovement({ cashMovementForm, i18n, isSaving }: QuickCas
   }
 
   return (
-    <Surface as="section" className={styles.quickMovementCard} elevation="card" padding="md" radius="lg">
+    <Surface as="section" className={styles.quickMovementCard} radius="lg">
       <div className={styles.quickMovementHeading}>
         <div>
           <Typography as="h3" size="label" weight="bold">{t('today.cashMovement.title')}</Typography>
@@ -49,11 +49,12 @@ export function QuickCashMovement({ cashMovementForm, i18n, isSaving }: QuickCas
             aria-pressed={cashMovementForm.direction === direction}
             className={styles.quickMovementChoice}
             key={direction}
+            size="sm"
             variant={direction}
             onClick={() => openMovement(direction)}
           >
             <Icon name={direction === 'inflow' ? 'arrow-in' : 'arrow-out'} size="sm" />
-            <Typography as="span" className={styles.inheritText} weight="semibold">{t(`today.cashMovement.${direction}`)}</Typography>
+            <Typography as="span" className={styles.inheritText} size="caption" weight="semibold">{t(`today.cashMovement.${direction}`)}</Typography>
           </Button>
         ))}
       </div>
@@ -69,6 +70,7 @@ export function QuickCashMovement({ cashMovementForm, i18n, isSaving }: QuickCas
       >
         <form className={styles.affordabilitySheet} onSubmit={submitMovement}>
           <TextInput
+            aria-invalid={cashMovementForm.amountInvalid || undefined}
             inputMode="decimal"
             label={t('today.cashMovement.amount')}
             placeholder="0"

@@ -5,7 +5,6 @@ import { formatDateForDisplay } from '@/shared/lib/date'
 import { formatAmount } from '@/shared/lib/format'
 import { BottomSheetModal } from '@/shared/ui/BottomSheetModal'
 import { Button } from '@/shared/ui/Button'
-import { Icon } from '@/shared/ui/Icon'
 import { Badge } from '@/shared/ui/Badge'
 import { Surface } from '@/shared/ui/Surface'
 import { TextInput } from '@/shared/ui/TextInput'
@@ -35,15 +34,11 @@ export function AffordabilityForm({
   }
 
   return (
-    <section>
-      <Button className={styles.affordabilityTrigger} variant="unstyled" onClick={() => setIsOpen(true)}>
-        <span className={styles.affordabilityCopy}>
-          <Typography as="strong" size="label" weight="bold">{t('today.affordability.title')}</Typography>
-          <Typography as="small" size="caption" tone="muted">{t('today.affordability.triggerHint')}</Typography>
-        </span>
-        <span aria-hidden="true" className={styles.affordabilityQuestion}>
-          <Icon name="question" size="lg" />
-        </span>
+    <section className={styles.compactAction}>
+      <Button fullWidth size="sm" variant="accent" onClick={() => setIsOpen(true)}>
+        <Typography as="span" size="caption" weight="semibold">
+          {t('today.affordability.title')}
+        </Typography>
       </Button>
 
       <BottomSheetModal
@@ -55,6 +50,7 @@ export function AffordabilityForm({
       >
         <form className={styles.affordabilitySheet} onSubmit={purchaseForm.submit}>
           <TextInput
+            aria-invalid={purchaseForm.amountInvalid || undefined}
             className={styles.purchaseAmountField}
             inputMode="decimal"
             label={t('today.affordability.amount')}
@@ -74,8 +70,6 @@ export function AffordabilityForm({
                 as="section"
                 aria-live="polite"
                 className={styles.purchaseResult}
-                elevation="card"
-                padding="md"
                 radius="lg"
                 tone={affordabilityResult.isTechnicallyAffordable ? 'success' : 'danger'}
               >

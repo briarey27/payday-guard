@@ -7,5 +7,11 @@ interface TodayFeedbackProps {
 }
 
 export function TodayFeedback({ dismissNotice, notice }: TodayFeedbackProps) {
-  return <TransientNotice message={notice} onDismiss={dismissNotice} />
+  return (
+    <TransientNotice
+      message={notice?.message ?? null}
+      role={notice?.role}
+      onDismiss={dismissNotice}
+    />
+  )
 }

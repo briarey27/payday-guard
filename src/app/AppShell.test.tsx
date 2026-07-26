@@ -119,6 +119,21 @@ function setViewportScroll(viewport: HTMLElement, scrollLeft: number, clientWidt
   })
 }
 
+function setScreenOffsets(offsets: number[]) {
+  const pages = [
+    screen.getByTestId('screen-page-dashboard'),
+    screen.getByTestId('screen-page-forecast'),
+    screen.getByTestId('screen-page-events'),
+  ]
+
+  pages.forEach((page, index) => {
+    Object.defineProperty(page, 'offsetLeft', {
+      configurable: true,
+      value: offsets[index] ?? 0,
+    })
+  })
+}
+
 describe('AppShell mobile navigation', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -180,7 +195,8 @@ describe('AppShell mobile navigation', () => {
     expect(track).not.toHaveAttribute('data-dragging')
     expect(track.style.transform).toBe('')
 
-    setViewportScroll(main, 320)
+    setScreenOffsets([24, 360, 696])
+    setViewportScroll(main, 336)
     fireEvent.scroll(main)
     fireEvent(main, new Event('scrollend'))
 
@@ -189,6 +205,21 @@ describe('AppShell mobile navigation', () => {
     expect(screen.getByTestId('screen-page-dashboard')).toHaveAttribute('aria-hidden', 'true')
     expect(screen.getByTestId('screen-page-forecast')).toHaveAttribute('aria-hidden', 'false')
     expect(screen.getByTestId('location')).toHaveTextContent('/kept-location')
+  })
+
+  it('moves navigation indicators continuously with the horizontal viewport', () => {
+    renderAppShell()
+    const main = screen.getByRole('main')
+    const shell = main.parentElement
+    const todayTab = screen.getByRole('tab', { name: 'Today' })
+
+    setScreenOffsets([24, 360, 696])
+    setViewportScroll(main, 168)
+    fireEvent.scroll(main)
+
+    expect(shell?.style.getPropertyValue('--screen-progress')).toBe('0.5')
+    expect(todayTab).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('1 / 3')).toBeInTheDocument()
   })
 
   it('keeps the active panel when vertical scrolling does not move the horizontal viewport', () => {
@@ -210,7 +241,8 @@ describe('AppShell mobile navigation', () => {
       renderAppShell()
       const main = screen.getByRole('main')
 
-      setViewportScroll(main, 640)
+      setScreenOffsets([24, 360, 696])
+      setViewportScroll(main, 672)
       fireEvent.scroll(main)
 
       act(() => vi.advanceTimersByTime(120))
@@ -234,6 +266,7 @@ describe('AppShell mobile navigation', () => {
     const scrollTo = vi.fn()
 
     setViewportScroll(main, 0)
+    setScreenOffsets([24, 360, 696])
     Object.defineProperty(main, 'scrollTo', { configurable: true, value: scrollTo })
 
     expect(primaryTabs).toHaveAttribute('aria-orientation', 'horizontal')
@@ -245,7 +278,7 @@ describe('AppShell mobile navigation', () => {
     expect(todayTab).toHaveAttribute('aria-selected', 'false')
     expect(screen.getByRole('heading', { name: 'Events' })).toBeInTheDocument()
     expect(screen.getByTestId('screen-page-events')).toHaveAttribute('aria-hidden', 'false')
-    expect(scrollTo).toHaveBeenCalledWith({ behavior: 'smooth', left: 640 })
+    expect(scrollTo).toHaveBeenCalledWith({ behavior: 'smooth', left: 672 })
   })
 
   it('shows the optional display name in the stationary header', () => {

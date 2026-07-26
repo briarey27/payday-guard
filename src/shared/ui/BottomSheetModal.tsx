@@ -1,4 +1,14 @@
-import { type CSSProperties, type PointerEvent, type PropsWithChildren, type RefObject, useEffect, useId, useRef, useState } from 'react'
+import {
+  type CSSProperties,
+  type PointerEvent,
+  type PropsWithChildren,
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+} from 'react'
 import { createPortal } from 'react-dom'
 
 import { Button } from './Button'
@@ -47,7 +57,6 @@ export function BottomSheetModal({
   const dragStartY = useRef<number | null>(null)
   const dragOffsetRef = useRef(0)
   const suppressNextHandleClickRef = useRef(false)
-  const animationFrameRef = useRef<number | null>(null)
   const previousFocusedElementRef = useRef<HTMLElement | null>(null)
   const previousOpenRef = useRef(false)
   const sheetRef = useRef<HTMLElement>(null)
@@ -55,6 +64,12 @@ export function BottomSheetModal({
   const [sheetState, setSheetState] = useState<SheetState>(open ? 'opening' : 'closing')
   const [dragOffset, setDragOffset] = useState(0)
   const [isDragging, setIsDragging] = useState(false)
+  const runAfterClose = useEffectEvent(() => {
+    onAfterClose?.()
+  })
+  const requestCloseFromEffect = useEffectEvent(() => {
+    onOpenChange(false)
+  })
 
   useEffect(() => {
     const wasOpen = previousOpenRef.current
@@ -68,21 +83,9 @@ export function BottomSheetModal({
       const startTimer = window.setTimeout(() => {
         setIsRendered(true)
         setSheetState('opening')
-
-        const frame = requestAnimationFrame(() => {
-          setSheetState('open')
-        })
-
-        animationFrameRef.current = frame
       }, 0)
 
-      return () => {
-        window.clearTimeout(startTimer)
-        if (animationFrameRef.current !== null) {
-          cancelAnimationFrame(animationFrameRef.current)
-          animationFrameRef.current = null
-        }
-      }
+      return () => window.clearTimeout(startTimer)
     }
 
     if (!wasOpen) {
@@ -95,11 +98,23 @@ export function BottomSheetModal({
       dragOffsetRef.current = 0
       setIsDragging(false)
       dragStartY.current = null
-      onAfterClose?.()
+      runAfterClose()
     }, SHEET_ANIMATION_MS)
 
     return () => window.clearTimeout(timeout)
-  }, [onAfterClose, open])
+  }, [open])
+
+  useEffect(() => {
+    if (!isRendered || !open || sheetState !== 'opening' || !sheetRef.current) {
+      return undefined
+    }
+
+    const timeout = window.setTimeout(() => {
+      setSheetState('open')
+    }, SHEET_ANIMATION_MS)
+
+    return () => window.clearTimeout(timeout)
+  }, [isRendered, open, sheetState])
 
   useEffect(() => {
     if (!isRendered) {
@@ -122,7 +137,7 @@ export function BottomSheetModal({
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape' && dismissible) {
         event.preventDefault()
-        onOpenChange(false)
+        requestCloseFromEffect()
         return
       }
 
@@ -156,7 +171,7 @@ export function BottomSheetModal({
 
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [dismissible, initialFocusRef, isRendered, onOpenChange, open])
+  }, [dismissible, initialFocusRef, isRendered, open])
 
   useEffect(() => {
     if (!isRendered) {

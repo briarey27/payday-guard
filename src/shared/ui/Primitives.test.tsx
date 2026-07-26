@@ -13,6 +13,7 @@ import { ScrollArea } from '@/shared/ui/ScrollArea'
 import { Stack } from '@/shared/ui/Stack'
 import { Card, Surface } from '@/shared/ui/Surface'
 import { Typography } from '@/shared/ui/Typography'
+import surfaceStyles from '@/shared/ui/Surface.module.css'
 
 describe('shared UI primitives', () => {
   it('renders polymorphic typography without leaking styling props to the DOM', () => {
@@ -56,7 +57,7 @@ describe('shared UI primitives', () => {
       </Stack>,
     )
 
-    expect(screen.getByText('Card content').closest('article')).toBeInTheDocument()
+    expect(screen.getByText('Card content').closest('article')).toHaveClass(surfaceStyles['padding-sm'])
     expect(screen.getByRole('region', { name: 'Soft surface' })).toBeInTheDocument()
     expect(screen.getByText('Balance updated')).toBeInTheDocument()
     expect(screen.getByText('Review')).toBeInTheDocument()

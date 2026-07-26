@@ -209,6 +209,11 @@ Rules:
 - `within_limit` means the engine estimates spending as exactly `dailyLimitSnapshot`.
 - `under_limit` means estimated spending is `dailyLimitSnapshot - deltaAmount`, clamped to 0.
 - `over_limit` means estimated spending is `dailyLimitSnapshot + deltaAmount`.
+- Simple-mode UI accepts an estimated spend amount and derives the persisted
+  status and delta by comparing it with `dailyLimitSnapshot`.
+- Spending above the recurring daily baseline contributes to temporary recovery
+  debt until the next recurring income. Spending below that baseline can repay
+  existing recovery debt but cannot raise the structural baseline.
 - User can edit a check-in.
 - Check-ins are estimates, not accounting records.
 
@@ -266,7 +271,11 @@ interface Category {
 Bootstrap creates the built-in categories used by the current UI. `Other` is
 the default detailed-purchase category. Category kind maps to an expense's
 stored `necessity`; it does not alter the safe-to-spend algorithm independently
-of the expense amount.
+of the expense amount. The built-in set includes groceries, transport, fun,
+household, bars and restaurants, work lunch, sport, habits, and other. Work
+lunch is classified as essential, sport as optional, and habits as harmful.
+The habits category keeps the existing `impulse` id so saved expense references
+remain valid when upgrading.
 
 ## Entity: CashMovement
 
@@ -296,6 +305,8 @@ Rules:
   movement before that anchor is already represented by the corrected balance.
 - One-time outflows are exact spend records for their calendar day and prevent
   a daily check-in estimate from being counted for the same day.
+- One-time inflows improve balance and liquidity but never raise the structural
+  recurring daily baseline.
 - Cash movements appear in History and participate in the existing five-step
   strict LIFO undo stack.
 

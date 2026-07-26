@@ -50,6 +50,8 @@ export const ENGINE_ASSUMPTIONS = [
   'Overdue planned outflows stay protected and force riskLevel = danger until resolved.',
   'Completed cash movements after the latest correction immediately affect the balance estimate.',
   'Completed one-time checkpoints apply at their explicit resolution timestamp.',
+  'One-time inflows improve liquidity but never raise the recurring daily baseline.',
+  'Overspend and one-time outflows are recovered only until the next recurring inflow.',
 ] as const
 
 export interface FinancialPlanInput {
@@ -121,7 +123,7 @@ export interface SafeDailyLimitResult {
 }
 
 interface DailyLimitCap {
-  kind: 'prefix' | 'recurring' | 'active_target'
+  kind: 'prefix' | 'recurring' | 'active_target' | 'recovery'
   amount: number
   divisor: number
 }
@@ -1065,35 +1067,6 @@ function getMonthlyCheckpoints(input: FinancialPlanInput) {
   )
 }
 
-function isInMonth(date: ISODateString, monthStart: ISODateString) {
-  const nextMonthStart = addMonths(monthStart, 1)
-  return compareDateKeys(date, monthStart) >= 0 && compareDateKeys(date, nextMonthStart) < 0
-}
-
-function shouldIncludeOneTimeCheckpointInMonthlyPool(
-  checkpoint: FinancialCheckpoint,
-  monthStart: ISODateString,
-) {
-  if (
-    checkpoint.recurrence !== 'none' ||
-    !checkpoint.date ||
-    checkpoint.status === 'skipped' ||
-    checkpoint.status === 'archived' ||
-    !isInMonth(toDateKey(checkpoint.date), monthStart)
-  ) {
-    return false
-  }
-
-  return true
-}
-
-function getOneTimeCheckpointsInMonthlyPool(input: FinancialPlanInput, today: ISODateString) {
-  const monthStart = startOfMonth(today)
-  return input.checkpoints.filter((checkpoint) =>
-    shouldIncludeOneTimeCheckpointInMonthlyPool(checkpoint, monthStart),
-  )
-}
-
 function getRecurringMonthlySummary(
   input: FinancialPlanInput,
   settings: Settings,
@@ -1149,26 +1122,143 @@ function getRecurringPeriodCap(
 
   const parsedToday = parseDateKey(today)
   const daysInMonth = getDaysInMonth(parsedToday.getUTCFullYear(), parsedToday.getUTCMonth() + 1)
-  const oneTimeCheckpoints = getOneTimeCheckpointsInMonthlyPool(input, today)
-  const oneTimeInflows = oneTimeCheckpoints.filter((checkpoint) => checkpoint.effect === 'inflow')
-  const oneTimeOutflows = oneTimeCheckpoints.filter((checkpoint) => checkpoint.effect === 'outflow')
-  const oneTimeActiveReserve = oneTimeCheckpoints.find(
-    (checkpoint) =>
-      checkpoint.id === settings.activePlanningTargetId &&
-      checkpoint.effect === 'target_reserve' &&
-      !isSavingsGoal(checkpoint) &&
-      checkpoint.status === 'planned',
-  )
   const monthlyNet = getRecurringMonthlySummary(input, settings, activeGoalContribution).net
-  const currentMonthOneTimeNet =
-    sumAmounts(oneTimeInflows, (checkpoint) => checkpoint.amount) -
-    sumAmounts(oneTimeOutflows, (checkpoint) => checkpoint.amount) -
-    (oneTimeActiveReserve?.amount ?? 0)
 
   return {
     kind: 'recurring',
-    amount: (monthlyNet + currentMonthOneTimeNet) / daysInMonth,
+    amount: monthlyNet / daysInMonth,
     divisor: daysInMonth,
+  }
+}
+
+function isDateInRange(date: ISODateString, start: ISODateString, end: ISODateString) {
+  return compareDateKeys(date, start) >= 0 && compareDateKeys(date, end) <= 0
+}
+
+function getRecoveryCap(input: {
+  plan: FinancialPlanInput
+  today: ISODateString
+  occurrences: CheckpointOccurrence[]
+  recurringPeriodCap: DailyLimitCap | null
+}): DailyLimitCap | null {
+  const { plan, today, occurrences, recurringPeriodCap } = input
+  const anchor = getLastCorrection(plan.balanceCorrections)
+
+  if (!anchor || !recurringPeriodCap) {
+    return null
+  }
+
+  const recurringInflows = occurrences.filter(
+    (occurrence) =>
+      occurrence.source.recurrence === 'monthly' &&
+      occurrence.effect === 'inflow' &&
+      occurrence.status !== 'skipped',
+  )
+  const latestRecurringInflow = recurringInflows
+    .filter((occurrence) => compareDateKeys(occurrence.date, today) <= 0)
+    .at(-1)
+  const nextRecurringInflow = recurringInflows.find(
+    (occurrence) => compareDateKeys(occurrence.date, today) > 0,
+  )
+
+  if (!nextRecurringInflow) {
+    return null
+  }
+
+  const recurringDailyBaseline = roundDailyAmount(
+    recurringPeriodCap.amount,
+    getSettings(plan.settings).roundingMode,
+  )
+  const anchorDate = toDateKey(anchor.dateTime)
+  const recoveryStart = latestRecurringInflow &&
+    compareDateKeys(latestRecurringInflow.date, anchorDate) > 0
+    ? latestRecurringInflow.date
+    : anchorDate
+  const exactExpenses = plan.optionalExpenses.filter(
+    (expense) =>
+      isExpenseAfterBalanceCorrection(expense, anchor) &&
+      isDateInRange(getExpenseBusinessDate(expense), recoveryStart, today),
+  )
+  const cashOutflows = (plan.cashMovements ?? []).filter(
+    (movement) =>
+      movement.direction === 'outflow' &&
+      isCashMovementAfterAnchor(movement, anchor) &&
+      isDateInRange(toDateKey(movement.dateTime), recoveryStart, today),
+  )
+  const exactOutflows = [...exactExpenses, ...cashOutflows]
+  const exactTotalsByDate = new Map<ISODateString, number>()
+
+  for (const outflow of exactOutflows) {
+    const date = getExpenseBusinessDate(outflow)
+    exactTotalsByDate.set(date, (exactTotalsByDate.get(date) ?? 0) + outflow.amount)
+  }
+
+  const eligibleCheckIns = getEligibleCheckIns(
+    normalizeDailyCheckIns(plan.dailyCheckIns),
+    exactOutflows,
+    anchor,
+    today,
+  ).filter((checkIn) => compareDateKeys(toDateKey(checkIn.date), recoveryStart) >= 0)
+  const recordedSpendVariance =
+    [...exactTotalsByDate.values()].reduce(
+      (total, amount) => total + amount - recurringDailyBaseline,
+      0,
+    ) +
+    sumAmounts(
+      eligibleCheckIns,
+      (checkIn) => checkIn.estimatedSpendAmount - recurringDailyBaseline,
+    )
+  const completedOneTimeOutflows = getCompletedOccurrencesAfterAnchor(
+    occurrences,
+    anchor,
+    today,
+  ).filter((occurrence) => {
+    const effectiveDate = toDateKey(occurrence.resolvedAt ?? occurrence.date)
+    return (
+      occurrence.source.recurrence === 'none' &&
+      occurrence.effect === 'outflow' &&
+      compareDateKeys(effectiveDate, recoveryStart) >= 0
+    )
+  })
+  const plannedOneTimeOutflows = plan.checkpoints.filter(
+    (checkpoint) =>
+      checkpoint.recurrence === 'none' &&
+      checkpoint.effect === 'outflow' &&
+      checkpoint.status === 'planned' &&
+      checkpoint.date &&
+      compareDateKeys(toDateKey(checkpoint.date), today) >= 0 &&
+      compareDateKeys(toDateKey(checkpoint.date), nextRecurringInflow.date) < 0,
+  )
+  const futureExactOutflows = plan.optionalExpenses.filter(
+    (expense) => {
+      const date = getExpenseBusinessDate(expense)
+      return (
+        compareDateKeys(date, today) > 0 &&
+        compareDateKeys(date, nextRecurringInflow.date) < 0
+      )
+    },
+  )
+  const carriedOverspend = Math.max(
+    0,
+    recordedSpendVariance +
+      sumAmounts(completedOneTimeOutflows, (occurrence) => occurrence.amount) +
+      sumAmounts(plannedOneTimeOutflows, (checkpoint) => checkpoint.amount) +
+      sumAmounts(futureExactOutflows, (expense) => expense.amount),
+  )
+
+  if (carriedOverspend === 0) {
+    return null
+  }
+
+  const remainingDays = Math.max(
+    1,
+    diffInCalendarDays(nextRecurringInflow.date, today) - 1,
+  )
+
+  return {
+    kind: 'recovery',
+    amount: recurringDailyBaseline - carriedOverspend / remainingDays,
+    divisor: remainingDays,
   }
 }
 
@@ -1354,7 +1444,13 @@ export function calculateSafeDailyLimit(input: FinancialPlanInput): SafeDailyLim
     optionalExpenses,
   })
   const recurringPeriodCap = getRecurringPeriodCap(input, settings, today, activeGoalContribution)
-  const caps = [prefixLiquidityCap, activeTargetCap, recurringPeriodCap].filter(
+  const recoveryCap = getRecoveryCap({
+    plan: input,
+    today,
+    occurrences,
+    recurringPeriodCap,
+  })
+  const caps = [prefixLiquidityCap, activeTargetCap, recurringPeriodCap, recoveryCap].filter(
     (cap): cap is DailyLimitCap => cap !== null,
   )
   const selectedLimit = selectLowestCap(caps)

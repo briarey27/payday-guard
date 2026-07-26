@@ -187,7 +187,6 @@ export function GuidanceOverlay({
         aria-modal="true"
         className={styles.card}
         data-placement={layout?.placement ?? 'bottom'}
-        elevation="elevated"
         role="dialog"
         style={cardStyle}
         tone="soft"
@@ -196,8 +195,8 @@ export function GuidanceOverlay({
         <Typography caps size="caption" tone="muted" weight="semibold">{hintLabel}</Typography>
         <Typography as="h2" id={titleId} size="title" weight="bold">{title}</Typography>
         <Typography tone="muted">{body}</Typography>
-        <Button ref={closeButtonRef} fullWidth type="button" onClick={onClose}>
-          <Typography as="span" tone="inverse" weight="semibold">{closeLabel}</Typography>
+        <Button ref={closeButtonRef} fullWidth size="sm" type="button" onClick={onClose}>
+          <Typography as="span" size="caption" tone="inverse" weight="semibold">{closeLabel}</Typography>
         </Button>
       </Surface>
     </div>,

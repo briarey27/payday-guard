@@ -10,7 +10,12 @@ const DEFAULT_DURATION_MS = 2200
 const EXIT_DURATION_MS = 180
 const VIEWPORT_ID = 'payday-guard-toast-viewport'
 
-type TransientNoticeRole = 'alert' | 'status'
+export type TransientNoticeRole = 'alert' | 'status'
+
+export interface TransientNoticeState {
+  message: string
+  role: TransientNoticeRole
+}
 
 interface TransientNoticeProps {
   durationMs?: number
@@ -43,7 +48,7 @@ function TransientNoticeItem({
   message,
   onDismiss,
   role = 'status',
-  tone = 'success',
+  tone,
 }: TransientNoticeItemProps) {
   const [isLeaving, setIsLeaving] = useState(false)
   const [isVisible, setIsVisible] = useState(true)
@@ -79,7 +84,7 @@ function TransientNoticeItem({
       aria-live={role === 'alert' ? 'assertive' : 'polite'}
       className={[styles.toast, isLeaving ? styles.toastLeaving : ''].filter(Boolean).join(' ')}
       role={role}
-      tone={tone}
+      tone={tone ?? (role === 'alert' ? 'danger' : 'success')}
     >
       <Typography as="p" className={styles.message} weight="semibold">{message}</Typography>
     </Notice>,

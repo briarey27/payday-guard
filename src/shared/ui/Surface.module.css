@@ -41,7 +41,7 @@
 }
 
 .padding-sm {
-  padding: var(--space-2);
+  padding: var(--space-3);
 }
 
 .padding-md {
@@ -66,16 +66,4 @@
 
 .radius-lg {
   border-radius: var(--radius-lg);
-}
-
-.elevation-none {
-  box-shadow: none;
-}
-
-.elevation-card {
-  box-shadow: var(--shadow-card);
-}
-
-.elevation-elevated {
-  box-shadow: var(--shadow-elevated);
 }

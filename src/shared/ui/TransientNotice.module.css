@@ -14,7 +14,6 @@
 .toast {
   width: min(100%, var(--sheet-max-width));
   border-inline-start-width: var(--space-1);
-  box-shadow: var(--shadow-floating);
   pointer-events: auto;
   animation: toast-enter var(--duration-normal) var(--ease-emphasized) both;
 }

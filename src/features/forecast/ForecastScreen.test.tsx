@@ -10,6 +10,8 @@ import type { FinancialCheckpoint } from '@/domain/types'
 import { ForecastScreen } from '@/features/forecast/ForecastScreen'
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider'
 
+import styles from './ForecastScreen.module.css'
+
 const rent: FinancialCheckpoint = {
   id: 'rent-monthly',
   title: 'Rent',
@@ -146,7 +148,17 @@ describe('ForecastScreen', () => {
     const rentRow = screen.getAllByText('Rent')[0]?.closest('li')
 
     expect(rentRow).not.toBeNull()
-    await user.click(within(rentRow as HTMLElement).getByRole('button', { name: 'Complete now' }))
+    expect(within(rentRow as HTMLElement).getByText('Jul 15')).toBeInTheDocument()
+    expect(rentRow).not.toHaveTextContent('2026')
+    const completeButton = within(rentRow as HTMLElement).getByRole('button', { name: 'Complete now' })
+    expect(completeButton).not.toHaveTextContent('Complete now')
+    await user.click(completeButton)
+
+    const confirmation = await screen.findByRole('dialog', { name: 'Complete event now?' })
+    expect(confirmation).toHaveTextContent('“Rent” will be marked completed today.')
+    expect(resolveCheckpointOccurrence).not.toHaveBeenCalled()
+
+    await user.click(within(confirmation).getByRole('button', { name: 'Complete' }))
 
     expect(resolveCheckpointOccurrence).toHaveBeenCalledWith({
       checkpointId: 'rent-monthly',
@@ -168,7 +180,17 @@ describe('ForecastScreen', () => {
     expect(bonusRow).not.toBeNull()
     expect(billRow).not.toBeNull()
     await user.click(within(bonusRow as HTMLElement).getByRole('button', { name: 'Complete now' }))
+    await user.click(within(
+      await screen.findByRole('dialog', { name: 'Complete event now?' }),
+    ).getByRole('button', { name: 'Complete' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Complete event now?' })).not.toBeInTheDocument()
+    })
+
     await user.click(within(billRow as HTMLElement).getByRole('button', { name: 'Complete now' }))
+    await user.click(within(
+      await screen.findByRole('dialog', { name: 'Complete event now?' }),
+    ).getByRole('button', { name: 'Complete' }))
 
     expect(resolveCheckpointOccurrence).toHaveBeenNthCalledWith(1, {
       checkpointId: 'bonus-once',
@@ -180,6 +202,17 @@ describe('ForecastScreen', () => {
       occurrenceDate: '2026-07-16',
       status: 'completed',
     })
+  })
+
+  it('reserves the action column when a timeline row cannot be completed', () => {
+    renderForecast()
+
+    const baselineRow = screen.getByText('Starting point for the forecast.').closest('li')
+
+    expect(baselineRow).not.toBeNull()
+    expect(within(baselineRow as HTMLElement).queryByRole('button', { name: 'Complete now' }))
+      .not.toBeInTheDocument()
+    expect(baselineRow?.querySelector(`.${styles.actionSpacer}`)).toBeInTheDocument()
   })
 
   it('keeps balance correction at the bottom of forecast', async () => {
@@ -221,5 +254,23 @@ describe('ForecastScreen', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Update balance' })).not.toBeInTheDocument())
     await user.click(screen.getByRole('button', { name: 'Update' }))
     expect(screen.getByLabelText('Current real balance')).toHaveValue('')
+  })
+
+  it('marks an empty balance correction and shows one danger alert', async () => {
+    const user = userEvent.setup()
+
+    renderForecast()
+    await user.click(screen.getByRole('button', { name: 'Update' }))
+    await user.click(screen.getByRole('button', { name: 'Update balance' }))
+
+    const alert = screen.getByRole('alert')
+    const balanceInput = screen.getByLabelText('Current real balance')
+
+    expect(alert).toHaveTextContent('Enter the current balance.')
+    expect(screen.getAllByText('Enter the current balance.')).toHaveLength(1)
+    expect(balanceInput).toHaveAttribute('aria-invalid', 'true')
+
+    await user.type(balanceInput, '0')
+    expect(balanceInput).not.toHaveAttribute('aria-invalid')
   })
 })

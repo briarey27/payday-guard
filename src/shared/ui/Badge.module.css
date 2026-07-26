@@ -36,8 +36,8 @@
 }
 
 .danger {
-  background: var(--color-danger-soft);
-  color: var(--color-danger);
+  background: var(--color-danger-action);
+  color: var(--color-on-danger);
 }
 
 .accent {

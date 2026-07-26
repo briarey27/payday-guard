@@ -7,9 +7,11 @@
 }
 
 .eventsLists {
-  display: grid;
+  display: flex;
   flex: 1 1 auto;
-  align-content: start;
+  min-height: var(--space-0);
+  overflow: hidden;
+  flex-direction: column;
   gap: var(--space-3);
 }
 
@@ -24,11 +26,23 @@
   padding-inline-start: var(--space-3);
 }
 
-.emptyState,
+.emptyState {
+  display: grid;
+  flex: 0 0 auto;
+  gap: var(--space-3);
+}
+
 .eventsCard {
   display: grid;
-  align-content: start;
+  flex: 1 1 var(--space-0);
+  grid-template-rows: auto minmax(var(--space-0), 1fr);
   gap: var(--space-3);
+  min-height: var(--space-0);
+  overflow: hidden;
+}
+
+.eventsListScroll {
+  min-height: var(--space-0);
 }
 
 .eventsHeader {
@@ -46,46 +60,29 @@
 }
 
 .eventRow {
-  display: grid;
-  grid-template-columns: var(--icon-button-size-sm) minmax(var(--space-0), 1fr) auto;
-  grid-template-rows: auto auto auto;
-  gap: var(--space-2) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
   border-block-end-color: var(--color-border);
+  padding-block: var(--space-1);
 }
 
 .listItem:last-child .eventRow {
   border-block-end-color: transparent;
 }
 
-.eventIcon {
-  grid-column: 1;
-  grid-row: 1 / span 2;
-  place-self: start;
+.eventSummary {
+  width: 100%;
 }
 
 .eventMain {
-  grid-column: 2;
-  grid-row: 1;
+  flex: 1 1 auto;
   min-width: var(--space-0);
 }
 
 .amount {
-  grid-column: 3;
-  grid-row: 1;
-  align-self: start;
+  flex: 0 0 auto;
   white-space: nowrap;
-}
-
-.actions {
-  grid-column: 2 / -1;
-  grid-row: 2;
-}
-
-.debtInsight,
-.goalProgress,
-.fullRow {
-  grid-column: 1 / -1;
-  grid-row: 3;
 }
 
 .goalProgress {
@@ -118,8 +115,28 @@
   background: var(--color-accent);
 }
 
+.goalPlanSummary {
+  width: 100%;
+}
+
+.goalPlanText {
+  flex: 1 1 auto;
+  min-width: var(--space-0);
+}
+
+.goalPlanStatus {
+  flex: 0 0 auto;
+}
+
 .goalActions {
-  flex-wrap: wrap;
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(2, minmax(var(--space-0), 1fr));
+}
+
+.goalActions > button {
+  width: 100%;
+  min-width: var(--space-0);
 }
 
 .debtInsight {
@@ -161,13 +178,5 @@
   .eventsLayout,
   .eventsLists {
     gap: var(--space-2);
-  }
-
-  .monthSummary {
-    padding-block: var(--space-2);
-  }
-
-  .eventsCard {
-    padding: var(--space-3);
   }
 }

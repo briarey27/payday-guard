@@ -55,6 +55,44 @@ function clampScreenIndex(index: number) {
   return Math.max(0, Math.min(PRIMARY_SCREENS.length - 1, index))
 }
 
+function getScreenOffsets(viewport: HTMLElement) {
+  const pages = [...viewport.querySelectorAll<HTMLElement>('[data-screen-index]')]
+  const measuredOffsets = pages.map((page) => page.offsetLeft)
+  const hasMeasuredLayout = measuredOffsets.some((offset, index) => (
+    index > 0 && offset > (measuredOffsets[index - 1] ?? 0)
+  ))
+
+  return hasMeasuredLayout
+    ? measuredOffsets.map((offset) => offset - (measuredOffsets[0] ?? 0))
+    : pages.map((_, index) => index * viewport.clientWidth)
+}
+
+function getScreenProgress(viewport: HTMLElement) {
+  const screenOffsets = getScreenOffsets(viewport)
+
+  if (screenOffsets.length <= 1) {
+    return 0
+  }
+
+  const scrollLeft = Math.max(0, viewport.scrollLeft)
+
+  for (let index = 0; index < screenOffsets.length - 1; index += 1) {
+    const currentOffset = screenOffsets[index] ?? 0
+    const nextOffset = screenOffsets[index + 1] ?? currentOffset
+
+    if (scrollLeft <= nextOffset) {
+      const segmentWidth = nextOffset - currentOffset
+      const segmentProgress = segmentWidth > 0
+        ? (scrollLeft - currentOffset) / segmentWidth
+        : 0
+
+      return index + Math.max(0, Math.min(1, segmentProgress))
+    }
+  }
+
+  return screenOffsets.length - 1
+}
+
 export function AppShell() {
   const initialize = useAppStore(appStoreSelectors.initialize)
   const status = useAppStore(appStoreSelectors.status)
@@ -64,6 +102,7 @@ export function AppShell() {
   const guidanceProgress = useAppStore(appStoreSelectors.guidanceProgress)
   const recordGuidanceProgress = useAppStore(appStoreSelectors.recordGuidanceProgress)
   const { localizeMessage, t } = useI18n()
+  const shellRef = useRef<HTMLDivElement>(null)
   const viewportRef = useRef<HTMLElement>(null)
   const activeScreenIndexRef = useRef(0)
   const surfaceSettledRef = useRef(true)
@@ -110,15 +149,26 @@ export function AppShell() {
     return nextIndex
   }, [])
 
-  const settleViewport = useCallback((viewport: HTMLElement) => {
-    const viewportWidth = viewport.clientWidth
+  const updateNavigationProgress = useCallback((progress: number) => {
+    shellRef.current?.style.setProperty('--screen-progress', String(progress))
+  }, [])
 
-    if (viewportWidth > 0) {
-      updateActiveScreen(Math.round(viewport.scrollLeft / viewportWidth))
+  const settleViewport = useCallback((viewport: HTMLElement) => {
+    const screenOffsets = getScreenOffsets(viewport)
+
+    if (viewport.clientWidth > 0 && screenOffsets.length > 0) {
+      const closestIndex = screenOffsets.reduce((bestIndex, offset, index) => (
+        Math.abs(viewport.scrollLeft - offset)
+          < Math.abs(viewport.scrollLeft - (screenOffsets[bestIndex] ?? 0))
+          ? index
+          : bestIndex
+      ), 0)
+      updateActiveScreen(closestIndex)
+      updateNavigationProgress(closestIndex)
     }
 
     updateSurfaceSettled(true)
-  }, [updateActiveScreen, updateSurfaceSettled])
+  }, [updateActiveScreen, updateNavigationProgress, updateSurfaceSettled])
 
   const scrollToScreen = useCallback((index: number) => {
     const nextIndex = updateActiveScreen(index)
@@ -129,18 +179,22 @@ export function AppShell() {
       return
     }
 
-    const targetLeft = nextIndex * viewport.clientWidth
+    const targetLeft = getScreenOffsets(viewport)[nextIndex] ?? nextIndex * viewport.clientWidth
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
     const behavior: ScrollBehavior = reducedMotion ? 'auto' : 'smooth'
 
     if (Math.abs(viewport.scrollLeft - targetLeft) < 1) {
+      updateNavigationProgress(nextIndex)
       updateSurfaceSettled(true)
       return
     }
 
     updateSurfaceSettled(behavior === 'auto')
+    if (behavior === 'auto') {
+      updateNavigationProgress(nextIndex)
+    }
     viewport.scrollTo({ behavior, left: targetLeft })
-  }, [updateActiveScreen, updateSurfaceSettled])
+  }, [updateActiveScreen, updateNavigationProgress, updateSurfaceSettled])
 
   useEffect(() => () => {
     if (scrollSettleTimerRef.current !== null) {
@@ -179,6 +233,7 @@ export function AppShell() {
 
   function handleViewportScroll(event: UIEvent<HTMLElement>) {
     const viewport = event.currentTarget
+    updateNavigationProgress(getScreenProgress(viewport))
     updateSurfaceSettled(false)
 
     if (scrollSettleTimerRef.current !== null) {
@@ -217,18 +272,20 @@ export function AppShell() {
   const activeSurface: GuidanceSurface = effectiveOpenPanel ?? activeScreen.id
 
   return (
-    <div className={styles.shell}>
+    <div className={styles.shell} ref={shellRef}>
       <header className={styles.header}>
         <Typography as="span" visuallyHidden>
           {settings?.displayName ? `${t('app.name')} · ${settings.displayName}` : t('app.name')}
         </Typography>
         <Typography as="h1" visuallyHidden>{t(activeScreen.titleKey)}</Typography>
         <Tabs
+          animateVisualPosition={false}
           ariaLabel={t('nav.primary')}
           items={PRIMARY_SCREENS.map((screen) => ({
             label: t(screen.navKey),
             value: screen.id,
           }))}
+          visualPosition="var(--screen-progress)"
           value={activeScreen.id}
           onValueChange={(value) => {
             const index = PRIMARY_SCREENS.findIndex((screen) => screen.id === value)
@@ -255,6 +312,7 @@ export function AppShell() {
               aria-hidden={index !== activeScreenIndex}
               aria-label={t(titleKey)}
               className={styles.page}
+              data-screen-index={index}
               data-testid={`screen-page-${id}`}
               inert={index !== activeScreenIndex}
               key={id}
@@ -270,12 +328,13 @@ export function AppShell() {
       <div aria-live="polite" className={styles.screenMarker}>
         <Typography as="span" visuallyHidden>{activeScreenIndex + 1} / {PRIMARY_SCREENS.length}</Typography>
         <div aria-hidden="true" className={styles.position}>
-          {PRIMARY_SCREENS.map((screen, index) => (
+          {PRIMARY_SCREENS.map((screen) => (
             <span
-              className={index === activeScreenIndex ? styles.positionDotActive : styles.positionDot}
+              className={styles.positionDot}
               key={screen.id}
             />
           ))}
+          <span className={styles.positionIndicator} />
         </div>
       </div>
 
@@ -290,32 +349,32 @@ export function AppShell() {
         </Button>
       </nav>
 
-      <BottomSheetModal
-        closeLabel={t('settings.close')}
-        dismissible={!showOnboardingPreferences}
-        open={effectiveOpenPanel === 'settings'}
-        title={t(showOnboardingPreferences ? 'guidance.preferences.title' : 'screen.settings.title')}
-        onAfterClose={finishOnboardingPreferencesClose}
-        onOpenChange={(open) => setOpenPanel(open ? 'settings' : null)}
-      >
-        <Suspense fallback={<Surface><Typography>{t('app.loadingScreen')}</Typography></Surface>}>
+      <Suspense fallback={null}>
+        <BottomSheetModal
+          closeLabel={t('settings.close')}
+          dismissible={!showOnboardingPreferences}
+          open={effectiveOpenPanel === 'settings'}
+          title={t(showOnboardingPreferences ? 'guidance.preferences.title' : 'screen.settings.title')}
+          onAfterClose={finishOnboardingPreferencesClose}
+          onOpenChange={(open) => setOpenPanel(open ? 'settings' : null)}
+        >
           <SettingsScreen
             onboarding={showOnboardingPreferences}
             onPreferencesSaved={completeOnboardingPreferences}
           />
-        </Suspense>
-      </BottomSheetModal>
+        </BottomSheetModal>
+      </Suspense>
 
-      <BottomSheetModal
-        closeLabel={t('history.close')}
-        open={effectiveOpenPanel === 'history'}
-        title={t('forecast.history.title')}
-        onOpenChange={(open) => setOpenPanel(open ? 'history' : null)}
-      >
-        <Suspense fallback={<Surface><Typography>{t('app.loadingScreen')}</Typography></Surface>}>
+      <Suspense fallback={null}>
+        <BottomSheetModal
+          closeLabel={t('history.close')}
+          open={effectiveOpenPanel === 'history'}
+          title={t('forecast.history.title')}
+          onOpenChange={(open) => setOpenPanel(open ? 'history' : null)}
+        >
           <HistoryPanel />
-        </Suspense>
-      </BottomSheetModal>
+        </BottomSheetModal>
+      </Suspense>
 
       <GuidanceController
         activeSurface={activeSurface}

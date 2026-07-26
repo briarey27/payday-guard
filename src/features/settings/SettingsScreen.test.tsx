@@ -79,6 +79,7 @@ describe('SettingsScreen backup panel', () => {
     exportCsv.mockResolvedValue('\uFEFF"Record type"\r\n')
     importBackupJson.mockResolvedValue(undefined)
     updateSettings.mockResolvedValue(undefined)
+    store.settings = DEFAULT_SETTINGS
     Object.defineProperty(globalThis.URL, 'createObjectURL', {
       configurable: true,
       value: vi.fn(() => 'blob:backup-json'),
@@ -160,12 +161,16 @@ describe('SettingsScreen backup panel', () => {
     clickSpy.mockRestore()
   })
 
-  it('saves the display name, theme, and detailed calculation mode', async () => {
+  it('shows only editable preferences and saves theme and calculation mode', async () => {
     const user = userEvent.setup()
 
     const { container } = renderSettingsScreen()
 
-    await user.type(screen.getByLabelText('Your name'), 'Alex')
+    expect(screen.queryByText('Records')).not.toBeInTheDocument()
+    expect(screen.queryByText('Optional expenses')).not.toBeInTheDocument()
+    expect(screen.queryByText('Personalization')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Your name')).not.toBeInTheDocument()
+
     await user.click(screen.getByText('Dark'))
 
     expect(screen.getByRole('radio', { name: /Simple/ })).toBeChecked()
@@ -177,7 +182,7 @@ describe('SettingsScreen backup panel', () => {
     await waitFor(() => {
       expect(updateSettings).toHaveBeenCalledWith(expect.objectContaining({
         calculationMode: 'detailed',
-        displayName: 'Alex',
+        displayName: undefined,
         locale: 'en',
         theme: 'dark',
       }))
@@ -187,7 +192,7 @@ describe('SettingsScreen backup panel', () => {
     expect(container).not.toContainElement(status)
   })
 
-  it('keeps engine rules in a collapsed additional settings section', async () => {
+  it('keeps explained engine rules in a collapsed additional settings card', async () => {
     const user = userEvent.setup()
 
     renderSettingsScreen()
@@ -204,6 +209,9 @@ describe('SettingsScreen backup panel', () => {
 
     expect(details).toHaveAttribute('open')
     expect(screen.getByLabelText('Reserve buffer')).toBeVisible()
+    expect(screen.getByText('Amount the calculation always keeps outside everyday spending.')).toBeVisible()
+    expect(screen.getByText('Shows a warning when the calculated daily limit falls below this amount.')).toBeVisible()
+    expect(screen.queryByLabelText('Active planning target')).not.toBeInTheDocument()
   })
 
   it('shows only language and theme during onboarding and continues after saving', async () => {

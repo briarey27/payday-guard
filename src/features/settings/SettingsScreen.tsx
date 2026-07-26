@@ -3,10 +3,10 @@ import { SettingsFeedback } from '@/features/settings/components/SettingsFeedbac
 import { SettingsPreferencesForm } from '@/features/settings/components/SettingsPreferencesForm'
 import { SettingsResetPanel } from '@/features/settings/components/SettingsResetPanel'
 import { SettingsRulesForm } from '@/features/settings/components/SettingsRulesForm'
-import { SettingsSummaryCards } from '@/features/settings/components/SettingsSummaryCards'
 import { useSettingsScreenController } from '@/features/settings/hooks/useSettingsScreenController'
 import { Icon } from '@/shared/ui/Icon'
-import { Surface } from '@/shared/ui/Surface'
+import { Stack } from '@/shared/ui/Stack'
+import { Card, Surface } from '@/shared/ui/Surface'
 import { Typography } from '@/shared/ui/Typography'
 
 import styles from './SettingsScreen.module.css'
@@ -44,10 +44,9 @@ export function SettingsScreen({
   }
 
   return (
-    <>
-      <SettingsSummaryCards i18n={controller.i18n} records={controller.records} />
+    <Stack gap="md">
       <SettingsPreferencesForm i18n={controller.i18n} settingsForm={controller.settingsForm} />
-      <Surface as="section" elevation="elevated" padding="none">
+      <Card padding="none" tone="soft">
         <details className={styles.advancedSettings}>
           <Typography as="summary" className={styles.advancedSummary}>
             <span className={styles.advancedSummaryCopy}>
@@ -58,13 +57,13 @@ export function SettingsScreen({
           </Typography>
           <SettingsRulesForm i18n={controller.i18n} settingsForm={controller.settingsForm} />
         </details>
-      </Surface>
+      </Card>
       <SettingsBackupPanel backup={controller.backup} i18n={controller.i18n} />
       <SettingsResetPanel i18n={controller.i18n} isSaving={controller.isSaving} reset={controller.reset} />
       <SettingsFeedback
         dismissNotice={controller.dismissNotice}
         notice={controller.notice}
       />
-    </>
+    </Stack>
   )
 }

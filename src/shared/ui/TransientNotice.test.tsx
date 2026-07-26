@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import surfaceStyles from '@/shared/ui/Surface.module.css'
 import { TransientNotice } from '@/shared/ui/TransientNotice'
 
 describe('TransientNotice', () => {
@@ -29,9 +30,12 @@ describe('TransientNotice', () => {
     expect(onDismiss).toHaveBeenCalledOnce()
   })
 
-  it('uses assertive announcements for transient errors', () => {
-    render(<TransientNotice message="Unable to save" role="alert" tone="danger" />)
+  it('uses assertive announcements and danger styling for transient errors', () => {
+    render(<TransientNotice message="Unable to save" role="alert" />)
 
-    expect(screen.getByRole('alert')).toHaveAttribute('aria-live', 'assertive')
+    const alert = screen.getByRole('alert')
+
+    expect(alert).toHaveAttribute('aria-live', 'assertive')
+    expect(alert).toHaveClass(surfaceStyles.danger)
   })
 })

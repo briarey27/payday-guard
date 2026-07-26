@@ -27,6 +27,34 @@
   --icon-size: var(--icon-size-lg);
 }
 
+.tonePrimary {
+  color: var(--color-primary-strong);
+}
+
+.toneMuted {
+  color: var(--color-muted);
+}
+
+.toneAccent {
+  color: var(--color-accent);
+}
+
+.toneSuccess {
+  color: var(--color-success);
+}
+
+.toneDanger {
+  color: var(--color-danger-action);
+}
+
+.toneInflow {
+  color: var(--color-icon-inflow);
+}
+
+.toneOutflow {
+  color: var(--color-icon-outflow);
+}
+
 .settings {
   --icon-source: url('../../assets/icons/settings.svg');
 }
@@ -61,6 +89,10 @@
 
 .undo {
   --icon-source: url('../../assets/icons/undo.svg');
+}
+
+.check {
+  --icon-source: url('../../assets/icons/check.svg');
 }
 
 .chevronDown {

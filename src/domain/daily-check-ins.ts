@@ -1,8 +1,41 @@
 import type { DailyCheckIn, ISODateString } from '@/domain/types'
 import { toDateKey } from '@/shared/lib/date'
 
+const MONEY_PRECISION = 100
+
+function roundMoney(value: number) {
+  return Math.round((value + Number.EPSILON) * MONEY_PRECISION) / MONEY_PRECISION
+}
+
 export function getDailyCheckInId(date: ISODateString | string) {
   return `daily-check-in:${toDateKey(date)}`
+}
+
+export function classifyDailyCheckInSpend(
+  dailyLimitSnapshot: number,
+  estimatedSpendAmount: number,
+): Pick<DailyCheckIn, 'status' | 'deltaAmount'> {
+  const limit = roundMoney(Math.max(0, dailyLimitSnapshot))
+  const spend = roundMoney(Math.max(0, estimatedSpendAmount))
+
+  if (spend < limit) {
+    return {
+      status: 'under_limit',
+      deltaAmount: roundMoney(limit - spend),
+    }
+  }
+
+  if (spend > limit) {
+    return {
+      status: 'over_limit',
+      deltaAmount: roundMoney(spend - limit),
+    }
+  }
+
+  return {
+    status: 'within_limit',
+    deltaAmount: undefined,
+  }
 }
 
 export function getDailyCheckInSpendAmount(

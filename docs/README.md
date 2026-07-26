@@ -28,6 +28,19 @@ not restate its formula or data contract.
 | First-launch and coachmark behavior | [Guidance system](./guidance-system.md) |
 | Manual product verification | [Manual QA](./manual-qa.md) |
 
+## Planning proposals
+
+The documents below describe possible post-MVP work. They are proposals, not
+implemented product contracts. A proposal must be accepted and reflected in the
+owner documents above before it changes application behavior.
+
+| Planning topic | Proposal document |
+| --- | --- |
+| Publication sequence and commercial launch gates | [Release and commercialization plan](./release-and-commercialization-plan.md) |
+| Landing-page message, content, SEO, and install journey | [Landing and SEO brief](./landing-and-seo-brief.md) |
+| Optional identity, purchase recovery, billing, and regions | [Identity, billing, and regions](./identity-billing-and-regions.md) |
+| First-customer acquisition, experiments, and metrics | [Acquisition and metrics](./acquisition-and-metrics.md) |
+
 ## Conflict rule
 
 Use the owner document for the topic in question. For example,

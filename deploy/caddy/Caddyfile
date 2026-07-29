@@ -1,0 +1,63 @@
+(shared_security) {
+	header {
+		-Server
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+	}
+}
+
+www.nuqora.app {
+	redir https://nuqora.app{uri} permanent
+}
+
+nuqora.app {
+	import shared_security
+	encode zstd gzip
+	root * /srv/nuqora/landing/current
+
+	header {
+		Cache-Control "public, max-age=0, must-revalidate"
+		Content-Security-Policy "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		Strict-Transport-Security "max-age=31536000"
+		X-Robots-Tag "noindex, nofollow, noarchive"
+	}
+
+	file_server
+}
+
+money.nuqora.app {
+	import shared_security
+	encode zstd gzip
+	root * /srv/nuqora/money/current
+
+	header {
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://api.nuqora.app; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Strict-Transport-Security "max-age=31536000"
+		X-Robots-Tag "noindex, nofollow, noarchive"
+	}
+
+	@immutable path /assets/*
+	header @immutable Cache-Control "public, max-age=31536000, immutable"
+
+	@revalidate path / /index.html /sw.js /registerSW.js /manifest.webmanifest
+	header @revalidate Cache-Control "public, max-age=0, must-revalidate"
+
+	route {
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+api.nuqora.app {
+	import shared_security
+	encode zstd gzip
+
+	header {
+		Cache-Control "no-store"
+		Strict-Transport-Security "max-age=31536000"
+	}
+
+	reverse_proxy 127.0.0.1:3001
+}

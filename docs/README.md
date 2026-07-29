@@ -27,6 +27,7 @@ not restate its formula or data contract.
 | Presentation primitives and design tokens | [UI system](./ui-system.md) |
 | First-launch and coachmark behavior | [Guidance system](./guidance-system.md) |
 | Manual product verification | [Manual QA](./manual-qa.md) |
+| VPS release, TLS, service, and database operations | [Deployment runbook](../deploy/README.md) |
 
 ## Planning proposals
 

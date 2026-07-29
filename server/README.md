@@ -182,6 +182,11 @@ client-supplied forwarding headers, enforce request-size and timeout limits,
 and redirect HTTP to HTTPS. `TRUST_PROXY=127.0.0.1` assumes the proxy connects
 from loopback; change it only to the exact trusted proxy network.
 
+The production repository configuration uses Caddy, whose reverse proxy
+replaces spoofable incoming `X-Forwarded-*` values by default. Installation,
+service users, TLS, release layout, and database-role setup are documented in
+[the deployment runbook](../deploy/README.md).
+
 Before production startup, the API verifies PostgreSQL and SMTP connectivity.
 `/health/live` checks the process, while `/health/ready` checks PostgreSQL.
 

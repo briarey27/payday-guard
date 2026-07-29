@@ -14,8 +14,9 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "pnpm build:client && pnpm server:build",
+    "build": "pnpm build:client && pnpm build:landing && pnpm server:build",
     "build:client": "tsc -b && vite build",
+    "build:landing": "node scripts/build-landing.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
     "server:beta": "node dist-server/scripts/manage-beta-entitlement.js",

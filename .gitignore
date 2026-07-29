@@ -4,6 +4,7 @@ node_modules/
 
 # Build output
 dist/
+dist-landing/
 dist-ssr/
 dist-server/
 .vite/

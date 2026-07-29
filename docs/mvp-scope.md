@@ -167,7 +167,9 @@ History and Settings are global bottom sheets.
   backend, protected server sessions, and signed entitlement issuance exist,
   but production PostgreSQL/SMTP/reverse-proxy deployment and client-side
   offline token verification are not implemented. The server-side manual beta
-  grant command is ready once the access service is deployed.
+  grant command is ready once the access service is deployed. Production Caddy,
+  systemd, environment, PostgreSQL-grant, and temporary umbrella-page artifacts
+  are prepared but have not yet been installed on the VPS.
 - `shouldAskForBalanceCorrection` is derived, but the UI does not yet show a
   dedicated stale-balance prompt.
 - Affordability derives `isPracticallyDangerous` and an affected checkpoint, but

@@ -60,6 +60,9 @@ pnpm server:start
 See [the access API guide](server/README.md) before configuring PostgreSQL,
 SMTP, cookies, signing keys, or a reverse proxy.
 
+Production artifacts and the VPS installation sequence are documented in the
+[Nuqora deployment runbook](deploy/README.md).
+
 End-to-end tests are intentionally outside the normal verification path. Run
 them only when that verification is explicitly needed:
 

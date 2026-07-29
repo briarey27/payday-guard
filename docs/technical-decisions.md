@@ -40,6 +40,7 @@ rule.
 - Node.js 24 LTS and Fastify for the optional access API
 - PostgreSQL with `pg` pooling for identity, session, and entitlement records
 - Nodemailer over SMTP and `jose` Ed25519 entitlement tokens
+- Caddy 2 for production static hosting, reverse proxy, and automatic HTTPS
 - Vitest and Testing Library
 - Playwright for explicit end-to-end verification
 
@@ -106,6 +107,18 @@ transaction lock,
 changes the entitlement, and appends the before/after audit record in one short
 transaction. It can extend but not shorten an active manual beta grant and
 cannot revoke active payment or support entitlements.
+
+Production keeps four hostname boundaries: the temporary umbrella page at
+`nuqora.app`, its `www` redirect, the PWA at `money.nuqora.app`, and the access
+API at `api.nuqora.app`. Caddy is the only public HTTP process. It serves the
+two static builds, owns HTTPS certificate renewal, and proxies the API to
+loopback. PostgreSQL and the Node process are never published directly.
+
+The deployment uses separate operating-system and PostgreSQL identities for
+runtime access, migrations, and manual entitlement mutation. Release artifacts
+live in immutable directories selected by `current` symlinks so static files
+and the API can be rolled back without rebuilding on the server. The exact
+layout and permissions belong to [the deployment runbook](../deploy/README.md).
 
 ## Calculation API
 

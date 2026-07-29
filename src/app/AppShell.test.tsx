@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppShell } from '@/app/AppShell'
@@ -286,7 +286,7 @@ describe('AppShell mobile navigation', () => {
 
     renderAppShell()
 
-    expect(screen.getByText('Payday Guard · Alex')).toBeInTheDocument()
+    expect(screen.getByText('Nuqora money · Alex')).toBeInTheDocument()
   })
 
   it('opens non-dismissible language and theme settings before financial setup', async () => {

@@ -109,10 +109,30 @@ Detailed mode:
 
 ### Settings, backup, and local-first PWA
 
+- Default the public build to anonymous Free access.
+- Allow at most five non-archived financial events in Free. Existing or
+  imported over-limit events remain stored and continue to participate in the
+  calculation; another event cannot be created or restored until the active
+  count is below the limit.
+- Keep one calculation engine for Free and Full. Free uses the simple daily
+  check-in and hides detailed tracking plus advanced calculation settings.
+- Keep identity and entitlement state separate from the local financial
+  workspace. Settings includes an optional email-code flow and restores the
+  access session at startup when `VITE_ACCESS_API_URL` is configured. With no
+  configured access service, the app stays Anonymous Free and makes no access
+  request.
+- Keep the optional Node.js access API in a separate process and PostgreSQL
+  schema. It stores verified email identity, digested codes and sessions, and
+  entitlement state only; it has no financial-data endpoint.
+- Allow an operator on the server to grant or revoke time-bounded manual beta
+  Full access for a verified account. The workflow has no public admin route,
+  uses a separate PostgreSQL role, and records every mutation and reason in an
+  append-only audit table.
 - Provide English and Russian UI selection, light/dark theme, optional local
   display-name compatibility, and simple/detailed mode. The current Settings UI
-  does not expose display-name editing because the product does not visibly
-  address the user by name.
+  exposes simple/detailed selection only when the capability model allows
+  detailed tracking. It does not expose display-name editing because the
+  product does not visibly address the user by name.
 - Keep engine settings in a collapsed advanced card with a short explanation
   for every control. Active-target selection is not exposed there: the current
   target remains an internal calculation setting chosen from the user's goals.
@@ -143,6 +163,11 @@ History and Settings are global bottom sheets.
 
 ## Known implementation gaps
 
+- Full access cannot yet be activated on the public deployment: the email-code
+  backend, protected server sessions, and signed entitlement issuance exist,
+  but production PostgreSQL/SMTP/reverse-proxy deployment and client-side
+  offline token verification are not implemented. The server-side manual beta
+  grant command is ready once the access service is deployed.
 - `shouldAskForBalanceCorrection` is derived, but the UI does not yet show a
   dedicated stale-balance prompt.
 - Affordability derives `isPracticallyDangerous` and an affected checkpoint, but
@@ -156,7 +181,8 @@ History and Settings are global bottom sheets.
 
 ## Explicitly excluded
 
-- bank connections, server sync, authentication, or cloud backup;
+- bank connections, server sync, required authentication for core use, or cloud
+  backup;
 - semi-monthly/custom recurrence templates;
 - push notifications, bots, payments, or native apps;
 - custom accent themes;

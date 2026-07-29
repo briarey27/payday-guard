@@ -2,6 +2,10 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import {
+  ANONYMOUS_ACCESS_STATE,
+  useAccessStore,
+} from '@/app/access/access-store'
 import type { AppStore } from '@/app/state/app-store.types'
 import { DEFAULT_SETTINGS } from '@/domain/constants'
 import { calculateFinancialSnapshot } from '@/domain/engine/calculation-engine'
@@ -104,6 +108,7 @@ function renderEvents(locale: 'en' | 'ru' = 'en') {
 describe('EventsScreen', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    useAccessStore.setState(ANONYMOUS_ACCESS_STATE, true)
     store.financialCheckpoints = []
     store.checkpointOccurrenceResolutions = []
     store.settings = DEFAULT_SETTINGS
@@ -188,6 +193,19 @@ describe('EventsScreen', () => {
       recurrence: 'monthly',
       title: 'Salary',
     })
+  })
+
+  it('disables event creation and explains the Free limit at five active events', () => {
+    store.financialCheckpoints = Array.from({ length: 5 }, (_, index) => ({
+      ...rent,
+      id: `event-${index}`,
+      title: `Event ${index}`,
+    }))
+
+    renderEvents()
+
+    expect(screen.getByRole('button', { name: 'Add event' })).toBeDisabled()
+    expect(screen.getByText(/Free access supports up to 5 active events/)).toBeVisible()
   })
 
   it('creates a savings goal with an existing saved amount', async () => {

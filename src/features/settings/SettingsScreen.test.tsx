@@ -1,9 +1,13 @@
 import type { ComponentProps } from 'react'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import {
+  ANONYMOUS_ACCESS_STATE,
+  useAccessStore,
+} from '@/app/access/access-store'
 import type { AppStore } from '@/app/state/app-store.types'
 import { DEFAULT_SETTINGS } from '@/domain/constants'
 import { SettingsScreen } from '@/features/settings/SettingsScreen'
@@ -75,6 +79,12 @@ function renderSettingsScreen(props: ComponentProps<typeof SettingsScreen> = {})
 describe('SettingsScreen backup panel', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    useAccessStore.setState({
+      ...ANONYMOUS_ACCESS_STATE,
+      entitlementStatus: 'active',
+      identityStatus: 'authenticated',
+      tier: 'full',
+    }, true)
     exportBackupJson.mockResolvedValue('{"version":3}')
     exportCsv.mockResolvedValue('\uFEFF"Record type"\r\n')
     importBackupJson.mockResolvedValue(undefined)
@@ -212,6 +222,17 @@ describe('SettingsScreen backup panel', () => {
     expect(screen.getByText('Amount the calculation always keeps outside everyday spending.')).toBeVisible()
     expect(screen.getByText('Shows a warning when the calculated daily limit falls below this amount.')).toBeVisible()
     expect(screen.queryByLabelText('Active planning target')).not.toBeInTheDocument()
+  })
+
+  it('hides detailed tracking and advanced calculation settings for Free', () => {
+    useAccessStore.setState(ANONYMOUS_ACCESS_STATE, true)
+
+    renderSettingsScreen()
+
+    expect(screen.queryByRole('radio', { name: /Detailed/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('Additional settings')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Language')).toBeVisible()
+    expect(screen.getByText('Dark')).toBeVisible()
   })
 
   it('shows only language and theme during onboarding and continues after saving', async () => {

@@ -1,7 +1,9 @@
 import { type FormEvent, useMemo, useState } from 'react'
 
+import { accessStoreSelectors, useAccessStore } from '@/app/access/access-store'
 import { useAppStore } from '@/app/state/app-store'
 import { appStoreSelectors } from '@/app/state/app-store.selectors'
+import { getActiveFinancialEventCount } from '@/domain/access'
 import { calculateDebtProjection } from '@/domain/debt-analysis'
 import { getGoalContributionProgress, isSavingsGoal } from '@/domain/goal-contributions'
 import type {
@@ -127,6 +129,7 @@ function getAmountTone(checkpoint: FinancialCheckpoint): TypographyTone {
 }
 
 export function EventsScreen() {
+  const capabilities = useAccessStore(accessStoreSelectors.capabilities)
   const checkpoints = useAppStore(appStoreSelectors.financialCheckpoints)
   const settings = useAppStore(appStoreSelectors.settings)
   const snapshot = useAppStore(appStoreSelectors.snapshot)
@@ -143,6 +146,9 @@ export function EventsScreen() {
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof EventDraft, boolean>>>({})
   const [isEditorOpen, setIsEditorOpen] = useState(false)
   const [notice, setNotice] = useState<TransientNoticeState | null>(null)
+  const activeEventCount = getActiveFinancialEventCount(checkpoints)
+  const isAtActiveEventLimit = capabilities.activeFinancialEventLimit !== null &&
+    activeEventCount >= capabilities.activeFinancialEventLimit
 
   const sortedCheckpoints = useMemo(
     () => [...checkpoints].sort((left, right) => (
@@ -166,6 +172,16 @@ export function EventsScreen() {
   )
 
   function openCreate() {
+    if (isAtActiveEventLimit) {
+      setNotice({
+        message: t('events.freeLimitReached', {
+          limit: capabilities.activeFinancialEventLimit ?? activeEventCount,
+        }),
+        role: 'status',
+      })
+      return
+    }
+
     setEditingId(null)
     setDraft(EMPTY_DRAFT)
     setFieldErrors({})
@@ -303,6 +319,16 @@ export function EventsScreen() {
       await updateCheckpoint({ ...input, id: existing.id, status: existing.status })
       setNotice({ message: t('events.updated'), role: 'status' })
     } else {
+      if (isAtActiveEventLimit) {
+        setNotice({
+          message: t('events.freeLimitReached', {
+            limit: capabilities.activeFinancialEventLimit ?? activeEventCount,
+          }),
+          role: 'status',
+        })
+        return
+      }
+
       await addCheckpoint(input)
       setNotice({ message: t('events.created'), role: 'status' })
     }
@@ -540,10 +566,20 @@ export function EventsScreen() {
 
   return (
     <Screen contentClassName={styles.eventsLayout}>
-      <Button fullWidth size="lg" variant="accent" onClick={openCreate}>
+      <Button disabled={isAtActiveEventLimit} fullWidth size="lg" variant="accent" onClick={openCreate}>
         <Typography as="span" size="label" weight="semibold">{t('events.add')}</Typography>
         <Icon name="plus" size="md" />
       </Button>
+
+      {isAtActiveEventLimit ? (
+        <Notice role="note">
+          <Typography as="p" size="caption">
+            {t('events.freeLimitReached', {
+              limit: capabilities.activeFinancialEventLimit ?? activeEventCount,
+            })}
+          </Typography>
+        </Notice>
+      ) : null}
 
       <Surface as="section" className={styles.monthSummary} tone="accent">
         <Stack gap="xs">
@@ -723,8 +759,18 @@ export function EventsScreen() {
             <>
               <Divider />
               <Stack gap="sm">
+                {editingCheckpoint.status === 'archived' && isAtActiveEventLimit ? (
+                  <Notice role="note">
+                    <Typography as="p" size="caption">
+                      {t('events.freeRestoreLimitReached')}
+                    </Typography>
+                  </Notice>
+                ) : null}
                 <Button
-                  disabled={isSaving}
+                  disabled={
+                    isSaving ||
+                    (editingCheckpoint.status === 'archived' && isAtActiveEventLimit)
+                  }
                   fullWidth
                   variant="ghost"
                   onClick={() => void setArchived(

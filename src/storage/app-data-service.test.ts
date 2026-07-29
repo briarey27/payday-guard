@@ -169,6 +169,7 @@ vi.mock('@/storage/repositories', () => ({
 
 import {
   addCheckpointAndRecalculate,
+  ActiveFinancialEventLimitError,
   addCashMovementAndRecalculate,
   addOptionalExpenseAndRecalculate,
   loadAppData,
@@ -177,6 +178,7 @@ import {
   resolveCheckpointOccurrenceAndRecalculate,
   resolveGoalContributionAndRecalculate,
   saveDailyCheckInAndRecalculate,
+  updateCheckpointAndRecalculate,
   undoLastHistoryActionAndRecalculate,
 } from '@/storage/app-data-service'
 
@@ -379,6 +381,94 @@ describe('app data reset service', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('blocks a sixth active event for Free without removing existing data', async () => {
+    repositoryData.financialCheckpoints = Array.from({ length: 5 }, (_, index) => ({
+      id: `event-${index}`,
+      title: `Event ${index}`,
+      kind: 'custom',
+      effect: 'outflow',
+      amount: 10,
+      date: `2026-06-${String(index + 10).padStart(2, '0')}`,
+      recurrence: 'none',
+      status: 'planned',
+      createdAt: '2026-06-07T08:00:00.000Z',
+      updatedAt: '2026-06-07T08:00:00.000Z',
+    }))
+
+    await expect(addCheckpointAndRecalculate({
+      title: 'Sixth event',
+      kind: 'custom',
+      effect: 'outflow',
+      amount: 10,
+      date: '2026-06-20',
+      recurrence: 'none',
+    }, '2026-06-07')).rejects.toBeInstanceOf(ActiveFinancialEventLimitError)
+
+    expect(repositoryData.financialCheckpoints).toHaveLength(5)
+  })
+
+  it('allows Full to create events beyond the Free limit', async () => {
+    repositoryData.financialCheckpoints = Array.from({ length: 5 }, (_, index) => ({
+      id: `event-${index}`,
+      title: `Event ${index}`,
+      kind: 'custom',
+      effect: 'outflow',
+      amount: 10,
+      date: `2026-06-${String(index + 10).padStart(2, '0')}`,
+      recurrence: 'none',
+      status: 'planned',
+      createdAt: '2026-06-07T08:00:00.000Z',
+      updatedAt: '2026-06-07T08:00:00.000Z',
+    }))
+
+    await addCheckpointAndRecalculate({
+      title: 'Sixth event',
+      kind: 'custom',
+      effect: 'outflow',
+      amount: 10,
+      date: '2026-06-20',
+      recurrence: 'none',
+    }, '2026-06-07', 'full')
+
+    expect(repositoryData.financialCheckpoints).toHaveLength(6)
+  })
+
+  it('blocks restoring an archived event when Free is at the limit', async () => {
+    repositoryData.financialCheckpoints = [
+      ...Array.from({ length: 5 }, (_, index) => ({
+        id: `event-${index}`,
+        title: `Event ${index}`,
+        kind: 'custom' as const,
+        effect: 'outflow' as const,
+        amount: 10,
+        date: `2026-06-${String(index + 10).padStart(2, '0')}`,
+        recurrence: 'none' as const,
+        status: 'planned' as const,
+        createdAt: '2026-06-07T08:00:00.000Z',
+        updatedAt: '2026-06-07T08:00:00.000Z',
+      })),
+      {
+        id: 'archived-event',
+        title: 'Archived event',
+        kind: 'custom',
+        effect: 'outflow',
+        amount: 10,
+        date: '2026-06-21',
+        recurrence: 'none',
+        status: 'archived',
+        createdAt: '2026-06-07T08:00:00.000Z',
+        updatedAt: '2026-06-07T08:00:00.000Z',
+      },
+    ]
+
+    await expect(updateCheckpointAndRecalculate({
+      ...repositoryData.financialCheckpoints[5],
+      status: 'planned',
+    }, '2026-06-07')).rejects.toBeInstanceOf(ActiveFinancialEventLimitError)
+
+    expect(repositoryData.financialCheckpoints[5]?.status).toBe('archived')
   })
 
   it('replaces the daily check-in while preserving the original limit snapshot', async () => {

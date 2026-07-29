@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
 
+import { accessStoreSelectors, useAccessStore } from '@/app/access/access-store'
 import { useAppStore } from '@/app/state/app-store'
 import { appStoreSelectors } from '@/app/state/app-store.selectors'
 import {
@@ -57,6 +58,10 @@ export function useTodayScreenController() {
   const errorMessage = useAppStore(appStoreSelectors.errorMessage)
   const snapshot = useAppStore(appStoreSelectors.snapshot)
   const settings = useAppStore(appStoreSelectors.settings)
+  const capabilities = useAccessStore(accessStoreSelectors.capabilities)
+  const calculationMode = capabilities.canUseDetailedTracking
+    ? settings?.calculationMode ?? 'simple'
+    : 'simple'
   const checkpoints = useAppStore(appStoreSelectors.financialCheckpoints)
   const dailyCheckIns = useAppStore(appStoreSelectors.dailyCheckIns)
   const optionalExpenses = useAppStore(appStoreSelectors.optionalExpenses)
@@ -515,7 +520,7 @@ export function useTodayScreenController() {
     }
 
     const defaultCategory = categories.find((category) => category.id === 'other')
-    const isDetailed = settings?.calculationMode === 'detailed'
+    const isDetailed = calculationMode === 'detailed'
 
     await addOptionalExpense({
       amount: affordabilityResult.amount,
@@ -536,6 +541,7 @@ export function useTodayScreenController() {
     affordabilityResult,
     appStatus,
     boundaryCheckpoint,
+    calculationMode,
     cashMovementForm: {
       amount: cashMovementAmount,
       amountInvalid: validationErrors.cashMovementAmount ?? false,

@@ -63,10 +63,10 @@ export function WelcomeIntro({ body, startLabel, title, onStart }: WelcomeIntroP
         <div aria-hidden="true" className={styles.markWrap}>
           <span className={styles.orbit} />
           <span className={styles.orbitMarker} />
-          <Typography as="span" className={styles.mark} size="title" tone="inverse" weight="bold">PG</Typography>
+          <Typography as="span" className={styles.mark} size="title" tone="inverse" weight="bold">NM</Typography>
         </div>
         <div className={styles.copy}>
-          <Typography caps size="caption" tone="inverse" weight="semibold">Payday Guard</Typography>
+          <Typography caps size="caption" tone="inverse" weight="semibold">Nuqora money</Typography>
           <Typography as="h1" id={titleId} size="display" tone="inverse" weight="bold">{title}</Typography>
           <Typography className={styles.body} size="label" tone="inverse">{body}</Typography>
         </div>

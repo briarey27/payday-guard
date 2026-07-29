@@ -2,13 +2,20 @@
 
 ## Product architecture
 
-Payday Guard is a local-first, client-only PWA:
+Payday Guard is a local-first PWA:
 
-- no backend, authentication, bank integration, or server sync;
+- no production backend, bank integration, or server sync is connected yet;
 - no network call is required for core usage after the app shell is cached;
 - all financial source data lives in IndexedDB;
 - derived calculations are rebuilt from source records rather than persisted as
   a second financial truth.
+
+The public-beta access model is implemented without moving financial data to a
+server. Free/Full capabilities are derived centrally and are separate from the
+calculation engine. An optional client is disabled unless
+`VITE_ACCESS_API_URL` is configured. The repository includes its separate
+Node.js access API, which stores only verified login and entitlement data. See
+[Access tiers and entitlements](./access-tiers-and-entitlements.md).
 
 `AppShell` owns one mobile workspace. Dashboard, Forecast, and Events remain
 mounted in a native horizontal CSS scroll-snap track. Header tabs can select a
@@ -29,7 +36,10 @@ rule.
 - React Router (one catch-all application shell)
 - Zustand
 - Dexie
-- Zod for backup validation and migration defaults
+- Zod for backup and access-response validation plus migration defaults
+- Node.js 24 LTS and Fastify for the optional access API
+- PostgreSQL with `pg` pooling for identity, session, and entitlement records
+- Nodemailer over SMTP and `jose` Ed25519 entitlement tokens
 - Vitest and Testing Library
 - Playwright for explicit end-to-end verification
 
@@ -47,6 +57,10 @@ src/
   features/   today, forecast, events, history, settings, and guidance
   shared/     UI primitives, localization, icons, and generic utilities
   styles/     global styles and design tokens
+server/
+  access/     OTP, session, email, entitlement, and PostgreSQL adapters
+  migrations/ versioned access-database schema
+  scripts/    migration entry points
 ```
 
 Rules:
@@ -57,6 +71,41 @@ Rules:
 - React components do not duplicate daily-limit, risk, affordability,
   correction, goal-contribution, or debt calculations;
 - shared presentation rules belong to [the UI system](./ui-system.md).
+
+## Optional access API
+
+`src/app/access/` owns the client-side identity and entitlement boundary:
+
+- a strict, versioned email-code/session API contract;
+- a separate in-memory access store with Anonymous Free as its initial state;
+- startup session restoration when an API URL is configured;
+- capability derivation that enables Full only for an active or grace Full
+  entitlement.
+
+The API base URL is the public Vite build-time variable
+`VITE_ACCESS_API_URL`; it is not a secret. No API key, signing key, email
+credential, or database credential may use a `VITE_*` variable because Vite
+embeds those values in the browser bundle.
+
+The browser sends credentialed requests to `/v1/auth/email/code`,
+`/v1/auth/email/verify`, `/v1/auth/session`, and `/v1/auth/sign-out`. The server
+contract and remaining security requirements are owned by
+[Access tiers and entitlements](./access-tiers-and-entitlements.md).
+
+The server uses HMAC-digested OTP/session material, an exact PWA origin,
+host-only Secure HttpOnly cookies, short PostgreSQL transactions, bounded
+connection pooling, purpose-specific rate limits, and Ed25519-signed
+entitlement JWTs. Operational setup belongs to
+[the access API guide](../server/README.md).
+
+Manual beta Full access uses a compiled CLI command run over SSH, not an HTTP
+admin endpoint. Its PostgreSQL URL belongs to a separate operator role and must
+not be loaded into the API process. The command requires a verified account,
+future expiry, operator identifier, and reason. It takes an email-scoped
+transaction lock,
+changes the entitlement, and appends the before/after audit record in one short
+transaction. It can extend but not shorten an active manual beta grant and
+cannot revoke active payment or support entitlements.
 
 ## Calculation API
 

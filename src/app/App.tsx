@@ -1,4 +1,4 @@
-import { RouterProvider } from 'react-router-dom'
+import { RouterProvider } from 'react-router/dom'
 import { useEffect, useMemo, useState } from 'react'
 
 import { useAppStore } from '@/app/state/app-store'

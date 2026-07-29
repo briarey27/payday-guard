@@ -55,7 +55,7 @@ export function TodayScreen() {
   return (
     <Screen contentClassName={styles.todayLayout}>
       <TodayHero
-        calculationMode={controller.settings.calculationMode}
+        calculationMode={controller.calculationMode}
         i18n={controller.i18n}
         planIssue={controller.planIssue}
         snapshot={controller.snapshot}
@@ -71,7 +71,7 @@ export function TodayScreen() {
           />
         </aside>
       ) : null}
-      {controller.settings.calculationMode === 'detailed' ? (
+      {controller.calculationMode === 'detailed' ? (
         <>
           <DetailedExpenseForm
             expenseForm={controller.detailedExpenseForm}

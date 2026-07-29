@@ -40,6 +40,7 @@ owner documents above before it changes application behavior.
 | Landing-page message, content, SEO, and install journey | [Landing and SEO brief](./landing-and-seo-brief.md) |
 | Optional identity, purchase recovery, billing, and regions | [Identity, billing, and regions](./identity-billing-and-regions.md) |
 | First-customer acquisition, experiments, and metrics | [Acquisition and metrics](./acquisition-and-metrics.md) |
+| Free/Full capabilities, identity, and offline entitlement | [Access tiers and entitlements](./access-tiers-and-entitlements.md) |
 
 ## Conflict rule
 

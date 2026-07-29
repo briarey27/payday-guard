@@ -13,12 +13,14 @@ interface SettingsPreferencesFormProps {
   i18n: SettingsScreenController['i18n']
   onboarding?: boolean
   settingsForm: SettingsScreenController['settingsForm']
+  showCalculationMode?: boolean
 }
 
 export function SettingsPreferencesForm({
   i18n,
   onboarding = false,
   settingsForm,
+  showCalculationMode = true,
 }: SettingsPreferencesFormProps) {
   const { t } = i18n
   const draft = settingsForm.draft
@@ -65,7 +67,7 @@ export function SettingsPreferencesForm({
         ))}
       </RadioGroup>
 
-      {onboarding ? null : (
+      {onboarding || !showCalculationMode ? null : (
         <RadioGroup legend={t('settings.calculationMode.label')}>
           <Radio
             checked={draft.calculationMode === 'simple'}

@@ -1,3 +1,5 @@
+import { accessStoreSelectors, useAccessStore } from '@/app/access/access-store'
+import { SettingsAccessPanel } from '@/features/settings/components/SettingsAccessPanel'
 import { SettingsBackupPanel } from '@/features/settings/components/SettingsBackupPanel'
 import { SettingsFeedback } from '@/features/settings/components/SettingsFeedback'
 import { SettingsPreferencesForm } from '@/features/settings/components/SettingsPreferencesForm'
@@ -21,6 +23,7 @@ export function SettingsScreen({
   onPreferencesSaved,
 }: SettingsScreenProps) {
   const controller = useSettingsScreenController({ onPreferencesSaved })
+  const capabilities = useAccessStore(accessStoreSelectors.capabilities)
   const { t } = controller.i18n
 
   if (!controller.settings) {
@@ -34,6 +37,7 @@ export function SettingsScreen({
           i18n={controller.i18n}
           onboarding
           settingsForm={controller.settingsForm}
+          showCalculationMode={capabilities.canUseDetailedTracking}
         />
         <SettingsFeedback
           dismissNotice={controller.dismissNotice}
@@ -45,19 +49,26 @@ export function SettingsScreen({
 
   return (
     <Stack gap="md">
-      <SettingsPreferencesForm i18n={controller.i18n} settingsForm={controller.settingsForm} />
-      <Card padding="none" tone="soft">
-        <details className={styles.advancedSettings}>
-          <Typography as="summary" className={styles.advancedSummary}>
-            <span className={styles.advancedSummaryCopy}>
-              <Typography as="strong" weight="semibold">{t('settings.advanced.title')}</Typography>
-              <Typography as="small" size="caption" tone="muted">{t('settings.advanced.description')}</Typography>
-            </span>
-            <Icon className={styles.advancedChevron} name="chevron-down" />
-          </Typography>
-          <SettingsRulesForm i18n={controller.i18n} settingsForm={controller.settingsForm} />
-        </details>
-      </Card>
+      <SettingsPreferencesForm
+        i18n={controller.i18n}
+        settingsForm={controller.settingsForm}
+        showCalculationMode={capabilities.canUseDetailedTracking}
+      />
+      <SettingsAccessPanel />
+      {capabilities.canConfigureAdvancedRules ? (
+        <Card padding="none" tone="soft">
+          <details className={styles.advancedSettings}>
+            <Typography as="summary" className={styles.advancedSummary}>
+              <span className={styles.advancedSummaryCopy}>
+                <Typography as="strong" weight="semibold">{t('settings.advanced.title')}</Typography>
+                <Typography as="small" size="caption" tone="muted">{t('settings.advanced.description')}</Typography>
+              </span>
+              <Icon className={styles.advancedChevron} name="chevron-down" />
+            </Typography>
+            <SettingsRulesForm i18n={controller.i18n} settingsForm={controller.settingsForm} />
+          </details>
+        </Card>
+      ) : null}
       <SettingsBackupPanel backup={controller.backup} i18n={controller.i18n} />
       <SettingsResetPanel i18n={controller.i18n} isSaving={controller.isSaving} reset={controller.reset} />
       <SettingsFeedback

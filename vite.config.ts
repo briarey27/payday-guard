@@ -16,8 +16,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['assets/icons/favicon.svg'],
       manifest: {
-        name: 'Payday Guard',
-        short_name: 'Payday Guard',
+        name: 'Nuqora money',
+        short_name: 'Nuqora money',
         description: 'Offline-first paycheck budgeting focused on safe-to-spend today.',
         theme_color: PWA_COLORS.theme,
         background_color: PWA_COLORS.background,

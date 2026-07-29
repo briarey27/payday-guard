@@ -5,6 +5,7 @@ node_modules/
 # Build output
 dist/
 dist-ssr/
+dist-server/
 .vite/
 
 # Test and coverage artifacts
@@ -24,6 +25,7 @@ yarn-error.log*
 .env
 .env.*
 !.env.example
+!.env.operator.example
 
 # Tool caches
 *.tsbuildinfo

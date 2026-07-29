@@ -1,5 +1,10 @@
 import { createFinancialPlan, simulatePurchase } from '@/domain/engine/calculation-engine'
 import type { AffordabilityResult, CalculationSnapshot } from '@/domain/engine/calculation-engine'
+import {
+  canActivateFinancialEvent,
+  FREE_ACTIVE_FINANCIAL_EVENT_LIMIT,
+  type AccessTier,
+} from '@/domain/access'
 import type {
   BalanceCorrection,
   BalanceCorrectionReason,
@@ -47,6 +52,16 @@ import { guidanceProgressId } from '@/shared/guidance'
 
 export interface AppDataWithPlan extends AppDataSnapshot {
   snapshot: CalculationSnapshot
+}
+
+export class ActiveFinancialEventLimitError extends Error {
+  readonly code = 'active_financial_event_limit'
+  readonly limit = FREE_ACTIVE_FINANCIAL_EVENT_LIMIT
+
+  constructor() {
+    super(`Free access supports up to ${FREE_ACTIVE_FINANCIAL_EVENT_LIMIT} active events.`)
+    this.name = 'ActiveFinancialEventLimitError'
+  }
 }
 
 export interface RecordGuidanceProgressInput {
@@ -490,19 +505,38 @@ export async function loadAppDataWithPlan(referenceDate = todayKey()): Promise<A
 export async function addCheckpointAndRecalculate(
   input: CreateCheckpointInput,
   referenceDate = todayKey(),
+  accessTier: AccessTier = 'free',
 ): Promise<AppDataWithPlan> {
-  return writeAndReload(() => repositories.financialCheckpoints.put(buildCheckpointRecord(input)), referenceDate)
+  return withLoadedDataAndReload(async (data) => {
+    if (
+      input.status !== 'archived' &&
+      !canActivateFinancialEvent(data.financialCheckpoints, accessTier)
+    ) {
+      throw new ActiveFinancialEventLimitError()
+    }
+
+    await repositories.financialCheckpoints.put(buildCheckpointRecord(input))
+  }, referenceDate)
 }
 
 export async function updateCheckpointAndRecalculate(
   input: UpdateCheckpointInput,
   referenceDate = todayKey(),
+  accessTier: AccessTier = 'free',
 ): Promise<AppDataWithPlan> {
-  return writeAndReload(async () => {
-    const current = await repositories.financialCheckpoints.get(input.id)
+  return withLoadedDataAndReload(async (data) => {
+    const current = data.financialCheckpoints.find((checkpoint) => checkpoint.id === input.id)
 
     if (!current) {
       throw new Error('Checkpoint was not found.')
+    }
+
+    if (
+      current.status === 'archived' &&
+      input.status !== 'archived' &&
+      !canActivateFinancialEvent(data.financialCheckpoints, accessTier, current.id)
+    ) {
+      throw new ActiveFinancialEventLimitError()
     }
 
     await repositories.financialCheckpoints.put(buildUpdatedCheckpointRecord(current, input))

@@ -15,6 +15,7 @@ import {
   SettingsScreen,
   TodayScreen,
 } from '@/app/lazy-screens'
+import { useAccessSessionBootstrap } from '@/app/access/useAccessSessionBootstrap'
 import { useAppStore } from '@/app/state/app-store'
 import { appStoreSelectors } from '@/app/state/app-store.selectors'
 import { useI18n } from '@/shared/i18n/useI18n'
@@ -94,6 +95,7 @@ function getScreenProgress(viewport: HTMLElement) {
 }
 
 export function AppShell() {
+  useAccessSessionBootstrap()
   const initialize = useAppStore(appStoreSelectors.initialize)
   const status = useAppStore(appStoreSelectors.status)
   const actionErrorMessage = useAppStore(appStoreSelectors.actionErrorMessage)

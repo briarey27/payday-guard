@@ -23,6 +23,8 @@ short daily check-in, and optional exact purchases.
   tracking modes.
 - Local Dexie/IndexedDB storage with no seeded financial records.
 - Restorable JSON backup, read-only CSV export, and offline PWA build output.
+- Optional Node.js access API for email-code identity and Full entitlements;
+  financial workspace data remains local.
 
 ## Implemented stack
 
@@ -30,6 +32,8 @@ short daily check-in, and optional exact purchases.
 - Vite and vite-plugin-pwa
 - React Router and Zustand
 - Dexie and Zod
+- Node.js 24, Fastify, PostgreSQL, Nodemailer, and JOSE for the optional access
+  service
 - Vitest and Playwright
 
 ## Commands
@@ -42,6 +46,19 @@ pnpm typecheck
 pnpm test
 pnpm build
 ```
+
+Access API development and build commands:
+
+```bash
+pnpm server:migrate:dev
+pnpm server:dev
+pnpm server:beta:dev --help
+pnpm server:build
+pnpm server:start
+```
+
+See [the access API guide](server/README.md) before configuring PostgreSQL,
+SMTP, cookies, signing keys, or a reverse proxy.
 
 End-to-end tests are intentionally outside the normal verification path. Run
 them only when that verification is explicitly needed:

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 
+import { useAccessStore } from '@/app/access/access-store'
 import type {
   AppStore,
   AppStoreState,
@@ -144,7 +145,11 @@ export const useAppStore = create<AppStore>((set) => {
       }
     },
     addCheckpoint: async (input) => {
-      await runMutation(() => addCheckpointAndRecalculate(input), {
+      await runMutation(() => addCheckpointAndRecalculate(
+        input,
+        todayKey(),
+        useAccessStore.getState().tier,
+      ), {
         before: { isSaving: true },
         errorFallbackMessage: 'Unknown checkpoint save error',
         onError: { isSaving: false },
@@ -152,7 +157,11 @@ export const useAppStore = create<AppStore>((set) => {
       })
     },
     updateCheckpoint: async (input) => {
-      await runMutation(() => updateCheckpointAndRecalculate(input), {
+      await runMutation(() => updateCheckpointAndRecalculate(
+        input,
+        todayKey(),
+        useAccessStore.getState().tier,
+      ), {
         errorFallbackMessage: 'Unknown checkpoint update error',
         onSuccess: { affordabilityResult: null },
       })

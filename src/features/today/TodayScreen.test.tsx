@@ -1,8 +1,12 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import {
+  ANONYMOUS_ACCESS_STATE,
+  useAccessStore,
+} from '@/app/access/access-store'
 import type { AppStore } from '@/app/state/app-store.types'
 import { DEFAULT_SETTINGS, SYSTEM_CATEGORIES } from '@/domain/constants'
 import type { CalculationSnapshot } from '@/domain/engine/calculation-engine'
@@ -117,6 +121,7 @@ function renderTodayScreen() {
 describe('TodayScreen setup', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    useAccessStore.setState(ANONYMOUS_ACCESS_STATE, true)
     store.dailyCheckIns = []
     store.snapshot = setupSnapshot
     addBalanceCorrection.mockResolvedValue(undefined)
@@ -239,6 +244,7 @@ describe('TodayScreen setup', () => {
 describe('TodayScreen daily check-in', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    useAccessStore.setState(ANONYMOUS_ACCESS_STATE, true)
     saveDailyCheckIn.mockResolvedValue(undefined)
     addCashMovement.mockResolvedValue(undefined)
     addOptionalExpense.mockResolvedValue(undefined)
@@ -474,6 +480,11 @@ describe('TodayScreen daily check-in', () => {
 
   it('replaces the check-in with quick categorized expense entry in detailed mode', async () => {
     const user = userEvent.setup()
+    useAccessStore.setState({
+      entitlementStatus: 'active',
+      identityStatus: 'authenticated',
+      tier: 'full',
+    })
     store.settings = { ...DEFAULT_SETTINGS, calculationMode: 'detailed' }
     store.snapshot = {
       ...store.snapshot!,

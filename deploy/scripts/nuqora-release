@@ -1,0 +1,277 @@
+#!/usr/bin/env bash
+
+set -Eeuo pipefail
+umask 022
+
+readonly REPOSITORY=/srv/nuqora/repository
+readonly BUILDS_ROOT=/srv/nuqora/builds
+readonly RELEASES_ROOT=/srv/nuqora/releases
+readonly ACCESS_LINK=/srv/nuqora/access/current
+readonly LANDING_LINK=/srv/nuqora/landing/current
+readonly MONEY_LINK=/srv/nuqora/money/current
+readonly DEPLOY_USER=nuqora-deploy
+readonly ACCESS_API_URL=https://api.nuqora.app
+readonly GRANTS_FILE=/etc/nuqora/grants.sql
+
+log() {
+  printf '[nuqora-release] %s\n' "$*"
+}
+
+fail() {
+  printf '[nuqora-release] ERROR: %s\n' "$*" >&2
+  exit 1
+}
+
+require_command() {
+  command -v "$1" >/dev/null 2>&1 || fail "Required command is missing: $1"
+}
+
+run_as_deploy() {
+  runuser -u "$DEPLOY_USER" -- env \
+    HOME="$DEPLOY_HOME" \
+    PATH="$PATH" \
+    "$@"
+}
+
+run_in_build_directory() {
+  local directory=$1
+  shift
+
+  run_as_deploy /bin/bash -c \
+    'cd "$1" && shift && exec "$@"' \
+    nuqora-build "$directory" "$@"
+}
+
+current_target() {
+  readlink -f "$1" 2>/dev/null || true
+}
+
+replace_symlink() {
+  local target=$1
+  local link=$2
+  local temporary_link="${link}.next.$$"
+
+  ln -s "$target" "$temporary_link"
+  mv -Tf "$temporary_link" "$link"
+}
+
+restore_symlink() {
+  local target=$1
+  local link=$2
+
+  if [[ -n "$target" ]]; then
+    replace_symlink "$target" "$link"
+  else
+    rm -f -- "$link"
+  fi
+}
+
+wait_for_api() {
+  local attempt
+
+  for attempt in {1..30}; do
+    if curl \
+      --fail \
+      --silent \
+      --show-error \
+      --max-time 5 \
+      http://127.0.0.1:3001/health/ready >/dev/null; then
+      return 0
+    fi
+
+    sleep 1
+  done
+
+  return 1
+}
+
+check_public_surface() {
+  curl \
+    --fail \
+    --silent \
+    --show-error \
+    --max-time 15 \
+    --output /dev/null \
+    "$1"
+}
+
+activation_started=false
+previous_access=''
+previous_landing=''
+previous_money=''
+
+rollback_on_exit() {
+  local exit_code=$?
+
+  trap - EXIT
+
+  if [[ $exit_code -ne 0 && "$activation_started" == true ]]; then
+    set +e
+    log 'Activation failed; restoring previous application symlinks.'
+    restore_symlink "$previous_access" "$ACCESS_LINK"
+    restore_symlink "$previous_landing" "$LANDING_LINK"
+    restore_symlink "$previous_money" "$MONEY_LINK"
+    systemctl restart nuqora-access.service
+    systemctl reload caddy
+    set -e
+    log 'Application symlinks were restored. Any applied database migration remains applied.'
+  fi
+
+  exit "$exit_code"
+}
+
+trap rollback_on_exit EXIT
+
+[[ ${EUID:-$(id -u)} -eq 0 ]] || fail 'Run this command as root.'
+[[ $# -eq 1 ]] || fail 'Usage: nuqora-release <40-character commit SHA>'
+
+commit=${1,,}
+[[ "$commit" =~ ^[0-9a-f]{40}$ ]] || fail 'Commit must be a full 40-character lowercase hexadecimal SHA.'
+
+for command in caddy cp curl cut find flock getent git install mv pnpm psql readlink runuser stat systemctl tar; do
+  require_command "$command"
+done
+
+id "$DEPLOY_USER" >/dev/null 2>&1 || fail "Missing operating-system user: $DEPLOY_USER"
+[[ -d "$REPOSITORY/.git" ]] || fail "Git checkout is missing: $REPOSITORY"
+[[ -f /etc/nuqora/migration.env ]] || fail 'Missing /etc/nuqora/migration.env.'
+[[ -f "$GRANTS_FILE" ]] || fail "Missing reviewed PostgreSQL grants file: $GRANTS_FILE"
+[[ $(stat -c %U "$GRANTS_FILE") == root ]] || fail "$GRANTS_FILE must be owned by root."
+[[ $(stat -c %a "$GRANTS_FILE") =~ ^(400|440|444|600|640|644)$ ]] || \
+  fail "$GRANTS_FILE must not be group- or world-writable."
+[[ -f /etc/caddy/Caddyfile ]] || fail 'Missing /etc/caddy/Caddyfile.'
+systemctl cat nuqora-access-migrate@.service >/dev/null 2>&1 || \
+  fail 'Install nuqora-access-migrate@.service before deploying.'
+
+DEPLOY_HOME=$(getent passwd "$DEPLOY_USER" | cut -d: -f6)
+readonly DEPLOY_HOME
+DEPLOY_GROUP=$(id -gn "$DEPLOY_USER")
+readonly DEPLOY_GROUP
+[[ -n "$DEPLOY_HOME" && -d "$DEPLOY_HOME" ]] || fail "Invalid home directory for $DEPLOY_USER."
+[[ -n "$DEPLOY_GROUP" ]] || fail "Invalid primary group for $DEPLOY_USER."
+
+exec 9>/run/lock/nuqora-release.lock
+flock -n 9 || fail 'Another Nuqora release is already running.'
+
+log "Fetching origin/main for commit $commit."
+run_as_deploy git -C "$REPOSITORY" fetch \
+  --force \
+  --prune \
+  origin \
+  '+refs/heads/main:refs/remotes/origin/main'
+
+run_as_deploy git -C "$REPOSITORY" cat-file -e "${commit}^{commit}" || \
+  fail "Commit does not exist after fetching origin/main: $commit"
+run_as_deploy git -C "$REPOSITORY" merge-base --is-ancestor \
+  "$commit" refs/remotes/origin/main || \
+  fail 'Only commits reachable from origin/main may be deployed.'
+
+release_id="$(date -u +%Y%m%dT%H%M%SZ)-${commit:0:12}"
+readonly release_id
+readonly build_directory="$BUILDS_ROOT/$release_id"
+readonly source_directory="$build_directory/source"
+readonly access_stage="$build_directory/access"
+readonly release_directory="$RELEASES_ROOT/$release_id"
+
+[[ ! -e "$build_directory" ]] || fail "Build directory already exists: $build_directory"
+[[ ! -e "$release_directory" ]] || fail "Release directory already exists: $release_directory"
+
+install -d -m 0755 -o "$DEPLOY_USER" -g "$DEPLOY_GROUP" "$BUILDS_ROOT"
+install -d -m 0755 -o "$DEPLOY_USER" -g "$DEPLOY_GROUP" "$build_directory" "$source_directory"
+
+log "Exporting immutable source for release $release_id."
+run_as_deploy git -C "$REPOSITORY" archive \
+  --format=tar \
+  --output="$build_directory/source.tar" \
+  "$commit"
+run_as_deploy tar -xf "$build_directory/source.tar" -C "$source_directory"
+rm -f -- "$build_directory/source.tar"
+
+log 'Installing locked dependencies and running repository checks.'
+run_in_build_directory "$source_directory" pnpm install --frozen-lockfile
+run_in_build_directory "$source_directory" pnpm test
+run_in_build_directory "$source_directory" pnpm lint
+run_in_build_directory "$source_directory" pnpm typecheck
+run_as_deploy env VITE_ACCESS_API_URL="$ACCESS_API_URL" \
+  /bin/bash -c 'cd "$1" && exec pnpm build' nuqora-build "$source_directory"
+
+[[ -d "$source_directory/dist" ]] || fail 'Client build did not create dist/.'
+[[ -d "$source_directory/dist-landing" ]] || fail 'Landing build did not create dist-landing/.'
+[[ -d "$source_directory/dist-server" ]] || fail 'Server build did not create dist-server/.'
+
+log 'Preparing locked production dependencies.'
+run_as_deploy install -d -m 0755 "$access_stage"
+run_as_deploy cp -a \
+  "$source_directory/dist-server" \
+  "$source_directory/package.json" \
+  "$source_directory/pnpm-lock.yaml" \
+  "$access_stage/"
+run_as_deploy install -d -m 0755 "$access_stage/server"
+run_as_deploy cp -a "$source_directory/server/migrations" "$access_stage/server/"
+run_in_build_directory "$access_stage" pnpm install \
+  --prod \
+  --frozen-lockfile \
+  --ignore-scripts
+
+log "Assembling read-only release $release_directory."
+install -d -m 0755 \
+  "$release_directory/access" \
+  "$release_directory/landing" \
+  "$release_directory/money"
+cp -a "$access_stage/." "$release_directory/access/"
+cp -a "$source_directory/dist-landing/." "$release_directory/landing/"
+cp -a "$source_directory/dist/." "$release_directory/money/"
+
+printf 'commit=%s\nrelease_id=%s\ncreated_at=%s\n' \
+  "$commit" \
+  "$release_id" \
+  "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  >"$release_directory/RELEASE"
+
+chown -R root:root "$release_directory"
+chmod -R a-w "$release_directory"
+find "$release_directory" -type d -exec chmod a+rx {} +
+find "$release_directory" -type f -exec chmod a+r {} +
+
+log 'Running forward-only database migrations from the new release.'
+systemctl reset-failed "nuqora-access-migrate@${release_id}.service" >/dev/null 2>&1 || true
+systemctl start "nuqora-access-migrate@${release_id}.service"
+
+log 'Reapplying least-privilege PostgreSQL grants.'
+runuser -u postgres -- psql \
+  --dbname=nuqora_access \
+  --set=ON_ERROR_STOP=1 \
+  --file="$GRANTS_FILE"
+
+caddy validate --config /etc/caddy/Caddyfile
+
+previous_access=$(current_target "$ACCESS_LINK")
+previous_landing=$(current_target "$LANDING_LINK")
+previous_money=$(current_target "$MONEY_LINK")
+activation_started=true
+
+log 'Activating the access API release.'
+replace_symlink "$release_directory/access" "$ACCESS_LINK"
+systemctl restart nuqora-access.service
+wait_for_api || fail 'The access API did not become ready within 30 seconds.'
+
+log 'Activating the landing and Money PWA release.'
+replace_symlink "$release_directory/landing" "$LANDING_LINK"
+replace_symlink "$release_directory/money" "$MONEY_LINK"
+systemctl reload caddy
+
+log 'Checking public production surfaces.'
+check_public_surface https://nuqora.app/
+check_public_surface https://www.nuqora.app/
+check_public_surface https://money.nuqora.app/
+check_public_surface https://api.nuqora.app/health/live
+check_public_surface https://api.nuqora.app/health/ready
+
+activation_started=false
+trap - EXIT
+
+rm -rf -- "$build_directory"
+
+log "Release $release_id is active."
+log "Commit: $commit"
+log "Previous access release: ${previous_access:-none}"

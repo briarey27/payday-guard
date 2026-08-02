@@ -1,0 +1,111 @@
+name: Deploy production
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full commit SHA from main; leave empty to deploy the selected main revision
+        required: false
+        type: string
+      confirmation:
+        description: Type DEPLOY to confirm the production deployment
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy selected commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Validate deployment request
+        id: request
+        shell: bash
+        env:
+          INPUT_COMMIT: ${{ inputs.commit }}
+          INPUT_CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          set -Eeuo pipefail
+
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            echo 'Deployments may only run from the main branch.' >&2
+            exit 1
+          fi
+
+          if [[ "$INPUT_CONFIRMATION" != DEPLOY ]]; then
+            echo 'Confirmation must be exactly DEPLOY.' >&2
+            exit 1
+          fi
+
+          commit=${INPUT_COMMIT:-$GITHUB_SHA}
+          commit=${commit,,}
+
+          if [[ ! "$commit" =~ ^[0-9a-f]{40}$ ]]; then
+            echo 'Commit must be a full 40-character SHA.' >&2
+            exit 1
+          fi
+
+          printf 'commit=%s\n' "$commit" >>"$GITHUB_OUTPUT"
+
+      - name: Configure restricted SSH identity
+        shell: bash
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -Eeuo pipefail
+
+          [[ "$VPS_HOST" =~ ^[A-Za-z0-9.-]+$ ]] || {
+            echo 'VPS_HOST is missing or invalid.' >&2
+            exit 1
+          }
+          [[ "$VPS_USER" =~ ^[a-z_][a-z0-9_-]*$ ]] || {
+            echo 'VPS_USER is missing or invalid.' >&2
+            exit 1
+          }
+          [[ -n "$DEPLOY_SSH_KEY" ]] || {
+            echo 'DEPLOY_SSH_KEY is missing.' >&2
+            exit 1
+          }
+          [[ -n "$VPS_KNOWN_HOSTS" ]] || {
+            echo 'VPS_KNOWN_HOSTS is missing.' >&2
+            exit 1
+          }
+
+          install -d -m 0700 "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" >"$HOME/.ssh/nuqora_deploy"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" >"$HOME/.ssh/known_hosts"
+          chmod 0600 "$HOME/.ssh/nuqora_deploy" "$HOME/.ssh/known_hosts"
+          ssh-keygen -y -f "$HOME/.ssh/nuqora_deploy" >/dev/null
+
+      - name: Deploy production
+        shell: bash
+        env:
+          COMMIT: ${{ steps.request.outputs.commit }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -Eeuo pipefail
+
+          ssh \
+            -T \
+            -i "$HOME/.ssh/nuqora_deploy" \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o LogLevel=ERROR \
+            -o ServerAliveCountMax=4 \
+            -o ServerAliveInterval=30 \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            "$VPS_USER@$VPS_HOST" \
+            "deploy $COMMIT"

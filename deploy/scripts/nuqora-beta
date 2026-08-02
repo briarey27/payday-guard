@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+
+set -Eeuo pipefail
+umask 077
+
+readonly OPERATOR_ENV=/etc/nuqora/operator.env
+readonly ACCESS_DIRECTORY=/srv/nuqora/access/current
+readonly BETA_COMMAND=dist-server/scripts/manage-beta-entitlement.js
+
+fail() {
+  printf '[nuqora-beta] ERROR: %s\n' "$*" >&2
+  exit 1
+}
+
+decode_base64url() {
+  local value=$1
+  local padding
+
+  case $((${#value} % 4)) in
+    0) padding='' ;;
+    2) padding='==' ;;
+    3) padding='=' ;;
+    *) return 1 ;;
+  esac
+
+  printf '%s' "${value}${padding}" | tr '_-' '/+' | base64 --decode
+}
+
+validate_encoded_value() {
+  [[ "$1" =~ ^[A-Za-z0-9_-]+$ ]] || fail 'Received an invalid encoded value.'
+}
+
+[[ $# -ge 1 ]] || fail 'Usage: nuqora-beta grant|revoke ...'
+[[ -r "$OPERATOR_ENV" ]] || fail "Cannot read $OPERATOR_ENV."
+[[ -d "$ACCESS_DIRECTORY" ]] || fail "Active access release is missing: $ACCESS_DIRECTORY"
+[[ -f "$ACCESS_DIRECTORY/$BETA_COMMAND" ]] || fail 'The active release does not contain the beta command.'
+
+action=$1
+
+case "$action" in
+  grant)
+    [[ $# -eq 4 ]] || fail 'Usage: nuqora-beta grant <email-base64url> <days> <reason-base64url>'
+    email_encoded=$2
+    days=$3
+    reason_encoded=$4
+    [[ "$days" =~ ^(7|30|90)$ ]] || fail 'Grant duration must be 7, 30, or 90 days.'
+    ;;
+  revoke)
+    [[ $# -eq 3 ]] || fail 'Usage: nuqora-beta revoke <email-base64url> <reason-base64url>'
+    email_encoded=$2
+    reason_encoded=$3
+    ;;
+  *)
+    fail 'Action must be grant or revoke.'
+    ;;
+esac
+
+validate_encoded_value "$email_encoded"
+validate_encoded_value "$reason_encoded"
+
+email=$(decode_base64url "$email_encoded") || fail 'Could not decode the email.'
+reason=$(decode_base64url "$reason_encoded") || fail 'Could not decode the reason.'
+
+[[ ${#email} -le 320 ]] || fail 'Email is too long.'
+[[ ${#reason} -ge 3 && ${#reason} -le 500 ]] || fail 'Reason must contain 3 to 500 characters.'
+[[ "$email" != *$'\n'* && "$email" != *$'\r'* ]] || fail 'Email contains a line break.'
+[[ "$reason" != *$'\n'* && "$reason" != *$'\r'* ]] || fail 'Reason contains a line break.'
+
+set -a
+# shellcheck disable=SC1090
+source "$OPERATOR_ENV"
+set +a
+
+[[ -n "${ENTITLEMENT_ADMIN_DATABASE_URL:-}" ]] || fail 'Operator database URL is missing.'
+[[ -n "${BETA_OPERATOR_ID:-}" ]] || fail 'Beta operator identifier is missing.'
+
+cd "$ACCESS_DIRECTORY"
+
+if [[ "$action" == grant ]]; then
+  expires_at=$(date --utc --date="+$days days" +%Y-%m-%dT%H:%M:%SZ)
+  exec /usr/bin/node "$BETA_COMMAND" grant \
+    --email "$email" \
+    --expires-at "$expires_at" \
+    --reason "$reason"
+fi
+
+exec /usr/bin/node "$BETA_COMMAND" revoke \
+  --email "$email" \
+  --reason "$reason"

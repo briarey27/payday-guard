@@ -1,0 +1,33 @@
+[Unit]
+Description=Nuqora Money access database migrations for release %i
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=nuqora-migrator
+Group=nuqora-migrator
+WorkingDirectory=/srv/nuqora/releases/%i/access
+EnvironmentFile=/etc/nuqora/migration.env
+ExecStart=/usr/bin/node dist-server/scripts/migrate.js
+UMask=0077
+
+NoNewPrivileges=true
+PrivateDevices=true
+PrivateTmp=true
+ProtectClock=true
+ProtectControlGroups=true
+ProtectHome=true
+ProtectHostname=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectSystem=strict
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native

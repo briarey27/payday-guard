@@ -1,0 +1,169 @@
+name: Manage beta access
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Access change
+        required: true
+        type: choice
+        options:
+          - grant
+          - revoke
+      email:
+        description: Tester's already verified Nuqora email
+        required: true
+        type: string
+      duration_days:
+        description: Grant duration; ignored for revoke
+        required: true
+        default: '30'
+        type: choice
+        options:
+          - '7'
+          - '30'
+          - '90'
+      reason:
+        description: Audit reason without personal or financial information
+        required: true
+        default: Approved beta tester
+        type: string
+      confirmation:
+        description: Type GRANT or REVOKE to match the selected action
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-beta-access
+  cancel-in-progress: false
+
+jobs:
+  manage-access:
+    name: ${{ inputs.action }} beta access
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Validate and encode access request
+        id: request
+        shell: bash
+        env:
+          INPUT_ACTION: ${{ inputs.action }}
+          INPUT_CONFIRMATION: ${{ inputs.confirmation }}
+          INPUT_DURATION_DAYS: ${{ inputs.duration_days }}
+          INPUT_EMAIL: ${{ inputs.email }}
+          INPUT_REASON: ${{ inputs.reason }}
+        run: |
+          set -Eeuo pipefail
+
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            echo 'Beta access may only be managed from the main branch.' >&2
+            exit 1
+          fi
+
+          expected_confirmation=${INPUT_ACTION^^}
+          if [[ "$INPUT_CONFIRMATION" != "$expected_confirmation" ]]; then
+            echo "Confirmation must be exactly $expected_confirmation." >&2
+            exit 1
+          fi
+
+          if [[ "$INPUT_ACTION" != grant && "$INPUT_ACTION" != revoke ]]; then
+            echo 'Action must be grant or revoke.' >&2
+            exit 1
+          fi
+
+          if [[ "$INPUT_ACTION" == grant && ! "$INPUT_DURATION_DAYS" =~ ^(7|30|90)$ ]]; then
+            echo 'Grant duration must be 7, 30, or 90 days.' >&2
+            exit 1
+          fi
+
+          if [[ ${#INPUT_EMAIL} -gt 320 || \
+                "$INPUT_EMAIL" == *$'\n'* || \
+                "$INPUT_EMAIL" == *$'\r'* || \
+                ! "$INPUT_EMAIL" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]]; then
+            echo 'Email is invalid.' >&2
+            exit 1
+          fi
+
+          if [[ ${#INPUT_REASON} -lt 3 || \
+                ${#INPUT_REASON} -gt 430 || \
+                "$INPUT_REASON" == *$'\n'* || \
+                "$INPUT_REASON" == *$'\r'* ]]; then
+            echo 'Reason must contain 3 to 430 characters on one line.' >&2
+            exit 1
+          fi
+
+          echo "::add-mask::$INPUT_EMAIL"
+          audit_reason="$INPUT_REASON (GitHub actor: $GITHUB_ACTOR)"
+
+          encode_base64url() {
+            base64 --wrap=0 | tr '+/' '-_' | tr -d '='
+          }
+
+          email_encoded=$(printf '%s' "$INPUT_EMAIL" | encode_base64url)
+          reason_encoded=$(printf '%s' "$audit_reason" | encode_base64url)
+          echo "::add-mask::$email_encoded"
+
+          if [[ "$INPUT_ACTION" == grant ]]; then
+            remote_command="grant $email_encoded $INPUT_DURATION_DAYS $reason_encoded"
+          else
+            remote_command="revoke $email_encoded $reason_encoded"
+          fi
+
+          printf 'remote_command=%s\n' "$remote_command" >>"$GITHUB_OUTPUT"
+
+      - name: Configure restricted SSH identity
+        shell: bash
+        env:
+          BETA_SSH_KEY: ${{ secrets.BETA_SSH_KEY }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -Eeuo pipefail
+
+          [[ "$VPS_HOST" =~ ^[A-Za-z0-9.-]+$ ]] || {
+            echo 'VPS_HOST is missing or invalid.' >&2
+            exit 1
+          }
+          [[ "$VPS_USER" =~ ^[a-z_][a-z0-9_-]*$ ]] || {
+            echo 'VPS_USER is missing or invalid.' >&2
+            exit 1
+          }
+          [[ -n "$BETA_SSH_KEY" ]] || {
+            echo 'BETA_SSH_KEY is missing.' >&2
+            exit 1
+          }
+          [[ -n "$VPS_KNOWN_HOSTS" ]] || {
+            echo 'VPS_KNOWN_HOSTS is missing.' >&2
+            exit 1
+          }
+
+          install -d -m 0700 "$HOME/.ssh"
+          printf '%s\n' "$BETA_SSH_KEY" >"$HOME/.ssh/nuqora_beta"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" >"$HOME/.ssh/known_hosts"
+          chmod 0600 "$HOME/.ssh/nuqora_beta" "$HOME/.ssh/known_hosts"
+          ssh-keygen -y -f "$HOME/.ssh/nuqora_beta" >/dev/null
+
+      - name: Apply beta access change
+        shell: bash
+        env:
+          REMOTE_COMMAND: ${{ steps.request.outputs.remote_command }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -Eeuo pipefail
+
+          ssh \
+            -T \
+            -i "$HOME/.ssh/nuqora_beta" \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o LogLevel=ERROR \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            "$VPS_USER@$VPS_HOST" \
+            "$REMOTE_COMMAND"

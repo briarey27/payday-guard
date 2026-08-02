@@ -1,6 +1,6 @@
 # Access Tiers and Entitlements
 
-Status: client, backend, and manual beta grants implemented; deployment pending
+Status: client, backend, and manual beta grants deployed for the production beta
 
 ## Product contract
 
@@ -147,13 +147,15 @@ performs the entitlement mutation and audit insert atomically, and has no
 public HTTP route. Repeating a grant cannot shorten an active manual beta
 period. The command cannot revoke active payment or support entitlements.
 
-The backend is not yet deployed or connected to a production database and SMTP
-service. The PWA does not yet verify or cache the signed token, so offline Full
-restoration remains pending.
+The backend is deployed at `api.nuqora.app` with production PostgreSQL, SMTP,
+HTTPS, and the least-privilege runtime, migration, and entitlement-operator
+roles described in the deployment runbook. The PWA does not yet verify or cache
+the signed token, so offline Full restoration remains pending.
 
 ## Remaining access work
 
-- deploy PostgreSQL, SMTP, HTTPS reverse proxy, secrets, and monitoring;
+- install and verify repeatable deployment plus backup automation described in
+  the deployment runbook;
 - approve and implement the exact retention and cleanup policy;
 - publish the entitlement public key and verify signed tokens inside the PWA;
 - approve the offline grace duration and clock-skew behavior;

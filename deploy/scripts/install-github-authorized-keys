@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+
+set -Eeuo pipefail
+umask 077
+
+readonly EXPECTED_USER=nuqora-admin
+readonly AUTHORIZED_KEYS=/home/nuqora-admin/.ssh/authorized_keys
+
+fail() {
+  printf '[nuqora-key-install] ERROR: %s\n' "$*" >&2
+  exit 1
+}
+
+add_restricted_key() {
+  local public_key_file=$1
+  local forced_command=$2
+  local expected_comment=$3
+  local key_type
+  local key_data
+  local key_comment
+  local extra
+  local authorized_line
+
+  [[ -f "$public_key_file" ]] || fail "Missing public key: $public_key_file"
+  ssh-keygen -lf "$public_key_file" >/dev/null || fail "Invalid public key: $public_key_file"
+
+  read -r key_type key_data key_comment extra <"$public_key_file"
+  [[ "$key_type" == ssh-ed25519 ]] || fail 'Only Ed25519 public keys are accepted.'
+  [[ -n "$key_data" && "$key_comment" == "$expected_comment" && -z "${extra:-}" ]] || \
+    fail "Unexpected public-key format or comment: $public_key_file"
+
+  authorized_line="restrict,command=\"$forced_command\" $key_type $key_data $key_comment"
+
+  if grep -Fq " $key_data " "$AUTHORIZED_KEYS"; then
+    grep -Fxq "$authorized_line" "$AUTHORIZED_KEYS" || \
+      fail "Key $expected_comment already exists with different restrictions."
+    printf '[nuqora-key-install] %s is already installed correctly.\n' "$expected_comment"
+    return
+  fi
+
+  printf '%s\n' "$authorized_line" >>"$AUTHORIZED_KEYS"
+  printf '[nuqora-key-install] Installed %s.\n' "$expected_comment"
+}
+
+[[ $(id -un) == "$EXPECTED_USER" ]] || fail "Run this command as $EXPECTED_USER without sudo."
+[[ $# -eq 2 ]] || fail 'Usage: install-github-authorized-keys <deploy-public-key> <beta-public-key>'
+
+install -d -m 0700 /home/nuqora-admin/.ssh
+touch "$AUTHORIZED_KEYS"
+chmod 0600 "$AUTHORIZED_KEYS"
+
+exec 9>>"$AUTHORIZED_KEYS"
+flock -x 9
+
+add_restricted_key "$1" /usr/local/bin/nuqora-deploy-ssh nuqora-github-deploy
+add_restricted_key "$2" /usr/local/bin/nuqora-beta-ssh nuqora-github-beta
+

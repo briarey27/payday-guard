@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+
+set -Eeuo pipefail
+umask 022
+
+fail() {
+  printf '[nuqora-automation-install] ERROR: %s\n' "$*" >&2
+  exit 1
+}
+
+[[ ${EUID:-$(id -u)} -eq 0 ]] || fail 'Run this installer through sudo.'
+
+readonly SCRIPT_DIRECTORY=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+readonly REPOSITORY_ROOT=$(cd -- "$SCRIPT_DIRECTORY/../.." && pwd)
+readonly OPERATOR_USER=nuqora-operator
+readonly OPERATOR_ENV=/etc/nuqora/operator.env
+
+for source_file in \
+  "$REPOSITORY_ROOT/deploy/scripts/nuqora-release" \
+  "$REPOSITORY_ROOT/deploy/scripts/nuqora-beta" \
+  "$REPOSITORY_ROOT/deploy/scripts/nuqora-deploy-ssh" \
+  "$REPOSITORY_ROOT/deploy/scripts/nuqora-beta-ssh" \
+  "$REPOSITORY_ROOT/deploy/systemd/nuqora-access-migrate@.service" \
+  "$REPOSITORY_ROOT/deploy/postgres/grants.sql" \
+  "$REPOSITORY_ROOT/deploy/sudoers/nuqora-github-actions"; do
+  [[ -f "$source_file" ]] || fail "Missing installation source: $source_file"
+done
+
+[[ -f "$OPERATOR_ENV" ]] || fail "Missing existing operator environment: $OPERATOR_ENV"
+visudo -cf "$REPOSITORY_ROOT/deploy/sudoers/nuqora-github-actions" >/dev/null
+
+if ! id "$OPERATOR_USER" >/dev/null 2>&1; then
+  useradd \
+    --system \
+    --create-home \
+    --home-dir /var/lib/nuqora-operator \
+    --shell /usr/sbin/nologin \
+    "$OPERATOR_USER"
+fi
+
+install -o root -g root -m 0755 \
+  "$REPOSITORY_ROOT/deploy/scripts/nuqora-release" \
+  /usr/local/sbin/nuqora-release
+install -o root -g root -m 0755 \
+  "$REPOSITORY_ROOT/deploy/scripts/nuqora-beta" \
+  /usr/local/sbin/nuqora-beta
+install -o root -g root -m 0755 \
+  "$REPOSITORY_ROOT/deploy/scripts/nuqora-deploy-ssh" \
+  /usr/local/bin/nuqora-deploy-ssh
+install -o root -g root -m 0755 \
+  "$REPOSITORY_ROOT/deploy/scripts/nuqora-beta-ssh" \
+  /usr/local/bin/nuqora-beta-ssh
+install -o root -g root -m 0644 \
+  "$REPOSITORY_ROOT/deploy/systemd/nuqora-access-migrate@.service" \
+  /etc/systemd/system/nuqora-access-migrate@.service
+install -o root -g root -m 0644 \
+  "$REPOSITORY_ROOT/deploy/postgres/grants.sql" \
+  /etc/nuqora/grants.sql
+install -o root -g root -m 0440 \
+  "$REPOSITORY_ROOT/deploy/sudoers/nuqora-github-actions" \
+  /etc/sudoers.d/nuqora-github-actions
+
+chown root:"$OPERATOR_USER" "$OPERATOR_ENV"
+chmod 0640 "$OPERATOR_ENV"
+
+visudo -c >/dev/null
+systemctl daemon-reload
+systemctl cat nuqora-access-migrate@.service >/dev/null
+
+printf '%s\n' 'Nuqora GitHub automation files installed successfully.'
+

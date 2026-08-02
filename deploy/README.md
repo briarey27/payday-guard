@@ -415,6 +415,19 @@ sudo -u nuqora-deploy git -C /srv/nuqora/repository rev-parse HEAD
 Confirm that the reported SHA is the reviewed automation commit before
 installing root-owned files from it.
 
+The recommended installation path is one reviewed command. It validates the
+sudoers fragment before installation, creates the non-login operator identity
+when needed, installs the root-owned commands, unit, and grants file, fixes the
+operator-environment permissions, validates the complete sudoers
+configuration, and reloads systemd:
+
+```bash
+sudo deploy/scripts/install-github-automation
+```
+
+The commands below document the installer's material actions for review and
+manual recovery; do not repeat them after the installer succeeds.
+
 ```bash
 sudo install -o root -g root -m 0755 \
   deploy/scripts/nuqora-release \
@@ -497,6 +510,16 @@ the complete `ssh-ed25519 ...` content from the corresponding `.pub` file:
 ```text
 restrict,command="/usr/local/bin/nuqora-deploy-ssh" ssh-ed25519 DEPLOY_PUBLIC_KEY nuqora-github-deploy
 restrict,command="/usr/local/bin/nuqora-beta-ssh" ssh-ed25519 BETA_PUBLIC_KEY nuqora-github-beta
+```
+
+When both `.pub` files are already on the VPS, the idempotent helper performs
+the same installation and refuses to reuse a key that already has different
+options:
+
+```bash
+deploy/scripts/install-github-authorized-keys \
+  /path/to/nuqora-actions-deploy.pub \
+  /path/to/nuqora-actions-beta.pub
 ```
 
 Keep the directory and file owned by `nuqora-admin`, with modes `0700` and

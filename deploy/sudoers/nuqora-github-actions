@@ -1,0 +1,2 @@
+nuqora-admin ALL=(root) NOPASSWD: /usr/local/sbin/nuqora-release *
+nuqora-admin ALL=(nuqora-operator) NOPASSWD: /usr/local/sbin/nuqora-beta *

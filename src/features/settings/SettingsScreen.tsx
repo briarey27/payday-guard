@@ -1,6 +1,7 @@
 import { accessStoreSelectors, useAccessStore } from '@/app/access/access-store'
 import { SettingsAccessPanel } from '@/features/settings/components/SettingsAccessPanel'
 import { SettingsBackupPanel } from '@/features/settings/components/SettingsBackupPanel'
+import { SettingsDevAccessPanel } from '@/features/settings/components/SettingsDevAccessPanel'
 import { SettingsFeedback } from '@/features/settings/components/SettingsFeedback'
 import { SettingsPreferencesForm } from '@/features/settings/components/SettingsPreferencesForm'
 import { SettingsResetPanel } from '@/features/settings/components/SettingsResetPanel'
@@ -54,6 +55,7 @@ export function SettingsScreen({
         settingsForm={controller.settingsForm}
         showCalculationMode={capabilities.canUseDetailedTracking}
       />
+      {import.meta.env.DEV ? <SettingsDevAccessPanel /> : null}
       <SettingsAccessPanel />
       {capabilities.canConfigureAdvancedRules ? (
         <Card padding="none" tone="soft">

@@ -104,6 +104,8 @@ function makeCashMovement(overrides: Partial<CashMovement>): CashMovement {
     amount: overrides.amount ?? 0,
     dateTime: overrides.dateTime ?? '2026-01-01T12:00:00.000Z',
     note: overrides.note,
+    fundingSource: overrides.fundingSource,
+    borrowingRepaymentCheckpointId: overrides.borrowingRepaymentCheckpointId,
     createdAt: overrides.createdAt ?? overrides.dateTime ?? '2026-01-01T12:00:00.000Z',
   }
 }
@@ -524,6 +526,164 @@ describe('check-in-first calculation engine', () => {
     expect(calculateFinancialSnapshot(baseInput).dailySafeLimit).toBe(20)
     expect(withOutflow.dailySafeLimit).toBe(16.42)
     expect(withInflow.dailySafeLimit).toBe(20)
+  })
+
+  it('uses borrowed money for current liquidity and protects its linked payday repayment', () => {
+    const snapshot = calculateFinancialSnapshot(makeInput({
+      today: '2026-06-05',
+      balanceCorrections: [
+        makeCorrection({ amount: 0, dateTime: '2026-06-05T09:00:00.000Z' }),
+      ],
+      cashMovements: [
+        makeCashMovement({
+          id: 'borrowed-money',
+          direction: 'inflow',
+          amount: 10_000,
+          dateTime: '2026-06-05T10:00:00.000Z',
+          borrowingRepaymentCheckpointId: 'borrowing-repayment',
+        }),
+      ],
+      checkpoints: [
+        makeCheckpoint({
+          id: 'salary',
+          kind: 'income',
+          effect: 'inflow',
+          amount: 100_000,
+          recurrence: 'monthly',
+          dayOfMonth: 15,
+        }),
+        makeCheckpoint({
+          id: 'mandatory-payment',
+          kind: 'mandatory_payment',
+          effect: 'outflow',
+          amount: 50_000,
+          recurrence: 'monthly',
+          dayOfMonth: 20,
+        }),
+        makeCheckpoint({
+          id: 'borrowing-repayment',
+          title: 'Borrowing repayment',
+          kind: 'mandatory_payment',
+          effect: 'outflow',
+          amount: 10_000,
+          date: '2026-06-15',
+          recurrence: 'none',
+          status: 'planned',
+          linkedCashMovementId: 'borrowed-money',
+        }),
+      ],
+    }))
+
+    expect(snapshot.currentBalance).toBe(10_000)
+    expect(snapshot.dailySafeLimit).toBe(1_000)
+    expect(snapshot.recurringMonthly).toMatchObject({
+      incomeTotal: 100_000,
+      outflowTotal: 50_000,
+      net: 50_000,
+    })
+    expect(snapshot.forecast.find((day) => day.date === '2026-06-15')).toMatchObject({
+      inflowsTotal: 100_000,
+      outflowsTotal: 10_000,
+      checkpointIds: expect.arrayContaining(['salary', 'borrowing-repayment']),
+    })
+  })
+
+  it('deducts a large purchase from financial protection without creating recovery debt', () => {
+    const checkpoints = [
+      makeCheckpoint({
+        id: 'salary',
+        kind: 'income',
+        effect: 'inflow',
+        amount: 100_000,
+        recurrence: 'monthly',
+        dayOfMonth: 15,
+      }),
+      makeCheckpoint({
+        id: 'mandatory-payment',
+        kind: 'mandatory_payment',
+        effect: 'outflow',
+        amount: 50_000,
+        recurrence: 'monthly',
+        dayOfMonth: 20,
+      }),
+    ]
+    const baseInput = makeInput({
+      today: '2026-06-05',
+      balanceCorrections: [
+        makeCorrection({ amount: 1_000_000, dateTime: '2026-06-05T09:00:00.000Z' }),
+      ],
+      checkpoints,
+    })
+    const baseline = calculateFinancialSnapshot(baseInput)
+    const regularExpense = calculateFinancialSnapshot({
+      ...baseInput,
+      cashMovements: [
+        makeCashMovement({
+          direction: 'outflow',
+          amount: 500_000,
+          dateTime: '2026-06-05T10:00:00.000Z',
+          fundingSource: 'daily_limit',
+        }),
+      ],
+    })
+    const protectionExpense = calculateFinancialSnapshot({
+      ...baseInput,
+      cashMovements: [
+        makeCashMovement({
+          direction: 'outflow',
+          amount: 500_000,
+          dateTime: '2026-06-05T10:00:00.000Z',
+          fundingSource: 'financial_protection',
+        }),
+      ],
+    })
+
+    expect(regularExpense.currentBalance).toBe(500_000)
+    expect(regularExpense.dailySafeLimit).toBe(0)
+    expect(protectionExpense.currentBalance).toBe(500_000)
+    expect(protectionExpense.dailySafeLimit).toBe(baseline.dailySafeLimit)
+    expect(protectionExpense.minProjectedSurplus).toBeLessThan(baseline.minProjectedSurplus)
+  })
+
+  it('keeps the same-day check-in alongside an expense from financial protection', () => {
+    const baseInput = makeInput({
+      today: '2026-06-05',
+      balanceCorrections: [
+        makeCorrection({ amount: 1_000_000, dateTime: '2026-06-05T09:00:00.000Z' }),
+      ],
+      dailyCheckIns: [
+        makeCheckIn({
+          date: '2026-06-05',
+          dailyLimitSnapshot: 1_000,
+          estimatedSpendAmount: 1_000,
+          recordedAt: '2026-06-05T20:00:00.000Z',
+        }),
+      ],
+    })
+    const regularExpense = getCurrentBalanceEstimate({
+      ...baseInput,
+      cashMovements: [
+        makeCashMovement({
+          direction: 'outflow',
+          amount: 500_000,
+          dateTime: '2026-06-05T10:00:00.000Z',
+        }),
+      ],
+    })
+    const protectionExpense = getCurrentBalanceEstimate({
+      ...baseInput,
+      cashMovements: [
+        makeCashMovement({
+          direction: 'outflow',
+          amount: 500_000,
+          dateTime: '2026-06-05T10:00:00.000Z',
+          fundingSource: 'financial_protection',
+        }),
+      ],
+    })
+
+    expect(regularExpense.amount).toBe(500_000)
+    expect(protectionExpense.amount).toBe(499_000)
   })
 
   it('carries a check-in overspend only until the next recurring income', () => {

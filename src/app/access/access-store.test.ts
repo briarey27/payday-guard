@@ -4,12 +4,14 @@ import {
   applyAccessSession,
   accessStoreSelectors,
   ANONYMOUS_ACCESS_STATE,
+  setDevAccessTier,
   toAccessState,
   useAccessStore,
 } from '@/app/access/access-store'
 
 describe('access store', () => {
   afterEach(() => {
+    globalThis.localStorage.removeItem('nuqora:dev-access-tier')
     useAccessStore.setState(ANONYMOUS_ACCESS_STATE, true)
   })
 
@@ -41,6 +43,45 @@ describe('access store', () => {
       activeFinancialEventLimit: null,
       canConfigureAdvancedRules: true,
       canUseDetailedTracking: true,
+    })
+  })
+
+  it('persists a development tier override and derives capabilities from it', () => {
+    setDevAccessTier('full')
+
+    const state = useAccessStore.getState()
+    expect(state).toMatchObject({
+      devTierOverride: 'full',
+      tier: 'free',
+    })
+    expect(accessStoreSelectors.effectiveTier(state)).toBe('full')
+    expect(accessStoreSelectors.capabilities(state)).toMatchObject({
+      activeFinancialEventLimit: null,
+      canConfigureAdvancedRules: true,
+      canUseDetailedTracking: true,
+    })
+    expect(globalThis.localStorage.getItem('nuqora:dev-access-tier')).toBe('full')
+  })
+
+  it('can force Free capabilities over an authenticated Full session in development', () => {
+    applyAccessSession({
+      entitlement: {
+        expiresAt: null,
+        status: 'active',
+        tier: 'full',
+      },
+      user: {
+        email: 'alex@example.com',
+        id: 'user-1',
+      },
+    })
+    setDevAccessTier('free')
+
+    expect(accessStoreSelectors.effectiveTier(useAccessStore.getState())).toBe('free')
+    expect(accessStoreSelectors.capabilities(useAccessStore.getState())).toMatchObject({
+      activeFinancialEventLimit: 5,
+      canConfigureAdvancedRules: false,
+      canUseDetailedTracking: false,
     })
   })
 

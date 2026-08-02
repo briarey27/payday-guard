@@ -126,6 +126,10 @@ function buildRows(data: AppDataSnapshot): CsvRow[] {
       direction: movement.direction,
       amount: movement.amount,
       note: movement.note,
+      details: serializeDetails({
+        fundingSource: movement.fundingSource,
+        borrowingRepaymentCheckpointId: movement.borrowingRepaymentCheckpointId,
+      }),
     })),
     ...data.dailyCheckIns.map<CsvRow>((checkIn) => ({
       recordType: 'daily_check_in',

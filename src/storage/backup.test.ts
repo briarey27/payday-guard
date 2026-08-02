@@ -26,7 +26,7 @@ describe('storage backup JSON utilities', () => {
     const json = serializeBackup(payload)
     const parsed = parseBackupJson(json)
 
-    expect(parsed.version).toBe(10)
+    expect(parsed.version).toBe(11)
     expect(parsed.settings[0]?.id).toBe('default')
     expect(parsed.settings[0]).not.toHaveProperty('currency')
     expect(parsed.categories).toHaveLength(SYSTEM_CATEGORIES.length)
@@ -184,7 +184,7 @@ describe('storage backup JSON utilities', () => {
     })
   })
 
-  it('preserves credit obligation details in version 10 backups', () => {
+  it('preserves credit obligation details in version 11 backups', () => {
     const payload = snapshotToBackupPayload({
       categories: SYSTEM_CATEGORIES,
       financialCheckpoints: [{
@@ -217,7 +217,7 @@ describe('storage backup JSON utilities', () => {
 
     const parsed = parseBackupJson(serializeBackup(payload))
 
-    expect(parsed.version).toBe(10)
+    expect(parsed.version).toBe(11)
     expect(parsed.financialCheckpoints[0]?.debt).toEqual({
       productType: 'installment_loan',
       payoffAmount: 100_000,
@@ -245,12 +245,60 @@ describe('storage backup JSON utilities', () => {
 
     const parsed = parseBackupJson(legacyJson)
 
-    expect(parsed.version).toBe(10)
+    expect(parsed.version).toBe(11)
     expect(parsed.cashMovements).toEqual([])
     expect(parsed.settings[0]).toMatchObject({
       calculationMode: 'simple',
       theme: 'light',
     })
     expect(parsed.settings[0]?.displayName).toBeUndefined()
+  })
+
+  it('preserves links between borrowed money and its repayment', () => {
+    const payload = snapshotToBackupPayload({
+      categories: SYSTEM_CATEGORIES,
+      financialCheckpoints: [{
+        id: 'repayment',
+        title: 'Borrowing repayment',
+        kind: 'mandatory_payment',
+        effect: 'outflow',
+        amount: 10_000,
+        date: '2026-07-20',
+        recurrence: 'none',
+        status: 'planned',
+        linkedCashMovementId: 'receipt',
+        createdAt: '2026-07-10T10:00:00.000Z',
+        updatedAt: '2026-07-10T10:00:00.000Z',
+      }],
+      guidanceProgress: [],
+      historyUndoEntries: [],
+      checkpointOccurrenceResolutions: [],
+      dailyCheckIns: [],
+      balanceCorrections: [],
+      cashMovements: [{
+        id: 'receipt',
+        direction: 'inflow',
+        amount: 10_000,
+        dateTime: '2026-07-10T10:00:00.000Z',
+        borrowingRepaymentCheckpointId: 'repayment',
+        createdAt: '2026-07-10T10:00:00.000Z',
+      }, {
+        id: 'protected-expense',
+        direction: 'outflow',
+        amount: 500_000,
+        dateTime: '2026-07-11T10:00:00.000Z',
+        fundingSource: 'financial_protection',
+        createdAt: '2026-07-11T10:00:00.000Z',
+      }],
+      optionalExpenses: [],
+      affordabilityChecks: [],
+      settings: DEFAULT_SETTINGS,
+    })
+
+    const parsed = parseBackupJson(serializeBackup(payload))
+
+    expect(parsed.financialCheckpoints[0]?.linkedCashMovementId).toBe('receipt')
+    expect(parsed.cashMovements[0]?.borrowingRepaymentCheckpointId).toBe('repayment')
+    expect(parsed.cashMovements[1]?.fundingSource).toBe('financial_protection')
   })
 })

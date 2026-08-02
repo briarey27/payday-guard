@@ -46,6 +46,16 @@ Full access:
 Additional Full capabilities may be approved later. Components must not infer
 access rules independently; they consume the central capability model.
 
+## Local development override
+
+The Vite development build exposes a Free/Full plan switch in Settings. The
+selection is stored in browser local storage and overrides the effective client
+capabilities, including detailed tracking, advanced settings, and the active
+event limit. It does not change the authenticated session or server entitlement.
+
+The control and its setter are guarded by `import.meta.env.DEV`; production
+builds neither render the switch nor honor a persisted development override.
+
 ## Identity and entitlement
 
 Email is a verified login identifier, not the database primary key. The server

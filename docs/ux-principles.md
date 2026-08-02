@@ -16,7 +16,10 @@ zero on the left and three daily limits on the right. A manual amount field is
 always available for precise input.
 
 In detailed mode, it is one prominent `Add expense` action. The sheet asks for
-the amount and shows tap-sized categories with `Other` already selected.
+the amount and shows tap-sized categories with `Other` already selected. The
+same sheet lets the user add a personal category. A selected personal category
+can be deleted after confirmation when no saved expense references it; the
+small built-in set remains available and cannot be deleted.
 
 ## 2. Safe daily limit is the hero
 
@@ -71,6 +74,17 @@ Critical actions must be easy on a phone:
 - add a detailed expense,
 - correct balance,
 - test a purchase.
+
+The one-time inflow sheet may reveal one optional borrowed-money checkbox. When
+selected, it reveals a repayment date defaulted to the next recurring income.
+The Dashboard itself stays unchanged. Forecast presents the linked repayment as
+a normal mandatory event with the standard complete-now confirmation.
+
+The one-time outflow sheet offers `Deduct from financial protection` without
+adding another Dashboard action. It shows the exact currently available amount,
+defaults off, and rejects an amount above that protection. Copy must explain
+that balance and protection decrease while the daily limit remains governed by
+the recurring plan and the remaining forecast constraints.
 
 The primary workspace uses three horizontally ordered screens: Dashboard,
 Forecast, and Events. Header tabs provide direct selection, and a floating
@@ -182,8 +196,10 @@ First-launch animation is brief and calm, then remains on its completed
 state until the user explicitly starts. Before the required financial setup
 form appears, the user must choose a language and light/dark theme in a focused,
 non-dismissible step. This prevents the setup form from appearing in an
-unfamiliar language. Existing users must not receive first-launch onboarding
-after a routine application update.
+unfamiliar language. The financial setup form asks only for the current balance
+and explains that recurring income and obligations can be configured on the
+Events screen. Existing users must not receive first-launch onboarding after a
+routine application update.
 
 Feature coachmarks must explain one idea at a time, point to the actual UI
 element, and always provide an explicit Close action. While a coachmark is open,

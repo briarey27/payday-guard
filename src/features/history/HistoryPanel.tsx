@@ -72,7 +72,13 @@ export function HistoryPanel() {
         ...cashMovements.map((movement) => ({
           id: movement.id,
           undoEntity: 'cashMovements' as const,
-          title: t(`forecast.history.cashMovement.${movement.direction}`),
+          title: t(
+            movement.borrowingRepaymentCheckpointId
+              ? 'forecast.history.cashMovement.borrowing'
+              : movement.fundingSource === 'financial_protection'
+                ? 'forecast.history.cashMovement.financialProtection'
+                : `forecast.history.cashMovement.${movement.direction}`,
+          ),
           description: `${formatDateForDisplay(movement.dateTime, intlLocale)} · ${movement.direction === 'inflow' ? '+' : '−'}${formatAmount(movement.amount, intlLocale)}${movement.note ? ` · ${movement.note}` : ''}`,
           timestamp: movement.dateTime,
         })),

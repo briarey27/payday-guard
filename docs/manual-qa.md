@@ -12,11 +12,10 @@ Use this checklist before calling the check-in-first MVP done.
 - Confirm a non-dismissible sheet asks only for English/Russian language and
   light/dark theme before the financial form appears.
 - Confirm the app then asks for current balance.
+- Confirm the form has no income, payment, or reserve fields and explains that
+  recurring income and obligations can be configured on Events.
 - Enter current balance.
-- Add next income.
-- Add at least one mandatory payment.
-- Confirm the first income and payment are saved as monthly events on their
-  selected days.
+- Confirm no financial events are created during setup.
 - Confirm the Dashboard becomes available.
 - Confirm the safe-limit coachmark appears once after setup and blocks the
   underlying action until closed.
@@ -54,6 +53,10 @@ Use this checklist before calling the check-in-first MVP done.
 
 ## Preferences
 
+- In a local `pnpm dev` session, switch the dev plan between Free and Full and
+  confirm detailed tracking, advanced settings, and the event limit update
+  immediately; reload and confirm the selection persists.
+- Confirm a production build does not show the dev plan switch.
 - Save an optional display name and confirm it is included in the stationary
   header's assistive text.
 - Switch between English and Russian and confirm the shell, active sheet, and
@@ -193,6 +196,11 @@ Use this checklist before calling the check-in-first MVP done.
 
 - Enable detailed mode and confirm the daily check-in is replaced by `Add expense`.
 - Open expense entry and confirm the amount field receives focus and `Other` is selected.
+- Confirm the built-in list includes Lunch and Beauty but not Bars and restaurants.
+- Add a personal category, select it, and save an expense with it.
+- Confirm an unused personal category can be deleted after confirmation.
+- Confirm a personal category used by a saved expense cannot be deleted and
+  built-in categories do not expose the delete action.
 - Save expenses in several categories.
 - Confirm each amount is subtracted exactly from today's remaining allowance.
 - Confirm the future safe limit recalculates without replacing today's remaining amount.

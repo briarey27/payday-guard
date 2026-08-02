@@ -48,6 +48,7 @@ interface FinancialCheckpoint {
   status: CheckpointStatus;
   debt?: DebtDetails;
   goal?: SavingsGoalDetails;
+  linkedCashMovementId?: string;
   resolvedAt?: string;
   createdAt: string;
   updatedAt: string;
@@ -272,10 +273,17 @@ Bootstrap creates the built-in categories used by the current UI. `Other` is
 the default detailed-purchase category. Category kind maps to an expense's
 stored `necessity`; it does not alter the safe-to-spend algorithm independently
 of the expense amount. The built-in set includes groceries, transport, fun,
-household, bars and restaurants, work lunch, sport, habits, and other. Work
-lunch is classified as essential, sport as optional, and habits as harmful.
-The habits category keeps the existing `impulse` id so saved expense references
-remain valid when upgrading.
+household, lunch, sport, beauty, habits, and other. Lunch is classified as
+essential, sport and beauty as optional, and habits as harmful. The lunch and
+habits categories keep their existing `work_lunch` and `impulse` ids so saved
+expense references remain valid when upgrading.
+
+Users may create custom categories. Custom categories use `other` kind because
+the UI does not ask the user to classify necessity. They may be deleted only
+while no saved expense references them. Built-in categories cannot be edited
+or deleted; this preserves a small usable default set and stable historical
+references. The retired `takeout` system id remains readable in old data but is
+not offered for new detailed expenses.
 
 ## Entity: CashMovement
 
@@ -291,6 +299,8 @@ interface CashMovement {
   amount: number;
   dateTime: string;
   note?: string;
+  fundingSource?: "daily_limit" | "financial_protection";
+  borrowingRepaymentCheckpointId?: string;
   createdAt: string;
 }
 ```
@@ -303,10 +313,29 @@ Rules:
 - Note is optional; the current cash-movement model has no category field.
 - A movement after the latest balance correction affects calculations. A
   movement before that anchor is already represented by the corrected balance.
-- One-time outflows are exact spend records for their calendar day and prevent
-  a daily check-in estimate from being counted for the same day.
+- One-time outflows with `fundingSource = "daily_limit"` are exact spend records
+  for their calendar day and prevent a daily check-in estimate from being
+  counted for the same day. Missing legacy values mean `daily_limit`.
+- An outflow may use `fundingSource = "financial_protection"` only when its
+  amount does not exceed the pre-save `minProjectedSurplus`. It always reduces
+  the current balance and forecast protection, but it does not create recovery
+  debt or replace the same day's daily check-in.
+- Financial protection remains derived forecast surplus, not a separately
+  persisted account or mutable envelope balance.
 - One-time inflows improve balance and liquidity but never raise the structural
   recurring daily baseline.
+- An immediate inflow may represent borrowed money. In that case
+  `borrowingRepaymentCheckpointId` links it to one planned, one-time mandatory
+  outflow for the full received amount. The repayment checkpoint links back
+  through `linkedCashMovementId`.
+- Creating borrowed money and its repayment is one atomic action. Undoing that
+  newest action removes both records together.
+- The repayment date defaults in the UI to the next unresolved recurring
+  income, but the user may choose any date from today onward.
+- A borrowing repayment remains protected in the forecast until completed,
+  rescheduled, archived, or deleted. Completing it early applies the outflow at
+  the actual completion timestamp and prevents another deduction on the
+  planned date.
 - Cash movements appear in History and participate in the existing five-step
   strict LIFO undo stack.
 

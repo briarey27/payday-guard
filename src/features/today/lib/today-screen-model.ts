@@ -7,7 +7,7 @@ import type {
 import type { CalculationSnapshot } from '@/domain/engine/calculation-engine'
 import { getNextUnresolvedMonthlyOccurrenceDate } from '@/domain/checkpoint-occurrences'
 import type { TranslateFn } from '@/shared/i18n/messages'
-import { compareDateKeys, formatDateForDisplay, parseDateKey } from '@/shared/lib/date'
+import { compareDateKeys, formatDateForDisplay } from '@/shared/lib/date'
 
 const MIN_MEANINGFUL_PROTECTION_MONTHS = 1
 
@@ -20,6 +20,25 @@ export interface PlanIssueSummary {
   amount: number
   date: string
   title?: string
+}
+
+export function getNextRecurringIncomeDate(
+  checkpoints: FinancialCheckpoint[],
+  resolutions: CheckpointOccurrenceResolution[],
+  today: string,
+) {
+  return checkpoints
+    .filter(
+      (checkpoint) =>
+        checkpoint.effect === 'inflow' &&
+        checkpoint.recurrence === 'monthly' &&
+        checkpoint.status !== 'archived',
+    )
+    .flatMap((checkpoint) => {
+      const date = getNextUnresolvedMonthlyOccurrenceDate(checkpoint, resolutions, today)
+      return date ? [date] : []
+    })
+    .sort(compareDateKeys)[0] ?? null
 }
 
 export function getFinancialProtectionSummary(
@@ -82,10 +101,6 @@ export function getPlanIssueSummary(
 export function readNumber(value: string) {
   const parsed = Number(value)
   return Number.isFinite(parsed) ? parsed : 0
-}
-
-export function getDayOfMonth(date: string) {
-  return parseDateKey(date).getUTCDate()
 }
 
 export function getCheckpointKind(effect: CheckpointEffect): CheckpointKind {

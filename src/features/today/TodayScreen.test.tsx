@@ -12,12 +12,14 @@ import { DEFAULT_SETTINGS, SYSTEM_CATEGORIES } from '@/domain/constants'
 import type { CalculationSnapshot } from '@/domain/engine/calculation-engine'
 import { TodayScreen } from '@/features/today/TodayScreen'
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider'
-import { todayKey } from '@/shared/lib/date'
+import { addDays, todayKey } from '@/shared/lib/date'
 
 const addBalanceCorrection = vi.fn()
 const addCashMovement = vi.fn()
+const addCategory = vi.fn()
 const addCheckpoint = vi.fn()
 const addOptionalExpense = vi.fn()
+const deleteCategory = vi.fn()
 const recordGuidanceProgress = vi.fn()
 const saveDailyCheckIn = vi.fn()
 const resolveCheckpointOccurrence = vi.fn()
@@ -64,7 +66,7 @@ const store: AppStore = {
   actionErrorMessage: null,
   addBalanceCorrection,
   addCashMovement,
-  addCategory: vi.fn(),
+  addCategory,
   addCheckpoint,
   addOptionalExpense,
   affordabilityChecks: [],
@@ -75,7 +77,7 @@ const store: AppStore = {
   checkpointOccurrenceResolutions: [],
   clearAffordabilityResult,
   dailyCheckIns: [],
-  deleteCategory: vi.fn(),
+  deleteCategory,
   deleteCheckpoint: vi.fn(),
   errorMessage: null,
   exportBackupJson: vi.fn(),
@@ -123,45 +125,30 @@ describe('TodayScreen setup', () => {
     vi.clearAllMocks()
     useAccessStore.setState(ANONYMOUS_ACCESS_STATE, true)
     store.dailyCheckIns = []
+    store.financialCheckpoints = []
+    store.checkpointOccurrenceResolutions = []
     store.snapshot = setupSnapshot
     addBalanceCorrection.mockResolvedValue(undefined)
     addCheckpoint.mockResolvedValue(undefined)
     recordGuidanceProgress.mockResolvedValue(undefined)
   })
 
-  it('saves first income and mandatory payment as monthly checkpoints', async () => {
+  it('completes setup with only the current balance', async () => {
     const user = userEvent.setup()
 
     const { container, rerender } = renderTodayScreen()
 
     await user.type(screen.getByLabelText('Current balance'), '140')
-    await user.type(screen.getByLabelText('Next monthly income amount'), '120')
-    await user.type(screen.getByLabelText('Next monthly income date'), '2026-06-20')
-    await user.type(screen.getByLabelText('First mandatory payment'), 'Rent')
-    await user.type(screen.getByLabelText('Monthly payment amount'), '95')
-    await user.type(screen.getByLabelText('Next monthly payment date'), '2026-06-15')
 
     await user.click(screen.getByRole('button', { name: 'Save setup' }))
 
     await waitFor(() => {
-      expect(addCheckpoint).toHaveBeenCalledTimes(2)
+      expect(addBalanceCorrection).toHaveBeenCalledWith({
+        amount: 140,
+        reason: 'initial_setup',
+      })
     })
-    expect(addBalanceCorrection).toHaveBeenCalledWith({
-      amount: 140,
-      reason: 'initial_setup',
-    })
-    expect(addCheckpoint).toHaveBeenNthCalledWith(1, expect.objectContaining({
-      amount: 120,
-      dayOfMonth: 20,
-      effect: 'inflow',
-      recurrence: 'monthly',
-    }))
-    expect(addCheckpoint).toHaveBeenNthCalledWith(2, expect.objectContaining({
-      amount: 95,
-      dayOfMonth: 15,
-      effect: 'outflow',
-      recurrence: 'monthly',
-    }))
+    expect(addCheckpoint).not.toHaveBeenCalled()
     expect(recordGuidanceProgress).toHaveBeenCalledWith({
       campaignId: 'setup-completed',
       version: 1,
@@ -196,14 +183,11 @@ describe('TodayScreen setup', () => {
     renderTodayScreen()
 
     expect(screen.getByLabelText('Current balance')).toHaveValue('')
-    expect(screen.getByLabelText('Next monthly income amount')).toHaveValue('')
-    expect(screen.getByLabelText('Next monthly income date')).toHaveValue('')
-    expect(screen.getByLabelText('First mandatory payment')).toHaveValue('')
-    expect(screen.getByLabelText('Monthly payment amount')).toHaveValue('')
-    expect(screen.getByLabelText('Next monthly payment date')).toHaveValue('')
-    expect(screen.getByLabelText('Optional reserve target')).toHaveValue('')
-    expect(screen.getByLabelText('Reserve amount')).toHaveValue('')
-    expect(screen.getByLabelText('Reserve date')).toHaveValue('')
+    expect(screen.getByText(
+      'You can set up recurring income and mandatory payments later in the “Events” tab.',
+    )).toBeInTheDocument()
+    expect(screen.queryByLabelText('Next monthly income amount')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('First mandatory payment')).not.toBeInTheDocument()
 
     const balance = screen.getByLabelText('Current balance')
     await user.click(screen.getByRole('button', { name: 'Save setup' }))
@@ -214,30 +198,12 @@ describe('TodayScreen setup', () => {
 
     await user.type(balance, '0')
     expect(balance).not.toHaveAttribute('aria-invalid')
-  })
-
-  it('shows setup validation once and marks the missing field', async () => {
-    const user = userEvent.setup()
-
-    renderTodayScreen()
-    await user.type(screen.getByLabelText('Current balance'), '140')
-    await user.type(screen.getByLabelText('Next monthly income amount'), '120')
-    await user.type(screen.getByLabelText('First mandatory payment'), 'Rent')
-    await user.type(screen.getByLabelText('Monthly payment amount'), '95')
-    await user.type(screen.getByLabelText('Next monthly payment date'), '2026-06-15')
-    const incomeDate = screen.getByLabelText('Next monthly income date')
     await user.click(screen.getByRole('button', { name: 'Save setup' }))
-
-    const alert = screen.getByRole('alert')
-    const form = screen.getByRole('button', { name: 'Save setup' }).closest('form')
-
-    expect(alert).toHaveTextContent('Add the next income amount and date.')
-    expect(screen.getAllByText('Add the next income amount and date.')).toHaveLength(1)
-    expect(form).not.toContainElement(alert)
-    expect(incomeDate).toHaveAttribute('aria-invalid', 'true')
-
-    await user.type(incomeDate, '2026-06-20')
-    expect(incomeDate).not.toHaveAttribute('aria-invalid')
+    expect(addBalanceCorrection).toHaveBeenCalledWith({
+      amount: 0,
+      reason: 'initial_setup',
+    })
+    expect(addCheckpoint).not.toHaveBeenCalled()
   })
 })
 
@@ -247,7 +213,20 @@ describe('TodayScreen daily check-in', () => {
     useAccessStore.setState(ANONYMOUS_ACCESS_STATE, true)
     saveDailyCheckIn.mockResolvedValue(undefined)
     addCashMovement.mockResolvedValue(undefined)
+    addCategory.mockImplementation(async (input: { name: string; kind: 'other' }) => {
+      const category = {
+        id: `custom-${input.name.toLocaleLowerCase().replaceAll(' ', '-')}`,
+        name: input.name,
+        kind: input.kind,
+        isSystem: false,
+      }
+      store.categories = [...store.categories, category]
+      return category
+    })
     addOptionalExpense.mockResolvedValue(undefined)
+    deleteCategory.mockImplementation(async (id: string) => {
+      store.categories = store.categories.filter((category) => category.id !== id)
+    })
     store.settings = DEFAULT_SETTINGS
     store.categories = SYSTEM_CATEGORIES
     store.optionalExpenses = []
@@ -515,9 +494,13 @@ describe('TodayScreen daily check-in', () => {
     expect(screen.getByRole('dialog', { name: 'Add today’s expense' })).toBeInTheDocument()
     await waitFor(() => expect(screen.getByLabelText('Amount')).toHaveFocus())
     expect(screen.getByRole('button', { name: 'Other' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Work lunch' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Lunch' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Beauty' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sport' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Habits' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Bars and restaurants' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add category' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete category' })).not.toBeInTheDocument()
 
     await user.type(screen.getByLabelText('Amount'), '7,5')
     expect(screen.getByLabelText('Amount')).toHaveValue('7.5')
@@ -531,6 +514,51 @@ describe('TodayScreen daily check-in', () => {
       necessity: 'unknown',
       dailyLimitSnapshot: 18,
     })
+  })
+
+  it('adds and deletes an unused personal expense category', async () => {
+    const user = userEvent.setup()
+    useAccessStore.setState({
+      entitlementStatus: 'active',
+      identityStatus: 'authenticated',
+      tier: 'full',
+    })
+    store.settings = { ...DEFAULT_SETTINGS, calculationMode: 'detailed' }
+
+    const view = renderTodayScreen()
+
+    await user.click(screen.getByRole('button', { name: 'Add expense' }))
+    await user.click(screen.getByRole('button', { name: 'Add category' }))
+
+    const nameInput = screen.getByLabelText('Category name')
+    await user.type(nameInput, 'Lunch')
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('A category with this name already exists.')
+    expect(nameInput).toHaveAttribute('aria-invalid', 'true')
+    expect(addCategory).not.toHaveBeenCalled()
+
+    await user.clear(nameInput)
+    await user.type(nameInput, 'Health')
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+
+    expect(addCategory).toHaveBeenCalledWith({ name: 'Health', kind: 'other' })
+
+    view.rerender(
+      <LocaleProvider locale="en">
+        <MemoryRouter>
+          <TodayScreen />
+        </MemoryRouter>
+      </LocaleProvider>,
+    )
+
+    expect(screen.getByRole('button', { name: 'Health' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'Delete category' }))
+    expect(screen.getByText('Delete “Health”?')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+
+    expect(deleteCategory).toHaveBeenCalledWith('custom-health')
+    expect(screen.getByRole('button', { name: 'Other' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('selects the default zero and resets the purchase form after closing', async () => {
@@ -602,6 +630,90 @@ describe('TodayScreen daily check-in', () => {
       amount: 250,
       note: 'Refund',
     })
+  })
+
+  it('saves borrowed money with a repayment defaulted to the next recurring income', async () => {
+    const user = userEvent.setup()
+    const nextIncomeDate = addDays(todayKey(), 10)
+    store.financialCheckpoints = [{
+      id: 'salary',
+      title: 'Salary',
+      kind: 'income',
+      effect: 'inflow',
+      amount: 100_000,
+      dayOfMonth: Number(nextIncomeDate.slice(-2)),
+      recurrence: 'monthly',
+      status: 'planned',
+      createdAt: `${todayKey()}T08:00:00.000Z`,
+      updatedAt: `${todayKey()}T08:00:00.000Z`,
+    }]
+
+    renderTodayScreen()
+
+    await user.click(screen.getByRole('button', { name: 'Money in' }))
+    expect(screen.queryByLabelText('Repayment date')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: 'This is borrowed money' }))
+
+    const repaymentDate = screen.getByLabelText('Repayment date')
+    expect(repaymentDate).toHaveValue(nextIncomeDate)
+    expect(repaymentDate).toHaveAttribute('min', todayKey())
+
+    await user.type(screen.getByLabelText('Amount'), '10000')
+    await user.type(screen.getByLabelText('Note (optional)'), 'From a friend')
+    await user.click(screen.getByRole('button', { name: 'Save movement' }))
+
+    expect(addCashMovement).toHaveBeenCalledWith({
+      direction: 'inflow',
+      amount: 10_000,
+      note: 'From a friend',
+      borrowing: {
+        repaymentDate: nextIncomeDate,
+        repaymentTitle: 'Borrowing repayment',
+      },
+    })
+  })
+
+  it('deducts a one-time outflow from available financial protection', async () => {
+    const user = userEvent.setup()
+    store.snapshot = {
+      ...store.snapshot!,
+      minProjectedSurplus: 600_000,
+    }
+
+    renderTodayScreen()
+
+    await user.click(screen.getByRole('button', { name: 'Money out' }))
+    expect(screen.getByText('Available without lowering the daily limit: 600,000.')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Amount'), '500000')
+    await user.click(screen.getByRole('checkbox', { name: 'Deduct from financial protection' }))
+    await user.type(screen.getByLabelText('Note (optional)'), 'Saved purchase')
+    await user.click(screen.getByRole('button', { name: 'Save movement' }))
+
+    expect(addCashMovement).toHaveBeenCalledWith({
+      direction: 'outflow',
+      amount: 500_000,
+      note: 'Saved purchase',
+      fundingSource: 'financial_protection',
+    })
+  })
+
+  it('rejects an outflow above the available financial protection', async () => {
+    const user = userEvent.setup()
+    store.snapshot = {
+      ...store.snapshot!,
+      minProjectedSurplus: 100_000,
+    }
+
+    renderTodayScreen()
+
+    await user.click(screen.getByRole('button', { name: 'Money out' }))
+    await user.type(screen.getByLabelText('Amount'), '500000')
+    await user.click(screen.getByRole('checkbox', { name: 'Deduct from financial protection' }))
+    await user.click(screen.getByRole('button', { name: 'Save movement' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Only 100,000 is available in financial protection.')
+    expect(screen.getByLabelText('Amount')).toHaveAttribute('aria-invalid', 'true')
+    expect(addCashMovement).not.toHaveBeenCalled()
   })
 
   it('clears an unfinished one-time movement after the modal closes', async () => {

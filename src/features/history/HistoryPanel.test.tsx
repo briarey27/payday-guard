@@ -166,6 +166,48 @@ describe('HistoryPanel', () => {
     expect(screen.getByRole('button', { name: 'Undo this action' })).toBeEnabled()
   })
 
+  it('labels a linked inflow as borrowed money', () => {
+    store.cashMovements = [{
+      id: 'movement-borrowed',
+      direction: 'inflow',
+      amount: 10_000,
+      dateTime: '2026-07-12T11:00:00.000Z',
+      borrowingRepaymentCheckpointId: 'repayment',
+      createdAt: '2026-07-12T11:00:00.000Z',
+    }]
+    store.historyUndoEntries = []
+
+    render(
+      <LocaleProvider locale="en">
+        <HistoryPanel />
+      </LocaleProvider>,
+    )
+
+    expect(screen.getByText('Borrowed money')).toBeInTheDocument()
+    expect(screen.getByText('Jul 12, 2026 · +10,000')).toBeInTheDocument()
+  })
+
+  it('labels an outflow funded from financial protection', () => {
+    store.cashMovements = [{
+      id: 'movement-protection',
+      direction: 'outflow',
+      amount: 500_000,
+      dateTime: '2026-07-12T11:00:00.000Z',
+      fundingSource: 'financial_protection',
+      createdAt: '2026-07-12T11:00:00.000Z',
+    }]
+    store.historyUndoEntries = []
+
+    render(
+      <LocaleProvider locale="en">
+        <HistoryPanel />
+      </LocaleProvider>,
+    )
+
+    expect(screen.getByText('Expense from financial protection')).toBeInTheDocument()
+    expect(screen.getByText('Jul 12, 2026 · −500,000')).toBeInTheDocument()
+  })
+
   it('shows a completed one-time planned event and makes it undoable', () => {
     store.financialCheckpoints = [rent, completedBonus]
     store.checkpointOccurrenceResolutions = [resolution]

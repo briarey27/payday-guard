@@ -17,6 +17,11 @@ calculation engine. An optional client is disabled unless
 Node.js access API, which stores only verified login and entitlement data. See
 [Access tiers and entitlements](./access-tiers-and-entitlements.md).
 
+Local Vite development adds a browser-persisted Free/Full capability override
+for UI work. It is guarded by `import.meta.env.DEV`, affects the same central
+capability selectors and event-limit checks, and does not alter identity or the
+server entitlement represented by the access session.
+
 `AppShell` owns one mobile workspace. Dashboard, Forecast, and Events remain
 mounted in a native horizontal CSS scroll-snap track. Header tabs can select a
 screen directly; touch scrolling follows browser direction locking and momentum.
@@ -158,9 +163,9 @@ The current Dexie schema version is 11. Tables are:
 - `settings`
 - `guidanceProgress`
 
-The JSON backup payload has its own version and is currently version 10. Database
+The JSON backup payload has its own version and is currently version 11. Database
 and backup versions are intentionally independent. Import accepts backup
-versions 3 through 10, normalizes legacy daily check-ins and recurring template
+versions 3 through 11, normalizes legacy daily check-ins and recurring template
 statuses, then stores the result in the current shape.
 
 JSON is the complete restorable financial backup and includes the undo journal.
@@ -189,6 +194,13 @@ only default settings and built-in categories.
   override the same day's approximate check-in.
 - One-time and recurring completion timestamps are stored separately from their
   planned dates so an event is applied once at the actual time.
+- Borrowed money is stored as an immediate cash inflow linked to one planned
+  one-time repayment checkpoint. The pair is created and undone atomically;
+  completing the repayment uses the existing checkpoint-resolution path.
+- A cash outflow may opt into `financial_protection` funding. The source record
+  stores only that classification; available protection remains derived from
+  forecast surplus. The engine excludes this classification from daily spend
+  replacement and recovery debt while still subtracting it from current cash.
 - Only the target in `settings.activePlanningTargetId` affects goal mode.
 - Savings progress is derived from initial saved money plus completed fixed
   monthly contribution resolutions; no mutable progress total is stored.

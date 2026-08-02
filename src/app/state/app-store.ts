@@ -1,6 +1,9 @@
 import { create } from 'zustand'
 
-import { useAccessStore } from '@/app/access/access-store'
+import {
+  getEffectiveAccessTier,
+  useAccessStore,
+} from '@/app/access/access-store'
 import type {
   AppStore,
   AppStoreState,
@@ -44,6 +47,10 @@ export const useAppStore = create<AppStore>((set) => {
     onSuccess?: StorePatch
   }
 
+  function getCurrentAccessTier() {
+    return getEffectiveAccessTier(useAccessStore.getState())
+  }
+
   function getErrorMessage(error: unknown, fallbackMessage: string) {
     return error instanceof Error ? error.message : fallbackMessage
   }
@@ -76,6 +83,7 @@ export const useAppStore = create<AppStore>((set) => {
     try {
       const nextState = await work()
       applyReadyState(nextState, options.onSuccess)
+      return nextState
     } catch (error) {
       set({
         actionErrorMessage: getErrorMessage(error, options.errorFallbackMessage),
@@ -148,7 +156,7 @@ export const useAppStore = create<AppStore>((set) => {
       await runMutation(() => addCheckpointAndRecalculate(
         input,
         todayKey(),
-        useAccessStore.getState().tier,
+        getCurrentAccessTier(),
       ), {
         before: { isSaving: true },
         errorFallbackMessage: 'Unknown checkpoint save error',
@@ -160,7 +168,7 @@ export const useAppStore = create<AppStore>((set) => {
       await runMutation(() => updateCheckpointAndRecalculate(
         input,
         todayKey(),
-        useAccessStore.getState().tier,
+        getCurrentAccessTier(),
       ), {
         errorFallbackMessage: 'Unknown checkpoint update error',
         onSuccess: { affordabilityResult: null },
@@ -193,7 +201,11 @@ export const useAppStore = create<AppStore>((set) => {
       })
     },
     addCashMovement: async (input) => {
-      await runMutation(() => addCashMovementAndRecalculate(input), {
+      await runMutation(() => addCashMovementAndRecalculate(
+        input,
+        todayKey(),
+        getCurrentAccessTier(),
+      ), {
         before: { isSaving: true },
         errorFallbackMessage: 'Unknown cash movement save error',
         onError: { isSaving: false },
@@ -217,9 +229,19 @@ export const useAppStore = create<AppStore>((set) => {
       })
     },
     addCategory: async (input) => {
-      await runMutation(() => addCategoryAndRecalculate(input), {
+      const nextState = await runMutation(() => addCategoryAndRecalculate(input), {
         errorFallbackMessage: 'Unknown category save error',
       })
+      const normalizedName = input.name.trim()
+      const category = nextState.categories.find((item) => (
+        !item.isSystem && item.name === normalizedName
+      ))
+
+      if (!category) {
+        throw new Error('Category was not found after it was saved.')
+      }
+
+      return category
     },
     updateCategory: async (input) => {
       await runMutation(() => updateCategoryAndRecalculate(input), {

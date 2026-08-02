@@ -68,6 +68,13 @@ function createSnapshot(): AppDataSnapshot {
       dateTime: timestamp,
       note: '+не формула',
       createdAt: timestamp,
+    }, {
+      id: 'movement-protection',
+      direction: 'outflow',
+      amount: 500_000,
+      dateTime: timestamp,
+      fundingSource: 'financial_protection',
+      createdAt: timestamp,
     }],
     optionalExpenses: [{
       id: 'expense-1',
@@ -124,6 +131,7 @@ describe('CSV data export', () => {
     expect(csv).toContain('"settings"')
     expect(csv).toContain('""debtProductType"":""installment_loan""')
     expect(csv).toContain('""debtPayoffAmount"":5000')
+    expect(csv).toContain('""fundingSource"":""financial_protection""')
     expect(csv).toContain('"2026-07-14T09:00:00.000Z"')
     expect(csv).not.toContain('internal-undo-must-not-export')
   })

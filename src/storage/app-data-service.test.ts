@@ -76,13 +76,25 @@ vi.mock('@/storage/repositories', () => ({
         repositoryData.cashMovements = repositoryData.cashMovements.filter((item) => item.id !== id)
       }),
       list: vi.fn(async () => repositoryData.cashMovements),
+      get: vi.fn(async (id: string) => repositoryData.cashMovements.find((item) => item.id === id)),
       put: vi.fn(async (value: CashMovement) => {
         repositoryData.cashMovements = [...repositoryData.cashMovements.filter((item) => item.id !== value.id), value]
         return value.id
       }),
     },
     categories: {
+      delete: vi.fn(async (id: string) => {
+        repositoryData.categories = repositoryData.categories.filter((item) => item.id !== id)
+      }),
+      get: vi.fn(async (id: string) => repositoryData.categories.find((item) => item.id === id)),
       list: vi.fn(async () => repositoryData.categories),
+      put: vi.fn(async (value: Category) => {
+        repositoryData.categories = [
+          ...repositoryData.categories.filter((item) => item.id !== value.id),
+          value,
+        ]
+        return value.id
+      }),
     },
     checkpointOccurrenceResolutions: {
       delete: vi.fn(async (id: string) => {
@@ -168,11 +180,15 @@ vi.mock('@/storage/repositories', () => ({
 }))
 
 import {
+  addCategoryAndRecalculate,
   addCheckpointAndRecalculate,
   ActiveFinancialEventLimitError,
   addCashMovementAndRecalculate,
   addOptionalExpenseAndRecalculate,
+  deleteCategoryAndRecalculate,
   loadAppData,
+  loadAppDataWithPlan,
+  InsufficientFinancialProtectionError,
   recordGuidanceProgress,
   resetAppDataAndRecalculate,
   resolveCheckpointOccurrenceAndRecalculate,
@@ -181,6 +197,90 @@ import {
   updateCheckpointAndRecalculate,
   undoLastHistoryActionAndRecalculate,
 } from '@/storage/app-data-service'
+
+describe('category data service', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    ensureBootstrapData.mockResolvedValue(undefined)
+    repositoryData.affordabilityChecks = []
+    repositoryData.balanceCorrections = [{
+      id: 'balance-1',
+      amount: 500,
+      dateTime: '2026-06-07T08:00:00.000Z',
+      reason: 'initial_setup',
+      createdAt: '2026-06-07T08:00:00.000Z',
+    }]
+    repositoryData.cashMovements = []
+    repositoryData.categories = [...SYSTEM_CATEGORIES]
+    repositoryData.checkpointOccurrenceResolutions = []
+    repositoryData.dailyCheckIns = []
+    repositoryData.financialCheckpoints = []
+    repositoryData.guidanceProgress = []
+    repositoryData.historyUndoEntries = []
+    repositoryData.optionalExpenses = []
+    repositoryData.settings = DEFAULT_SETTINGS
+  })
+
+  it('adds a trimmed custom category and rejects empty or duplicate names', async () => {
+    const result = await addCategoryAndRecalculate({
+      name: '  Health  ',
+      kind: 'other',
+    }, '2026-06-07')
+
+    expect(result.categories).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: 'Health', kind: 'other', isSystem: false }),
+    ]))
+    await expect(addCategoryAndRecalculate({
+      name: ' health ',
+      kind: 'other',
+    }, '2026-06-07')).rejects.toThrow('A category with this name already exists.')
+    await expect(addCategoryAndRecalculate({
+      name: '   ',
+      kind: 'other',
+    }, '2026-06-07')).rejects.toThrow('Category name is required.')
+  })
+
+  it('deletes only unused custom categories', async () => {
+    const customCategory = {
+      id: 'custom-health',
+      name: 'Health',
+      kind: 'other' as const,
+      isSystem: false,
+    }
+    repositoryData.categories = [...SYSTEM_CATEGORIES, customCategory]
+
+    await deleteCategoryAndRecalculate(customCategory.id, '2026-06-07')
+    expect(repositoryData.categories).not.toContainEqual(customCategory)
+
+    await expect(deleteCategoryAndRecalculate('other', '2026-06-07'))
+      .rejects.toThrow('System categories cannot be deleted.')
+  })
+
+  it('keeps a custom category referenced by a saved expense', async () => {
+    const customCategory = {
+      id: 'custom-health',
+      name: 'Health',
+      kind: 'other' as const,
+      isSystem: false,
+    }
+    repositoryData.categories = [...SYSTEM_CATEGORIES, customCategory]
+    repositoryData.optionalExpenses = [{
+      id: 'expense-1',
+      amount: 12,
+      date: '2026-06-07',
+      dateTime: '2026-06-07T12:00:00.000Z',
+      categoryId: customCategory.id,
+      necessity: 'unknown',
+      dailyLimitSnapshot: 20,
+      createdAt: '2026-06-07T12:00:00.000Z',
+      updatedAt: '2026-06-07T12:00:00.000Z',
+    }]
+
+    await expect(deleteCategoryAndRecalculate(customCategory.id, '2026-06-07'))
+      .rejects.toThrow('This category is already used by saved expenses.')
+    expect(repositoryData.categories).toContainEqual(customCategory)
+  })
+})
 
 describe('app data reset service', () => {
   beforeEach(() => {
@@ -406,6 +506,35 @@ describe('app data reset service', () => {
       recurrence: 'none',
     }, '2026-06-07')).rejects.toBeInstanceOf(ActiveFinancialEventLimitError)
 
+    expect(repositoryData.financialCheckpoints).toHaveLength(5)
+  })
+
+  it('does not save orphaned borrowed money when its repayment would exceed the Free event limit', async () => {
+    repositoryData.cashMovements = []
+    repositoryData.financialCheckpoints = Array.from({ length: 5 }, (_, index) => ({
+      id: `event-${index}`,
+      title: `Event ${index}`,
+      kind: 'custom',
+      effect: 'outflow',
+      amount: 10,
+      date: `2026-06-${String(index + 10).padStart(2, '0')}`,
+      recurrence: 'none',
+      status: 'planned',
+      createdAt: '2026-06-07T08:00:00.000Z',
+      updatedAt: '2026-06-07T08:00:00.000Z',
+    }))
+
+    await expect(addCashMovementAndRecalculate({
+      direction: 'inflow',
+      amount: 250,
+      dateTime: '2026-06-07T10:00:00.000Z',
+      borrowing: {
+        repaymentDate: '2026-06-15',
+        repaymentTitle: 'Borrowing repayment',
+      },
+    }, '2026-06-07')).rejects.toBeInstanceOf(ActiveFinancialEventLimitError)
+
+    expect(repositoryData.cashMovements).toEqual([])
     expect(repositoryData.financialCheckpoints).toHaveLength(5)
   })
 
@@ -708,6 +837,163 @@ describe('app data reset service', () => {
 
     expect(undone.cashMovements).toEqual([])
     expect(undone.snapshot.currentBalance).toBe(500)
+  })
+
+  it('deducts an affordable outflow from financial protection without lowering the daily limit', async () => {
+    repositoryData.balanceCorrections = [{
+      id: 'balance-large',
+      amount: 1_000_000,
+      dateTime: '2026-06-07T09:00:00.000Z',
+      reason: 'manual_correction',
+      createdAt: '2026-06-07T09:00:00.000Z',
+    }]
+    repositoryData.cashMovements = []
+    repositoryData.dailyCheckIns = []
+    repositoryData.financialCheckpoints = [{
+      id: 'salary',
+      title: 'Salary',
+      kind: 'income',
+      effect: 'inflow',
+      amount: 100_000,
+      dayOfMonth: 15,
+      recurrence: 'monthly',
+      status: 'planned',
+      createdAt: '2026-06-01T08:00:00.000Z',
+      updatedAt: '2026-06-01T08:00:00.000Z',
+    }, {
+      id: 'mandatory-payment',
+      title: 'Mandatory payment',
+      kind: 'mandatory_payment',
+      effect: 'outflow',
+      amount: 50_000,
+      dayOfMonth: 20,
+      recurrence: 'monthly',
+      status: 'planned',
+      createdAt: '2026-06-01T08:00:00.000Z',
+      updatedAt: '2026-06-01T08:00:00.000Z',
+    }]
+    repositoryData.optionalExpenses = []
+    repositoryData.settings = {
+      ...repositoryData.settings!,
+      activePlanningTargetId: undefined,
+    }
+    const before = await loadAppDataWithPlan('2026-06-07')
+
+    const result = await addCashMovementAndRecalculate({
+      direction: 'outflow',
+      amount: 500_000,
+      dateTime: '2026-06-07T10:00:00.000Z',
+      note: 'Saved purchase',
+      fundingSource: 'financial_protection',
+    }, '2026-06-07')
+
+    expect(before.snapshot.minProjectedSurplus).toBeGreaterThan(500_000)
+    expect(result.cashMovements[0]).toMatchObject({
+      direction: 'outflow',
+      amount: 500_000,
+      fundingSource: 'financial_protection',
+    })
+    expect(result.snapshot.currentBalance).toBe(500_000)
+    expect(result.snapshot.dailySafeLimit).toBe(before.snapshot.dailySafeLimit)
+    expect(result.snapshot.minProjectedSurplus).toBeLessThan(before.snapshot.minProjectedSurplus)
+  })
+
+  it('rejects a financial-protection outflow above the available surplus', async () => {
+    repositoryData.cashMovements = []
+    repositoryData.dailyCheckIns = []
+    repositoryData.optionalExpenses = []
+    const before = await loadAppDataWithPlan('2026-06-07')
+
+    await expect(addCashMovementAndRecalculate({
+      direction: 'outflow',
+      amount: before.snapshot.minProjectedSurplus + 1,
+      dateTime: '2026-06-07T10:00:00.000Z',
+      fundingSource: 'financial_protection',
+    }, '2026-06-07')).rejects.toBeInstanceOf(InsufficientFinancialProtectionError)
+
+    expect(repositoryData.cashMovements).toEqual([])
+  })
+
+  it('stores and atomically undoes borrowed money with its linked repayment', async () => {
+    repositoryData.cashMovements = []
+    repositoryData.dailyCheckIns = []
+    repositoryData.financialCheckpoints = []
+    repositoryData.optionalExpenses = []
+
+    const withBorrowing = await addCashMovementAndRecalculate({
+      direction: 'inflow',
+      amount: 250,
+      dateTime: '2026-06-07T10:00:00.000Z',
+      note: 'From a friend',
+      borrowing: {
+        repaymentDate: '2026-06-15',
+        repaymentTitle: 'Borrowing repayment',
+      },
+    }, '2026-06-07')
+
+    const movement = withBorrowing.cashMovements[0]
+    const repayment = withBorrowing.financialCheckpoints[0]
+
+    expect(movement).toMatchObject({
+      direction: 'inflow',
+      amount: 250,
+      note: 'From a friend',
+      borrowingRepaymentCheckpointId: repayment?.id,
+    })
+    expect(repayment).toMatchObject({
+      title: 'Borrowing repayment',
+      kind: 'mandatory_payment',
+      effect: 'outflow',
+      amount: 250,
+      date: '2026-06-15',
+      recurrence: 'none',
+      status: 'planned',
+      linkedCashMovementId: movement?.id,
+    })
+    expect(withBorrowing.snapshot.currentBalance).toBe(750)
+    expect(withBorrowing.snapshot.forecast.find((day) => day.date === '2026-06-15')).toMatchObject({
+      outflowsTotal: 250,
+      checkpointIds: [repayment?.id],
+    })
+
+    const undone = await undoLastHistoryActionAndRecalculate('2026-06-07')
+
+    expect(undone.cashMovements).toEqual([])
+    expect(undone.financialCheckpoints).toEqual([])
+    expect(undone.snapshot.currentBalance).toBe(500)
+  })
+
+  it('completes a borrowing repayment early through the normal event action', async () => {
+    repositoryData.cashMovements = []
+    repositoryData.dailyCheckIns = []
+    repositoryData.financialCheckpoints = []
+    repositoryData.optionalExpenses = []
+
+    const withBorrowing = await addCashMovementAndRecalculate({
+      direction: 'inflow',
+      amount: 250,
+      dateTime: '2026-06-07T10:00:00.000Z',
+      borrowing: {
+        repaymentDate: '2026-06-15',
+        repaymentTitle: 'Borrowing repayment',
+      },
+    }, '2026-06-07')
+    const repayment = withBorrowing.financialCheckpoints[0]!
+
+    const completed = await resolveCheckpointOccurrenceAndRecalculate({
+      checkpointId: repayment.id,
+      occurrenceDate: '2026-06-15',
+      status: 'completed',
+      resolvedAt: '2026-06-08T10:00:00.000Z',
+    }, '2026-06-08')
+
+    expect(completed.financialCheckpoints[0]).toMatchObject({
+      id: repayment.id,
+      status: 'completed',
+      resolvedAt: '2026-06-08T10:00:00.000Z',
+    })
+    expect(completed.snapshot.currentBalance).toBe(500)
+    expect(completed.snapshot.forecast.find((day) => day.date === '2026-06-15')?.outflowsTotal).toBe(0)
   })
 
   it('stores a detailed daily expense and makes it the latest undo action', async () => {

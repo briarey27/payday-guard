@@ -10,7 +10,10 @@ export type IdentityStatus = 'anonymous' | 'authenticated'
 export type EntitlementStatus = 'none' | 'active' | 'grace' | 'expired' | 'revoked'
 export type AccessSessionStatus = 'idle' | 'loading' | 'ready' | 'error'
 
+const DEV_ACCESS_TIER_STORAGE_KEY = 'nuqora:dev-access-tier'
+
 export interface AccessState {
+  devTierOverride: AccessTier | null
   email: string | null
   entitlementExpiresAt: string | null
   entitlementStatus: EntitlementStatus
@@ -21,6 +24,7 @@ export interface AccessState {
 }
 
 export const ANONYMOUS_ACCESS_STATE: AccessState = {
+  devTierOverride: null,
   email: null,
   entitlementExpiresAt: null,
   entitlementStatus: 'none',
@@ -30,7 +34,41 @@ export const ANONYMOUS_ACCESS_STATE: AccessState = {
   userId: null,
 }
 
-export const useAccessStore = create<AccessState>(() => ANONYMOUS_ACCESS_STATE)
+function readDevTierOverride(): AccessTier | null {
+  if (!import.meta.env.DEV) {
+    return null
+  }
+
+  try {
+    const storedTier = globalThis.localStorage.getItem(DEV_ACCESS_TIER_STORAGE_KEY)
+    return storedTier === 'free' || storedTier === 'full' ? storedTier : null
+  } catch {
+    return null
+  }
+}
+
+export const useAccessStore = create<AccessState>(() => ({
+  ...ANONYMOUS_ACCESS_STATE,
+  devTierOverride: readDevTierOverride(),
+}))
+
+export function getEffectiveAccessTier(state: AccessState): AccessTier {
+  return import.meta.env.DEV ? state.devTierOverride ?? state.tier : state.tier
+}
+
+export function setDevAccessTier(tier: AccessTier) {
+  if (!import.meta.env.DEV) {
+    return
+  }
+
+  try {
+    globalThis.localStorage.setItem(DEV_ACCESS_TIER_STORAGE_KEY, tier)
+  } catch {
+    // The in-memory override still works when browser storage is unavailable.
+  }
+
+  useAccessStore.setState({ devTierOverride: tier })
+}
 
 export function toAccessState(session: AccessSession): AccessState {
   const entitlementStatus = session.entitlement?.status ?? 'none'
@@ -41,6 +79,7 @@ export function toAccessState(session: AccessSession): AccessState {
   )
 
   return {
+    devTierOverride: null,
     email: session.user?.email ?? null,
     entitlementExpiresAt: session.entitlement?.expiresAt ?? null,
     entitlementStatus,
@@ -52,12 +91,18 @@ export function toAccessState(session: AccessSession): AccessState {
 }
 
 export function applyAccessSession(session: AccessSession) {
-  useAccessStore.setState(toAccessState(session), true)
+  const devTierOverride = useAccessStore.getState().devTierOverride
+  useAccessStore.setState({
+    ...toAccessState(session),
+    devTierOverride,
+  }, true)
 }
 
 export function clearAccessSession(sessionStatus: AccessSessionStatus = 'ready') {
+  const devTierOverride = useAccessStore.getState().devTierOverride
   useAccessStore.setState({
     ...ANONYMOUS_ACCESS_STATE,
+    devTierOverride,
     sessionStatus,
   }, true)
 }
@@ -75,11 +120,13 @@ export function markAccessSessionError() {
 }
 
 export const accessStoreSelectors = {
-  capabilities: (state: AccessState) => getProductCapabilities(state.tier),
+  capabilities: (state: AccessState) => getProductCapabilities(getEffectiveAccessTier(state)),
+  devTierOverride: (state: AccessState) => state.devTierOverride,
   email: (state: AccessState) => state.email,
   entitlementExpiresAt: (state: AccessState) => state.entitlementExpiresAt,
   entitlementStatus: (state: AccessState) => state.entitlementStatus,
   identityStatus: (state: AccessState) => state.identityStatus,
   sessionStatus: (state: AccessState) => state.sessionStatus,
+  effectiveTier: getEffectiveAccessTier,
   tier: (state: AccessState) => state.tier,
 } as const

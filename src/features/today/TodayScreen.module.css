@@ -185,6 +185,11 @@
   background: var(--color-text-muted);
 }
 
+.expenseCategoryEditor {
+  display: grid;
+  gap: var(--space-3);
+}
+
 .checkInSheet {
   display: grid;
   gap: var(--space-4);
@@ -292,6 +297,11 @@
   display: grid;
   grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
   gap: var(--space-2);
+}
+
+.quickMovementOption {
+  display: grid;
+  gap: var(--space-1);
 }
 
 .upcomingCard {

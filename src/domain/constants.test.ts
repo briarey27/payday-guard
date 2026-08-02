@@ -9,15 +9,16 @@ describe('system expense categories', () => {
       'transport',
       'fun',
       'household',
-      'takeout',
       'work_lunch',
       'sport',
+      'beauty',
       'impulse',
       'other',
     ])
     expect(SYSTEM_CATEGORIES).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: 'work_lunch', kind: 'essential' }),
+      expect.objectContaining({ id: 'work_lunch', kind: 'essential', name: 'Lunch' }),
       expect.objectContaining({ id: 'sport', kind: 'optional' }),
+      expect.objectContaining({ id: 'beauty', kind: 'optional', name: 'Beauty' }),
       expect.objectContaining({ id: 'impulse', kind: 'harmful', name: 'Habits' }),
     ]))
   })

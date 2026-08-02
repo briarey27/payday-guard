@@ -10,6 +10,8 @@ import type {
   BalanceCorrectionReason,
   CashMovement,
   CashMovementDirection,
+  CashMovementFundingSource,
+  Category,
   CategoryKind,
   CheckpointOccurrenceResolution,
   CheckpointEffect,
@@ -61,6 +63,17 @@ export class ActiveFinancialEventLimitError extends Error {
   constructor() {
     super(`Free access supports up to ${FREE_ACTIVE_FINANCIAL_EVENT_LIMIT} active events.`)
     this.name = 'ActiveFinancialEventLimitError'
+  }
+}
+
+export class InsufficientFinancialProtectionError extends Error {
+  readonly code = 'insufficient_financial_protection'
+  readonly availableAmount: number
+
+  constructor(availableAmount: number) {
+    super(`Only ${availableAmount} is available in financial protection.`)
+    this.name = 'InsufficientFinancialProtectionError'
+    this.availableAmount = availableAmount
   }
 }
 
@@ -132,6 +145,11 @@ export interface CreateCashMovementInput {
   amount: number
   dateTime?: string
   note?: string
+  fundingSource?: CashMovementFundingSource
+  borrowing?: {
+    repaymentDate: ISODateString
+    repaymentTitle: string
+  }
 }
 
 export interface CreateCategoryInput {
@@ -306,7 +324,10 @@ function buildOptionalExpenseRecord(input: CreateOptionalExpenseInput): Optional
   }
 }
 
-function buildCashMovementRecord(input: CreateCashMovementInput): CashMovement {
+function buildCashMovementRecord(
+  input: CreateCashMovementInput,
+  borrowingRepaymentCheckpointId?: string,
+): CashMovement {
   const timestamp = input.dateTime ?? makeTimestamp()
 
   return {
@@ -315,7 +336,32 @@ function buildCashMovementRecord(input: CreateCashMovementInput): CashMovement {
     amount: input.amount,
     dateTime: timestamp,
     note: input.note?.trim() || undefined,
+    fundingSource: input.direction === 'outflow'
+      ? input.fundingSource ?? 'daily_limit'
+      : undefined,
+    borrowingRepaymentCheckpointId,
     createdAt: timestamp,
+  }
+}
+
+function buildBorrowingRepaymentRecord(
+  input: NonNullable<CreateCashMovementInput['borrowing']>,
+  movement: CashMovement,
+): FinancialCheckpoint {
+  const timestamp = movement.createdAt
+
+  return {
+    id: movement.borrowingRepaymentCheckpointId!,
+    title: normalizeText(input.repaymentTitle),
+    kind: 'mandatory_payment',
+    effect: 'outflow',
+    amount: movement.amount,
+    date: toDateKey(input.repaymentDate),
+    recurrence: 'none',
+    status: 'planned',
+    linkedCashMovementId: movement.id,
+    createdAt: timestamp,
+    updatedAt: timestamp,
   }
 }
 
@@ -748,19 +794,67 @@ export async function addOptionalExpenseAndRecalculate(
 export async function addCashMovementAndRecalculate(
   input: CreateCashMovementInput,
   referenceDate = todayKey(),
+  accessTier: AccessTier = 'free',
 ): Promise<AppDataWithPlan> {
   if (!Number.isFinite(input.amount) || input.amount <= 0) {
     throw new Error('Cash movement amount must be greater than zero.')
   }
 
-  const record = buildCashMovementRecord(input)
+  if (input.borrowing && input.direction !== 'inflow') {
+    throw new Error('Borrowed money must be recorded as an inflow.')
+  }
 
-  return writeAndReload(async () => {
+  if (input.direction === 'inflow' && input.fundingSource) {
+    throw new Error('Cash inflows cannot use an outflow funding source.')
+  }
+
+  const repaymentTitle = input.borrowing?.repaymentTitle.trim()
+
+  if (input.borrowing && (!input.borrowing.repaymentDate || !repaymentTitle)) {
+    throw new Error('Borrowing repayment date and title are required.')
+  }
+
+  const repaymentId = input.borrowing ? createId() : undefined
+  const record = buildCashMovementRecord(input, repaymentId)
+  const repayment = input.borrowing
+    ? buildBorrowingRepaymentRecord(input.borrowing, record)
+    : null
+
+  if (
+    repayment &&
+    compareDateKeys(repayment.date!, toDateKey(record.dateTime)) < 0
+  ) {
+    throw new Error('Borrowing repayment date cannot be before the receipt date.')
+  }
+
+  return withLoadedDataAndReload(async (data) => {
+    if (record.fundingSource === 'financial_protection') {
+      const availableAmount = Math.max(
+        0,
+        buildPlanFromData(data, referenceDate).snapshot.minProjectedSurplus,
+      )
+
+      if (record.amount > availableAmount) {
+        throw new InsufficientFinancialProtectionError(availableAmount)
+      }
+    }
+
+    if (repayment && !canActivateFinancialEvent(data.financialCheckpoints, accessTier)) {
+      throw new ActiveFinancialEventLimitError()
+    }
+
+    const tables = repayment
+      ? [appDatabase.cashMovements, appDatabase.financialCheckpoints, appDatabase.historyUndoEntries]
+      : [appDatabase.cashMovements, appDatabase.historyUndoEntries]
+
     await appDatabase.transaction(
       'rw',
-      [appDatabase.cashMovements, appDatabase.historyUndoEntries],
+      tables,
       async () => {
         await repositories.cashMovements.put(record)
+        if (repayment) {
+          await repositories.financialCheckpoints.put(repayment)
+        }
         await pushHistoryUndoEntry({
           action: 'cash_movement_saved',
           entity: 'cashMovements',
@@ -782,7 +876,15 @@ export async function undoLastHistoryActionAndRecalculate(
     }
 
     const targetTable = appDatabase[latest.entity]
-    await appDatabase.transaction('rw', [targetTable, appDatabase.historyUndoEntries], async () => {
+    const movement = latest.entity === 'cashMovements'
+      ? await repositories.cashMovements.get(latest.entityId)
+      : undefined
+    const linkedRepaymentId = movement?.borrowingRepaymentCheckpointId
+    const tables = linkedRepaymentId
+      ? [targetTable, appDatabase.financialCheckpoints, appDatabase.historyUndoEntries]
+      : [targetTable, appDatabase.historyUndoEntries]
+
+    await appDatabase.transaction('rw', tables, async () => {
       const previousValue = latest.previousValueJson
         ? JSON.parse(latest.previousValueJson) as unknown
         : undefined
@@ -790,6 +892,9 @@ export async function undoLastHistoryActionAndRecalculate(
 
       if (previousValue === undefined) {
         await repository.delete(latest.entityId)
+        if (linkedRepaymentId) {
+          await repositories.financialCheckpoints.delete(linkedRepaymentId)
+        }
       } else {
         await repository.put(previousValue as never)
       }
@@ -803,28 +908,56 @@ function normalizeCategoryName(name: string) {
   return name.trim()
 }
 
+function normalizeCategoryIdentity(name: string) {
+  return normalizeCategoryName(name).toLocaleLowerCase()
+}
+
+function validateCategoryName(
+  categories: Category[],
+  name: string,
+  excludedCategoryId?: string,
+) {
+  const normalizedName = normalizeCategoryName(name)
+
+  if (!normalizedName) {
+    throw new Error('Category name is required.')
+  }
+
+  const identity = normalizeCategoryIdentity(normalizedName)
+  const duplicate = categories.some((category) => (
+    category.id !== excludedCategoryId &&
+    normalizeCategoryIdentity(category.name) === identity
+  ))
+
+  if (duplicate) {
+    throw new Error('A category with this name already exists.')
+  }
+
+  return normalizedName
+}
+
 export async function addCategoryAndRecalculate(
   input: CreateCategoryInput,
   referenceDate = todayKey(),
 ): Promise<AppDataWithPlan> {
-  return writeAndReload(
-    () =>
-      repositories.categories.put({
-        id: createId(),
-        name: normalizeCategoryName(input.name),
-        kind: input.kind,
-        isSystem: false,
-      }),
-    referenceDate,
-  )
+  return withLoadedDataAndReload(async (data) => {
+    const name = validateCategoryName(data.categories, input.name)
+
+    await repositories.categories.put({
+      id: createId(),
+      name,
+      kind: input.kind,
+      isSystem: false,
+    })
+  }, referenceDate)
 }
 
 export async function updateCategoryAndRecalculate(
   input: UpdateCategoryInput,
   referenceDate = todayKey(),
 ): Promise<AppDataWithPlan> {
-  return writeAndReload(async () => {
-    const current = await repositories.categories.get(input.id)
+  return withLoadedDataAndReload(async (data) => {
+    const current = data.categories.find((category) => category.id === input.id)
 
     if (!current) {
       throw new Error('Category was not found.')
@@ -834,9 +967,11 @@ export async function updateCategoryAndRecalculate(
       throw new Error('System categories cannot be edited.')
     }
 
+    const name = validateCategoryName(data.categories, input.name, current.id)
+
     await repositories.categories.put({
       ...current,
-      name: normalizeCategoryName(input.name),
+      name,
       kind: input.kind,
     })
   }, referenceDate)
@@ -846,7 +981,23 @@ export async function deleteCategoryAndRecalculate(
   id: string,
   referenceDate = todayKey(),
 ): Promise<AppDataWithPlan> {
-  return writeAndReload(() => repositories.categories.delete(id), referenceDate)
+  return withLoadedDataAndReload(async (data) => {
+    const category = data.categories.find((item) => item.id === id)
+
+    if (!category) {
+      throw new Error('Category was not found.')
+    }
+
+    if (category.isSystem) {
+      throw new Error('System categories cannot be deleted.')
+    }
+
+    if (data.optionalExpenses.some((expense) => expense.categoryId === id)) {
+      throw new Error('This category is already used by saved expenses.')
+    }
+
+    await repositories.categories.delete(id)
+  }, referenceDate)
 }
 
 export async function updateSettingsAndRecalculate(

@@ -69,7 +69,7 @@ export interface AppStoreActions {
   addCashMovement: (input: CreateCashMovementInput) => Promise<void>
   saveDailyCheckIn: (input: SaveDailyCheckInInput) => Promise<void>
   addOptionalExpense: (input: CreateOptionalExpenseInput) => Promise<void>
-  addCategory: (input: CreateCategoryInput) => Promise<void>
+  addCategory: (input: CreateCategoryInput) => Promise<Category>
   updateCategory: (input: UpdateCategoryInput) => Promise<void>
   deleteCategory: (id: string) => Promise<void>
   updateSettings: (input: UpdateSettingsInput) => Promise<void>

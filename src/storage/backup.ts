@@ -18,7 +18,7 @@ import type { AppDataSnapshot } from '@/storage/contracts'
 import { repositories } from '@/storage/repositories'
 
 export interface BackupPayload {
-  version: 10
+  version: 11
   exportedAt: string
   financialCheckpoints: FinancialCheckpoint[]
   historyUndoEntries: HistoryUndoEntry[]
@@ -53,6 +53,7 @@ const checkpointSchema = z.object({
   goal: z.object({
     initialSavedAmount: z.number().nonnegative(),
   }).optional(),
+  linkedCashMovementId: z.string().optional(),
   resolvedAt: z.string().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -73,6 +74,8 @@ const cashMovementSchema = z.object({
   amount: z.number().positive(),
   dateTime: z.string(),
   note: z.string().optional(),
+  fundingSource: z.enum(['daily_limit', 'financial_protection']).optional(),
+  borrowingRepaymentCheckpointId: z.string().optional(),
   createdAt: z.string(),
 })
 
@@ -178,7 +181,7 @@ const settingsSchema = z.object({
 
 const backupPayloadSchema: z.ZodType<BackupPayload> = z
   .object({
-    version: z.union([z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7), z.literal(8), z.literal(9), z.literal(10)]),
+    version: z.union([z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7), z.literal(8), z.literal(9), z.literal(10), z.literal(11)]),
     exportedAt: z.string(),
     financialCheckpoints: z.array(checkpointSchema),
     historyUndoEntries: z.array(historyUndoEntrySchema).default([]),
@@ -193,7 +196,7 @@ const backupPayloadSchema: z.ZodType<BackupPayload> = z
   })
   .transform((payload) => ({
     ...payload,
-    version: 10,
+    version: 11,
   }))
 
 function getAppTables() {
@@ -254,7 +257,7 @@ export async function exportBackup(): Promise<BackupPayload> {
   ])
 
   return {
-    version: 10,
+    version: 11,
     exportedAt: new Date().toISOString(),
     financialCheckpoints,
     historyUndoEntries,
@@ -298,7 +301,7 @@ export async function exportBackupJson() {
 
 export function snapshotToBackupPayload(snapshot: AppDataSnapshot): BackupPayload {
   return {
-    version: 10,
+    version: 11,
     exportedAt: new Date().toISOString(),
     financialCheckpoints: snapshot.financialCheckpoints,
     historyUndoEntries: snapshot.historyUndoEntries,

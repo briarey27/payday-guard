@@ -1,10 +1,11 @@
-import { type FormEvent, useRef, useState } from 'react'
+import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
 
 import type { TodayScreenController } from '@/features/today/hooks/useTodayScreenController'
 import { readNumber } from '@/features/today/lib/today-screen-model'
 import { formatAmount } from '@/shared/lib/format'
 import { BottomSheetModal } from '@/shared/ui/BottomSheetModal'
 import { Button } from '@/shared/ui/Button'
+import { Inline } from '@/shared/ui/Inline'
 import { Surface } from '@/shared/ui/Surface'
 import { TextInput } from '@/shared/ui/TextInput'
 import { Typography } from '@/shared/ui/Typography'
@@ -24,15 +25,35 @@ export function DetailedExpenseForm({
 }: DetailedExpenseFormProps) {
   const { intlLocale, t, translateCategoryName } = i18n
   const amountInputRef = useRef<HTMLInputElement>(null)
+  const categoryNameInputRef = useRef<HTMLInputElement>(null)
   const [amount, setAmount] = useState('')
+  const [categoryName, setCategoryName] = useState('')
+  const [isAddingCategory, setIsAddingCategory] = useState(false)
+  const [isCategorySaving, setIsCategorySaving] = useState(false)
   const [isOpen, setIsOpen] = useState(false)
+  const [pendingDeleteCategoryId, setPendingDeleteCategoryId] = useState<string | null>(null)
   const [selectedCategoryId, setSelectedCategoryId] = useState('other')
+  const selectedCategory = expenseForm.categories.find((category) => category.id === selectedCategoryId)
+  const pendingDeleteCategory = expenseForm.categories.find(
+    (category) => category.id === pendingDeleteCategoryId,
+  )
+
+  useEffect(() => {
+    if (isAddingCategory) {
+      categoryNameInputRef.current?.focus()
+    }
+  }, [isAddingCategory])
 
   function resetForm() {
     setAmount('')
+    setCategoryName('')
+    setIsAddingCategory(false)
+    setIsCategorySaving(false)
+    setPendingDeleteCategoryId(null)
     setSelectedCategoryId('other')
     expenseForm.clearAmountError()
     expenseForm.clearCategoryError()
+    expenseForm.clearCategoryNameError()
   }
 
   function updateAmount(value: string) {
@@ -47,6 +68,54 @@ export function DetailedExpenseForm({
     if (saved) {
       setIsOpen(false)
     }
+  }
+
+  async function addCustomCategory() {
+    setIsCategorySaving(true)
+
+    try {
+      const category = await expenseForm.addCategory(categoryName)
+
+      if (category) {
+        setSelectedCategoryId(category.id)
+        setCategoryName('')
+        setIsAddingCategory(false)
+      }
+    } catch {
+      // The app-level transient notice presents storage validation failures.
+    } finally {
+      setIsCategorySaving(false)
+    }
+  }
+
+  async function deleteCustomCategory() {
+    if (!pendingDeleteCategoryId) {
+      return
+    }
+
+    setIsCategorySaving(true)
+
+    try {
+      const deleted = await expenseForm.deleteCategory(pendingDeleteCategoryId)
+
+      if (deleted) {
+        setSelectedCategoryId('other')
+        setPendingDeleteCategoryId(null)
+      }
+    } catch {
+      // The app-level transient notice presents protected-category failures.
+    } finally {
+      setIsCategorySaving(false)
+    }
+  }
+
+  function handleCategoryNameKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== 'Enter') {
+      return
+    }
+
+    event.preventDefault()
+    void addCustomCategory()
   }
 
   return (
@@ -125,6 +194,7 @@ export function DetailedExpenseForm({
                     variant="ghost"
                     onClick={() => {
                       setSelectedCategoryId(category.id)
+                      setPendingDeleteCategoryId(null)
                       expenseForm.clearCategoryError()
                     }}
                   >
@@ -136,6 +206,114 @@ export function DetailedExpenseForm({
                 )
               })}
             </div>
+
+            <Inline gap="sm" wrap>
+              <Button
+                disabled={isCategorySaving}
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  setPendingDeleteCategoryId(null)
+                  setIsAddingCategory(true)
+                }}
+              >
+                <Typography as="span" className={styles.inheritText} size="caption" weight="semibold">
+                  {t('today.expense.categoryAdd')}
+                </Typography>
+              </Button>
+              {selectedCategory && !selectedCategory.isSystem ? (
+                <Button
+                  disabled={isCategorySaving}
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setIsAddingCategory(false)
+                    setPendingDeleteCategoryId(selectedCategory.id)
+                  }}
+                >
+                  <Typography as="span" size="caption" weight="semibold">
+                    {t('today.expense.categoryDelete')}
+                  </Typography>
+                </Button>
+              ) : null}
+            </Inline>
+
+            {isAddingCategory ? (
+              <Surface className={styles.expenseCategoryEditor} radius="md" tone="soft">
+                <TextInput
+                  aria-invalid={expenseForm.categoryNameInvalid || undefined}
+                  ref={categoryNameInputRef}
+                  label={t('today.expense.categoryName')}
+                  value={categoryName}
+                  onChange={(event) => {
+                    setCategoryName(event.target.value)
+                    expenseForm.clearCategoryNameError()
+                  }}
+                  onKeyDown={handleCategoryNameKeyDown}
+                />
+                <Inline gap="sm" justify="end" wrap>
+                  <Button
+                    disabled={isCategorySaving}
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setCategoryName('')
+                      setIsAddingCategory(false)
+                      expenseForm.clearCategoryNameError()
+                    }}
+                  >
+                    <Typography as="span" size="caption" weight="semibold">
+                      {t('today.expense.categoryAddCancel')}
+                    </Typography>
+                  </Button>
+                  <Button
+                    disabled={isCategorySaving}
+                    loading={isCategorySaving}
+                    loadingLabel={t('common.saving')}
+                    size="sm"
+                    onClick={() => void addCustomCategory()}
+                  >
+                    <Typography as="span" size="caption" tone="inverse" weight="semibold">
+                      {t('today.expense.categoryAddAction')}
+                    </Typography>
+                  </Button>
+                </Inline>
+              </Surface>
+            ) : null}
+
+            {pendingDeleteCategory ? (
+              <Surface className={styles.expenseCategoryEditor} radius="md" tone="soft">
+                <Typography weight="semibold">
+                  {t('today.expense.categoryDeleteQuestion', {
+                    name: translateCategoryName(pendingDeleteCategory),
+                  })}
+                </Typography>
+                <Inline gap="sm" justify="end" wrap>
+                  <Button
+                    disabled={isCategorySaving}
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setPendingDeleteCategoryId(null)}
+                  >
+                    <Typography as="span" size="caption" weight="semibold">
+                      {t('common.cancel')}
+                    </Typography>
+                  </Button>
+                  <Button
+                    disabled={isCategorySaving}
+                    loading={isCategorySaving}
+                    loadingLabel={t('common.saving')}
+                    size="sm"
+                    variant="danger"
+                    onClick={() => void deleteCustomCategory()}
+                  >
+                    <Typography as="span" className={styles.inheritText} size="caption" weight="semibold">
+                      {t('today.expense.categoryDeleteConfirm')}
+                    </Typography>
+                  </Button>
+                </Inline>
+              </Surface>
+            ) : null}
           </fieldset>
 
           <Button

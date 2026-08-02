@@ -4,6 +4,7 @@ import type { DailyForecastItem } from '@/domain/engine/calculation-engine'
 import type { FinancialCheckpoint } from '@/domain/types'
 import {
   getFinancialProtectionSummary,
+  getNextRecurringIncomeDate,
   getPlanIssueSummary,
   getUpcomingPlannedCheckpoints,
 } from '@/features/today/lib/today-screen-model'
@@ -103,6 +104,34 @@ describe('getUpcomingPlannedCheckpoints', () => {
       }],
       '2026-07-19',
     ).map((checkpoint) => checkpoint.id)).toEqual(['salary', 'target', 'rent'])
+  })
+})
+
+describe('getNextRecurringIncomeDate', () => {
+  const salary = makeCheckpoint('salary', 'Salary', 'inflow', 'monthly', { dayOfMonth: 20 })
+  const bonus = makeCheckpoint('bonus', 'Bonus', 'inflow', 'none', { date: '2026-07-15' })
+  const rent = makeCheckpoint('rent', 'Rent', 'outflow', 'monthly', { dayOfMonth: 10 })
+
+  it('uses the next unresolved recurring inflow and ignores one-time income', () => {
+    expect(getNextRecurringIncomeDate(
+      [bonus, rent, salary],
+      [],
+      '2026-07-12',
+    )).toBe('2026-07-20')
+  })
+
+  it('moves the default to the following month after the current occurrence is resolved', () => {
+    expect(getNextRecurringIncomeDate(
+      [salary],
+      [{
+        id: 'salary:2026-07-20',
+        checkpointId: 'salary',
+        occurrenceDate: '2026-07-20',
+        status: 'completed',
+        resolvedAt: '2026-07-12T10:00:00.000Z',
+      }],
+      '2026-07-12',
+    )).toBe('2026-08-20')
   })
 })
 

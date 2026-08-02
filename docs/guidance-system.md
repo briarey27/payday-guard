@@ -32,7 +32,8 @@ The implemented first-run sequence is deliberately ordered:
 2. a non-dismissible preferences sheet asks only for English/Russian language
    and light/dark theme;
 3. saving those preferences records the `onboarding-preferences@1` milestone
-   and reveals the financial setup form.
+   and reveals a financial setup form with only the current balance field and a
+   note that recurring income and obligations can be configured on Events.
 
 The preferences step applies only while financial setup is incomplete. Users
 who have already completed setup are not interrupted by this milestone. After

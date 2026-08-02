@@ -87,8 +87,17 @@ Spend estimates must not double-count check-ins and exact expenses:
 
 One-time cash movements after the latest balance correction are applied at
 their timestamp. Inflows add to the current balance estimate and outflows
-subtract from it. A cash outflow is exact spend for its calendar day, so the
-daily check-in estimate for that day is not counted as well.
+subtract from it. A daily-limit cash outflow is exact spend for its calendar
+day, so the daily check-in estimate for that day is not counted as well. A
+financial-protection-funded outflow still subtracts from balance but does not
+replace that day's check-in.
+
+Borrowed money is represented by an immediate one-time inflow linked to a
+planned one-time mandatory repayment. The inflow improves current liquidity;
+the repayment is protected as an outflow on its selected date. When repayment
+shares a date with recurring income, apply the income first and the repayment
+before discretionary spending. Do not reduce or rewrite the recurring income
+template: the repayment affects only its one selected date.
 
 Same-day ordering uses timestamps:
 
@@ -245,6 +254,8 @@ Rules:
 - one-time inflows never increase `recurringPeriodCap`,
 - a one-time inflow still raises current or projected balance at its actual or
   planned date and can remove a prefix-liquidity shortfall,
+- borrowed money follows the same inflow rule while its linked one-time
+  repayment independently lowers prefix liquidity on the repayment date,
 - one-time outflows do not change the structural recurring cap; they are
   handled by `recoveryCap`, prefix liquidity, and active-target protection,
 - before a planned one-time income arrives, prefix liquidity includes it only on
@@ -263,6 +274,14 @@ If no monthly recurring income exists, omit `recurringPeriodCap` and rely on pre
 The recurring period cap is the structural daily baseline. Spending above that
 baseline and one-time outflows create temporary recovery debt inside the current
 recurring-income segment.
+
+A completed cash outflow with `fundingSource = "financial_protection"` is
+excluded from recorded spend variance and one-time recovery debt. It has
+already passed a pre-save affordability check against `minProjectedSurplus`, so
+its effect is the lower current balance and lower derived financial protection.
+Prefix liquidity, the configured buffer, mandatory obligations, and active
+target protection still apply after saving it. Missing legacy funding sources
+behave as `daily_limit`.
 
 The segment starts on the latest recurring inflow date and ends when the next
 recurring inflow begins. A one-time inflow is not a segment boundary.

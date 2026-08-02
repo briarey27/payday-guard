@@ -25,9 +25,9 @@ export const SYSTEM_CATEGORIES: Category[] = [
   { id: 'transport', name: 'Transport', kind: 'essential', isSystem: true },
   { id: 'fun', name: 'Fun', kind: 'optional', isSystem: true },
   { id: 'household', name: 'Household', kind: 'essential', isSystem: true },
-  { id: 'takeout', name: 'Bars and restaurants', kind: 'optional', isSystem: true },
-  { id: 'work_lunch', name: 'Work lunch', kind: 'essential', isSystem: true },
+  { id: 'work_lunch', name: 'Lunch', kind: 'essential', isSystem: true },
   { id: 'sport', name: 'Sport', kind: 'optional', isSystem: true },
+  { id: 'beauty', name: 'Beauty', kind: 'optional', isSystem: true },
   { id: 'impulse', name: 'Habits', kind: 'harmful', isSystem: true },
   { id: 'other', name: 'Other', kind: 'other', isSystem: true },
 ]

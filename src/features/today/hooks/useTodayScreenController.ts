@@ -21,7 +21,8 @@ import {
   getExpenseNecessity,
 } from '@/domain/expenses'
 import { useI18n } from '@/shared/i18n/useI18n'
-import { addDays, todayKey } from '@/shared/lib/date'
+import { addDays, compareDateKeys, todayKey } from '@/shared/lib/date'
+import { formatAmount } from '@/shared/lib/format'
 import {
   SETUP_COMPLETED_MILESTONE_ID,
   SETUP_COMPLETED_MILESTONE_VERSION,
@@ -29,8 +30,8 @@ import {
 import type { TransientNoticeState } from '@/shared/ui/TransientNotice'
 import {
   getCheckpointKind,
-  getDayOfMonth,
   getNextCheckpointOccurrenceDate,
+  getNextRecurringIncomeDate,
   getPlanIssueSummary,
   getUpcomingPlannedCheckpoints,
   readNumber,
@@ -38,20 +39,17 @@ import {
 
 type TodayValidationField =
   | 'cashMovementAmount'
+  | 'cashMovementRepaymentDate'
   | 'checkInAmount'
   | 'checkpointAmount'
   | 'checkpointDate'
   | 'checkpointDayOfMonth'
   | 'checkpointTitle'
+  | 'categoryName'
   | 'expenseAmount'
   | 'expenseCategory'
   | 'purchaseAmount'
   | 'setupBalance'
-  | 'setupIncomeAmount'
-  | 'setupIncomeDate'
-  | 'setupPaymentAmount'
-  | 'setupPaymentDate'
-  | 'setupPaymentTitle'
 
 export function useTodayScreenController() {
   const appStatus = useAppStore(appStoreSelectors.status)
@@ -72,6 +70,7 @@ export function useTodayScreenController() {
   const isSaving = useAppStore(appStoreSelectors.isSaving)
   const isCheckingAffordability = useAppStore(appStoreSelectors.isCheckingAffordability)
   const addBalanceCorrection = useAppStore(appStoreSelectors.addBalanceCorrection)
+  const addCategory = useAppStore(appStoreSelectors.addCategory)
   const refresh = useAppStore(appStoreSelectors.refresh)
   const addCashMovement = useAppStore(appStoreSelectors.addCashMovement)
   const addCheckpoint = useAppStore(appStoreSelectors.addCheckpoint)
@@ -79,20 +78,13 @@ export function useTodayScreenController() {
   const resolveCheckpointOccurrence = useAppStore(appStoreSelectors.resolveCheckpointOccurrence)
   const saveDailyCheckIn = useAppStore(appStoreSelectors.saveDailyCheckIn)
   const addOptionalExpense = useAppStore(appStoreSelectors.addOptionalExpense)
+  const deleteCategory = useAppStore(appStoreSelectors.deleteCategory)
   const simulatePurchase = useAppStore(appStoreSelectors.simulatePurchase)
   const clearAffordabilityResult = useAppStore(appStoreSelectors.clearAffordabilityResult)
   const recordGuidanceProgress = useAppStore(appStoreSelectors.recordGuidanceProgress)
   const { intlLocale, localizeMessage, t, translateCategoryName } = useI18n()
 
   const [setupBalance, setSetupBalance] = useState('')
-  const [setupIncomeAmount, setSetupIncomeAmount] = useState('')
-  const [setupIncomeDate, setSetupIncomeDate] = useState('')
-  const [setupPaymentTitle, setSetupPaymentTitle] = useState('')
-  const [setupPaymentAmount, setSetupPaymentAmount] = useState('')
-  const [setupPaymentDate, setSetupPaymentDate] = useState('')
-  const [setupReserveTitle, setSetupReserveTitle] = useState('')
-  const [setupReserveAmount, setSetupReserveAmount] = useState('')
-  const [setupReserveDate, setSetupReserveDate] = useState('')
   const [correctionAmount, setCorrectionAmount] = useState('')
   const [checkpointTitle, setCheckpointTitle] = useState(() => t('default.rent'))
   const [checkpointAmount, setCheckpointAmount] = useState('0')
@@ -106,11 +98,15 @@ export function useTodayScreenController() {
   const [cashMovementDirection, setCashMovementDirection] = useState<CashMovementDirection | null>(null)
   const [cashMovementAmount, setCashMovementAmount] = useState('')
   const [cashMovementNote, setCashMovementNote] = useState('')
+  const [cashMovementIsBorrowed, setCashMovementIsBorrowed] = useState(false)
+  const [cashMovementRepaymentDate, setCashMovementRepaymentDate] = useState('')
+  const [cashMovementUseFinancialProtection, setCashMovementUseFinancialProtection] = useState(false)
   const [rescheduleDates, setRescheduleDates] = useState<Record<string, string>>({})
   const [notice, setNotice] = useState<TransientNoticeState | null>(null)
   const [validationErrors, setValidationErrors] = useState<Partial<Record<TodayValidationField, boolean>>>({})
 
   const today = todayKey()
+  const financialProtectionAvailable = Math.max(0, snapshot?.minProjectedSurplus ?? 0)
 
   useEffect(() => {
     const now = new Date()
@@ -138,13 +134,26 @@ export function useTodayScreenController() {
   )
   const detailedCategories = useMemo(() => {
     const categoryById = new Map(categories.map((category) => [category.id, category]))
-    return SYSTEM_CATEGORIES.flatMap((category) => {
+    const systemCategories = SYSTEM_CATEGORIES.flatMap((category) => {
       const storedCategory = categoryById.get(category.id)
       return storedCategory ? [storedCategory] : []
     })
-  }, [categories])
+    const customCategories = categories
+      .filter((category) => !category.isSystem)
+      .toSorted((left, right) => left.name.localeCompare(right.name, intlLocale))
+
+    return [
+      ...systemCategories.filter((category) => category.id !== 'other'),
+      ...customCategories,
+      ...systemCategories.filter((category) => category.id === 'other'),
+    ]
+  }, [categories, intlLocale])
   const upcomingCheckpoints = useMemo(
     () => getUpcomingPlannedCheckpoints(checkpoints, occurrenceResolutions, today),
+    [checkpoints, occurrenceResolutions, today],
+  )
+  const nextRecurringIncomeDate = useMemo(
+    () => getNextRecurringIncomeDate(checkpoints, occurrenceResolutions, today),
     [checkpoints, occurrenceResolutions, today],
   )
   const planIssue = useMemo(
@@ -186,44 +195,10 @@ export function useTodayScreenController() {
     setValidationErrors({})
 
     const balanceAmount = Number(setupBalance)
-    const incomeAmount = readNumber(setupIncomeAmount)
-    const paymentAmount = readNumber(setupPaymentAmount)
-    const reserveAmount = readNumber(setupReserveAmount)
     const balanceInvalid = !setupBalance.trim() || !Number.isFinite(balanceAmount)
-    const incomeAmountInvalid = incomeAmount <= 0
-    const incomeDateInvalid = !setupIncomeDate
-    const paymentAmountInvalid = paymentAmount <= 0
-    const paymentTitleInvalid = !setupPaymentTitle.trim()
-    const paymentDateInvalid = !setupPaymentDate
 
     if (balanceInvalid) {
       showValidationError(t('message.balanceAmountRequired'), ['setupBalance'])
-      return
-    }
-
-    if (incomeAmountInvalid || incomeDateInvalid) {
-      showValidationError(
-        t('message.addNextIncome'),
-        [
-          ...(incomeAmountInvalid ? ['setupIncomeAmount' as const] : []),
-          ...(incomeDateInvalid ? ['setupIncomeDate' as const] : []),
-          ...(paymentAmountInvalid ? ['setupPaymentAmount' as const] : []),
-          ...(paymentTitleInvalid ? ['setupPaymentTitle' as const] : []),
-          ...(paymentDateInvalid ? ['setupPaymentDate' as const] : []),
-        ],
-      )
-      return
-    }
-
-    if (paymentAmountInvalid || paymentTitleInvalid || paymentDateInvalid) {
-      showValidationError(
-        t('message.addMandatoryPayment'),
-        [
-          ...(paymentAmountInvalid ? ['setupPaymentAmount' as const] : []),
-          ...(paymentTitleInvalid ? ['setupPaymentTitle' as const] : []),
-          ...(paymentDateInvalid ? ['setupPaymentDate' as const] : []),
-        ],
-      )
       return
     }
 
@@ -231,40 +206,6 @@ export function useTodayScreenController() {
       amount: balanceAmount,
       reason: 'initial_setup',
     })
-
-    const setupCheckpoints: Array<Parameters<typeof addCheckpoint>[0]> = [
-      {
-        title: t('default.nextPayday'),
-        kind: 'income',
-        effect: 'inflow',
-        amount: incomeAmount,
-        dayOfMonth: getDayOfMonth(setupIncomeDate),
-        recurrence: 'monthly',
-      },
-      {
-        title: setupPaymentTitle,
-        kind: 'mandatory_payment',
-        effect: 'outflow',
-        amount: paymentAmount,
-        dayOfMonth: getDayOfMonth(setupPaymentDate),
-        recurrence: 'monthly',
-      },
-    ]
-
-    if (reserveAmount > 0 && setupReserveDate) {
-      setupCheckpoints.push({
-        title: setupReserveTitle.trim() || t('default.reserveGoal'),
-        kind: 'saving_goal',
-        effect: 'target_reserve',
-        amount: reserveAmount,
-        date: setupReserveDate,
-        recurrence: 'none',
-      })
-    }
-
-    for (const checkpoint of setupCheckpoints.sort((left, right) => (left.date ?? '').localeCompare(right.date ?? ''))) {
-      await addCheckpoint(checkpoint)
-    }
 
     await recordGuidanceProgress({
       campaignId: SETUP_COMPLETED_MILESTONE_ID,
@@ -471,9 +412,36 @@ export function useTodayScreenController() {
     event.preventDefault()
 
     const amount = readNumber(cashMovementAmount)
+    const isBorrowing = cashMovementDirection === 'inflow' && cashMovementIsBorrowed
+    const usesFinancialProtection =
+      cashMovementDirection === 'outflow' && cashMovementUseFinancialProtection
 
     if (!cashMovementDirection || amount <= 0) {
       showValidationError(t('message.cashMovementAmountRequired'), ['cashMovementAmount'])
+      return false
+    }
+
+    if (
+      isBorrowing &&
+      (
+        !cashMovementRepaymentDate ||
+        compareDateKeys(cashMovementRepaymentDate, today) < 0
+      )
+    ) {
+      showValidationError(
+        t('message.borrowingRepaymentDateRequired'),
+        ['cashMovementRepaymentDate'],
+      )
+      return false
+    }
+
+    if (usesFinancialProtection && amount > financialProtectionAvailable) {
+      showValidationError(
+        t('message.financialProtectionInsufficient', {
+          amount: formatAmount(financialProtectionAvailable, intlLocale),
+        }),
+        ['cashMovementAmount'],
+      )
       return false
     }
 
@@ -481,9 +449,27 @@ export function useTodayScreenController() {
       direction: cashMovementDirection,
       amount,
       note: cashMovementNote,
+      ...(usesFinancialProtection
+        ? { fundingSource: 'financial_protection' as const }
+        : {}),
+      ...(isBorrowing
+        ? {
+            borrowing: {
+              repaymentDate: cashMovementRepaymentDate,
+              repaymentTitle: t('today.cashMovement.borrowing.repaymentTitle'),
+            },
+          }
+        : {}),
     })
     clearValidationError('cashMovementAmount')
-    showStatus(t('message.cashMovementSaved'))
+    clearValidationError('cashMovementRepaymentDate')
+    showStatus(t(
+      isBorrowing
+        ? 'message.borrowingSaved'
+        : usesFinancialProtection
+          ? 'message.financialProtectionExpenseSaved'
+          : 'message.cashMovementSaved',
+    ))
     return true
   }
 
@@ -511,6 +497,46 @@ export function useTodayScreenController() {
     clearValidationError('expenseAmount')
     clearValidationError('expenseCategory')
     showStatus(t('message.expenseSaved'))
+    return true
+  }
+
+  async function handleAddDetailedCategory(name: string) {
+    const normalizedName = name.trim()
+
+    if (!normalizedName) {
+      showValidationError(t('message.categoryNameRequired'), ['categoryName'])
+      return null
+    }
+
+    const categoryIdentity = normalizedName.toLocaleLowerCase(intlLocale)
+    const isDuplicate = detailedCategories.some((category) => (
+      translateCategoryName(category).trim().toLocaleLowerCase(intlLocale) === categoryIdentity
+    ))
+
+    if (isDuplicate) {
+      showValidationError(t('message.categoryDuplicate'), ['categoryName'])
+      return null
+    }
+
+    const category = await addCategory({
+      name: normalizedName,
+      kind: 'other',
+    })
+    clearValidationError('categoryName')
+    showStatus(t('message.categorySaved'))
+    return category
+  }
+
+  async function handleDeleteDetailedCategory(categoryId: string) {
+    const category = categories.find((item) => item.id === categoryId)
+
+    if (!category || category.isSystem) {
+      showValidationError(t('message.categorySystemDelete'), [])
+      return false
+    }
+
+    await deleteCategory(category.id)
+    showStatus(t('message.categoryDeleted'))
     return true
   }
 
@@ -549,20 +575,49 @@ export function useTodayScreenController() {
         setCashMovementDirection(null)
         setCashMovementAmount('')
         setCashMovementNote('')
+        setCashMovementIsBorrowed(false)
+        setCashMovementRepaymentDate('')
+        setCashMovementUseFinancialProtection(false)
         clearValidationError('cashMovementAmount')
+        clearValidationError('cashMovementRepaymentDate')
       },
       direction: cashMovementDirection,
+      financialProtectionAvailable,
+      isBorrowing: cashMovementIsBorrowed,
       note: cashMovementNote,
+      repaymentDate: cashMovementRepaymentDate,
+      repaymentDateInvalid: validationErrors.cashMovementRepaymentDate ?? false,
       selectDirection: (direction: CashMovementDirection) => {
         setCashMovementDirection(direction)
+        if (direction === 'outflow') {
+          setCashMovementIsBorrowed(false)
+          setCashMovementRepaymentDate('')
+          clearValidationError('cashMovementRepaymentDate')
+        } else {
+          setCashMovementUseFinancialProtection(false)
+        }
         clearValidationError('cashMovementAmount')
+      },
+      setBorrowing: (isBorrowing: boolean) => {
+        setCashMovementIsBorrowed(isBorrowing)
+        if (isBorrowing && !cashMovementRepaymentDate) {
+          setCashMovementRepaymentDate(nextRecurringIncomeDate ?? '')
+        }
+        clearValidationError('cashMovementRepaymentDate')
       },
       setAmount: (value: string) => {
         setCashMovementAmount(value)
         clearValidationError('cashMovementAmount')
       },
       setNote: setCashMovementNote,
+      setUseFinancialProtection: setCashMovementUseFinancialProtection,
+      setRepaymentDate: (value: string) => {
+        setCashMovementRepaymentDate(value)
+        clearValidationError('cashMovementRepaymentDate')
+      },
       submit: handleCashMovementSubmit,
+      today,
+      usesFinancialProtection: cashMovementUseFinancialProtection,
     },
     checkInForm: {
       amount: checkInAmount,
@@ -579,11 +634,15 @@ export function useTodayScreenController() {
       submit: handleCheckInSubmit,
     },
     detailedExpenseForm: {
+      addCategory: handleAddDetailedCategory,
       amountInvalid: validationErrors.expenseAmount ?? false,
       categories: detailedCategories,
       categoryInvalid: validationErrors.expenseCategory ?? false,
+      categoryNameInvalid: validationErrors.categoryName ?? false,
       clearAmountError: () => clearValidationError('expenseAmount'),
       clearCategoryError: () => clearValidationError('expenseCategory'),
+      clearCategoryNameError: () => clearValidationError('categoryName'),
+      deleteCategory: handleDeleteDetailedCategory,
       expenseCount: detailedDaySummary.expenseCount,
       limitSnapshot: detailedDaySummary.limitSnapshot,
       save: handleDetailedExpenseSubmit,
@@ -661,47 +720,11 @@ export function useTodayScreenController() {
       balance: setupBalance,
       errors: {
         balance: validationErrors.setupBalance ?? false,
-        incomeAmount: validationErrors.setupIncomeAmount ?? false,
-        incomeDate: validationErrors.setupIncomeDate ?? false,
-        paymentAmount: validationErrors.setupPaymentAmount ?? false,
-        paymentDate: validationErrors.setupPaymentDate ?? false,
-        paymentTitle: validationErrors.setupPaymentTitle ?? false,
       },
-      incomeAmount: setupIncomeAmount,
-      incomeDate: setupIncomeDate,
-      paymentAmount: setupPaymentAmount,
-      paymentDate: setupPaymentDate,
-      paymentTitle: setupPaymentTitle,
-      reserveAmount: setupReserveAmount,
-      reserveDate: setupReserveDate,
-      reserveTitle: setupReserveTitle,
       setBalance: (value: string) => {
         setSetupBalance(value)
         clearValidationError('setupBalance')
       },
-      setIncomeAmount: (value: string) => {
-        setSetupIncomeAmount(value)
-        clearValidationError('setupIncomeAmount')
-      },
-      setIncomeDate: (value: string) => {
-        setSetupIncomeDate(value)
-        clearValidationError('setupIncomeDate')
-      },
-      setPaymentAmount: (value: string) => {
-        setSetupPaymentAmount(value)
-        clearValidationError('setupPaymentAmount')
-      },
-      setPaymentDate: (value: string) => {
-        setSetupPaymentDate(value)
-        clearValidationError('setupPaymentDate')
-      },
-      setPaymentTitle: (value: string) => {
-        setSetupPaymentTitle(value)
-        clearValidationError('setupPaymentTitle')
-      },
-      setReserveAmount: setSetupReserveAmount,
-      setReserveDate: setSetupReserveDate,
-      setReserveTitle: setSetupReserveTitle,
       submit: handleSetupSubmit,
     },
     snapshot,

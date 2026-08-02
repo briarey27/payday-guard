@@ -47,6 +47,7 @@ export interface FinancialCheckpoint {
   status: CheckpointStatus
   debt?: DebtDetails
   goal?: SavingsGoalDetails
+  linkedCashMovementId?: string
   resolvedAt?: ISODateTimeString
   createdAt: ISODateTimeString
   updatedAt: ISODateTimeString
@@ -138,6 +139,7 @@ export interface OptionalExpense {
 }
 
 export type CashMovementDirection = 'inflow' | 'outflow'
+export type CashMovementFundingSource = 'daily_limit' | 'financial_protection'
 
 export interface CashMovement {
   id: string
@@ -145,6 +147,8 @@ export interface CashMovement {
   amount: number
   dateTime: ISODateTimeString
   note?: string
+  fundingSource?: CashMovementFundingSource
+  borrowingRepaymentCheckpointId?: string
   createdAt: ISODateTimeString
 }
 

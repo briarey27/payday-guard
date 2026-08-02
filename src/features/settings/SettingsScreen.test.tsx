@@ -79,6 +79,7 @@ function renderSettingsScreen(props: ComponentProps<typeof SettingsScreen> = {})
 describe('SettingsScreen backup panel', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    globalThis.localStorage.removeItem('nuqora:dev-access-tier')
     useAccessStore.setState({
       ...ANONYMOUS_ACCESS_STATE,
       entitlementStatus: 'active',
@@ -233,6 +234,29 @@ describe('SettingsScreen backup panel', () => {
     expect(screen.queryByText('Additional settings')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Language')).toBeVisible()
     expect(screen.getByText('Dark')).toBeVisible()
+  })
+
+  it('switches effective Free and Full plans in local development', async () => {
+    const user = userEvent.setup()
+    useAccessStore.setState(ANONYMOUS_ACCESS_STATE, true)
+
+    renderSettingsScreen()
+
+    expect(screen.getByRole('heading', { name: 'Dev plan switch' })).toBeVisible()
+    expect(screen.getByRole('radio', { name: 'Free' })).toBeChecked()
+    expect(screen.queryByRole('radio', { name: /Detailed/ })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('radio', { name: 'Full' }))
+
+    expect(screen.getByRole('radio', { name: 'Full' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: /Detailed/ })).toBeEnabled()
+    expect(screen.getByText('Additional settings')).toBeInTheDocument()
+    expect(globalThis.localStorage.getItem('nuqora:dev-access-tier')).toBe('full')
+
+    await user.click(screen.getByRole('radio', { name: 'Free' }))
+
+    expect(screen.queryByRole('radio', { name: /Detailed/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('Additional settings')).not.toBeInTheDocument()
   })
 
   it('shows only language and theme during onboarding and continues after saving', async () => {

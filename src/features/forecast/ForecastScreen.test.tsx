@@ -51,6 +51,20 @@ const bill: FinancialCheckpoint = {
   updatedAt: '2026-07-01T00:00:00.000Z',
 }
 
+const borrowingRepayment: FinancialCheckpoint = {
+  id: 'borrowing-repayment',
+  title: 'Borrowing repayment',
+  kind: 'mandatory_payment',
+  effect: 'outflow',
+  amount: 10_000,
+  date: '2026-07-18',
+  recurrence: 'none',
+  status: 'planned',
+  linkedCashMovementId: 'borrowed-money',
+  createdAt: '2026-07-12T10:00:00.000Z',
+  updatedAt: '2026-07-12T10:00:00.000Z',
+}
+
 const checkpoints = [rent, bonus, bill]
 
 const balanceCorrections = [{
@@ -136,6 +150,9 @@ function renderForecast() {
 describe('ForecastScreen', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    store.financialCheckpoints = checkpoints
+    store.cashMovements = []
+    store.snapshot = snapshot
   })
 
   it('shows event dates and completes a recurring occurrence now', async () => {
@@ -150,8 +167,8 @@ describe('ForecastScreen', () => {
     expect(rentRow).not.toBeNull()
     expect(within(rentRow as HTMLElement).getByText('Jul 15')).toBeInTheDocument()
     expect(rentRow).not.toHaveTextContent('2026')
-    const completeButton = within(rentRow as HTMLElement).getByRole('button', { name: 'Complete now' })
-    expect(completeButton).not.toHaveTextContent('Complete now')
+    const completeButton = within(rentRow as HTMLElement).getByRole('button', { name: 'Complete event now' })
+    expect(completeButton).not.toHaveTextContent('Complete event now')
     await user.click(completeButton)
 
     const confirmation = await screen.findByRole('dialog', { name: 'Complete event now?' })
@@ -179,7 +196,7 @@ describe('ForecastScreen', () => {
 
     expect(bonusRow).not.toBeNull()
     expect(billRow).not.toBeNull()
-    await user.click(within(bonusRow as HTMLElement).getByRole('button', { name: 'Complete now' }))
+    await user.click(within(bonusRow as HTMLElement).getByRole('button', { name: 'Complete event now' }))
     await user.click(within(
       await screen.findByRole('dialog', { name: 'Complete event now?' }),
     ).getByRole('button', { name: 'Complete' }))
@@ -187,7 +204,7 @@ describe('ForecastScreen', () => {
       expect(screen.queryByRole('dialog', { name: 'Complete event now?' })).not.toBeInTheDocument()
     })
 
-    await user.click(within(billRow as HTMLElement).getByRole('button', { name: 'Complete now' }))
+    await user.click(within(billRow as HTMLElement).getByRole('button', { name: 'Complete event now' }))
     await user.click(within(
       await screen.findByRole('dialog', { name: 'Complete event now?' }),
     ).getByRole('button', { name: 'Complete' }))
@@ -204,13 +221,53 @@ describe('ForecastScreen', () => {
     })
   })
 
+  it('shows a linked borrowing repayment and completes it early', async () => {
+    const user = userEvent.setup()
+    resolveCheckpointOccurrence.mockResolvedValue(undefined)
+    store.financialCheckpoints = [...checkpoints, borrowingRepayment]
+    store.cashMovements = [{
+      id: 'borrowed-money',
+      direction: 'inflow',
+      amount: 10_000,
+      dateTime: '2026-07-12T10:00:00.000Z',
+      borrowingRepaymentCheckpointId: borrowingRepayment.id,
+      createdAt: '2026-07-12T10:00:00.000Z',
+    }]
+    store.snapshot = calculateFinancialSnapshot({
+      today: '2026-07-12',
+      checkpoints: store.financialCheckpoints,
+      checkpointOccurrenceResolutions: [],
+      balanceCorrections,
+      cashMovements: store.cashMovements,
+      dailyCheckIns: [],
+      optionalExpenses: [],
+      settings: DEFAULT_SETTINGS,
+    })
+
+    renderForecast()
+
+    const repaymentRow = screen.getByText('Borrowing repayment').closest('li')
+    expect(repaymentRow).not.toBeNull()
+    expect(within(repaymentRow as HTMLElement).getByText('Jul 18')).toBeInTheDocument()
+    await user.click(within(repaymentRow as HTMLElement).getByRole('button', { name: 'Complete event now' }))
+    await user.click(within(
+      await screen.findByRole('dialog', { name: 'Complete event now?' }),
+    ).getByRole('button', { name: 'Complete' }))
+
+    expect(resolveCheckpointOccurrence).toHaveBeenCalledWith({
+      checkpointId: 'borrowing-repayment',
+      occurrenceDate: '2026-07-18',
+      status: 'completed',
+    })
+  })
+
   it('reserves the action column when a timeline row cannot be completed', () => {
     renderForecast()
 
     const baselineRow = screen.getByText('Starting point for the forecast.').closest('li')
 
     expect(baselineRow).not.toBeNull()
-    expect(within(baselineRow as HTMLElement).queryByRole('button', { name: 'Complete now' }))
+    expect(within(baselineRow as HTMLElement).queryByRole('button', { name: 'Complete event now' }))
       .not.toBeInTheDocument()
     expect(baselineRow?.querySelector(`.${styles.actionSpacer}`)).toBeInTheDocument()
   })

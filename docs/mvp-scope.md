@@ -11,11 +11,11 @@ they are not required to log every transaction.
 
 - Show a first-launch welcome that waits for an explicit start action.
 - Require language and light/dark theme selection before financial setup.
-- Ask for current balance, the next income, and the first mandatory payment.
-- Start financial setup fields empty. Require the current balance to be entered
-  explicitly, while allowing zero and negative balances.
-- Save the first income and payment as monthly templates using their selected
-  day of month; an optional first reserve remains a one-time target.
+- Ask only for the current balance during financial setup.
+- Start the financial setup field empty. Require the current balance to be
+  entered explicitly, while allowing zero and negative balances.
+- Explain that recurring income and obligations can be configured later on the
+  Events screen; setup does not require or create financial events.
 - Do not seed demo financial data. Bootstrap only settings and built-in expense
   categories.
 
@@ -50,7 +50,9 @@ Simple mode:
 Detailed mode:
 
 - replace the check-in card with one `Add expense` action;
-- store an exact amount and a built-in category, with `Other` preselected;
+- store an exact amount and a category, with `Other` preselected;
+- offer a small built-in category set plus user-created categories; allow users
+  to add categories and delete custom categories that have no saved expenses;
 - keep the allowance captured at the start of that business day;
 - subtract today's purchases exactly and allow a negative remainder;
 - begin a fresh allowance on the next local date;
@@ -65,6 +67,14 @@ Detailed mode:
   dedicated stale-balance prompt.
 - Let the user record an immediate one-time inflow or outflow from the
   Dashboard without requiring a category.
+- Let a one-time outflow be explicitly deducted from derived financial
+  protection when its amount fits inside the current minimum projected surplus.
+  Such an outflow reduces balance and protection without creating daily-limit
+  recovery debt or replacing the same day's check-in.
+- Let an immediate inflow be marked as borrowed money, choose a repayment date
+  defaulted to the next recurring income, and atomically create the linked
+  one-time mandatory repayment. Show that repayment in Forecast and allow it
+  to be completed early through the normal occurrence action.
 
 ### Events and goals
 

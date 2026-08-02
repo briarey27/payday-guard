@@ -446,6 +446,13 @@ function isCashMovementAfterAnchor(movement: CashMovement, anchor: BalanceCorrec
   return isAfterTimestamp(movement.dateTime, anchor.dateTime)
 }
 
+function isDailyLimitCashOutflow(movement: CashMovement) {
+  return (
+    movement.direction === 'outflow' &&
+    movement.fundingSource !== 'financial_protection'
+  )
+}
+
 function isCheckInAfterAnchor(checkIn: DailyCheckIn, anchor: BalanceCorrection) {
   const checkInDate = toDateKey(checkIn.date)
   const anchorDate = toDateKey(anchor.dateTime)
@@ -605,7 +612,8 @@ export function getCurrentBalanceEstimate(input: FinancialPlanInput): BalanceEst
   )
   const cashInflowsAfterAnchor = cashMovementsAfterAnchor.filter((movement) => movement.direction === 'inflow')
   const cashOutflowsAfterAnchor = cashMovementsAfterAnchor.filter((movement) => movement.direction === 'outflow')
-  const exactOutflowsAfterAnchor = [...exactExpensesAfterAnchor, ...cashOutflowsAfterAnchor]
+  const dailyLimitCashOutflowsAfterAnchor = cashMovementsAfterAnchor.filter(isDailyLimitCashOutflow)
+  const exactOutflowsAfterAnchor = [...exactExpensesAfterAnchor, ...dailyLimitCashOutflowsAfterAnchor]
   const eligibleCheckIns = getEligibleCheckIns(
     dailyCheckIns,
     exactOutflowsAfterAnchor,
@@ -1181,7 +1189,7 @@ function getRecoveryCap(input: {
   )
   const cashOutflows = (plan.cashMovements ?? []).filter(
     (movement) =>
-      movement.direction === 'outflow' &&
+      isDailyLimitCashOutflow(movement) &&
       isCashMovementAfterAnchor(movement, anchor) &&
       isDateInRange(toDateKey(movement.dateTime), recoveryStart, today),
   )

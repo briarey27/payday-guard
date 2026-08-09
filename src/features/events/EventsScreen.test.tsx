@@ -406,8 +406,7 @@ describe('EventsScreen', () => {
 
     expect(screen.getByText('Fixed-schedule loan · Monthly on day 5')).toBeInTheDocument()
     expect(screen.getByText('Credit details')).toBeInTheDocument()
-    expect(screen.getByText('Full payoff amount today')).toBeInTheDocument()
-    expect(screen.getByText('100,000')).toBeInTheDocument()
+    expect(screen.getByText('Full payoff amount today').parentElement).toHaveTextContent('100,000')
     expect(screen.getByText('Potential difference')).toBeInTheDocument()
     expect(screen.getByText('Facts, not a rating')).toBeInTheDocument()
     expect(screen.getByText(/Bank fees, insurance/)).toBeInTheDocument()

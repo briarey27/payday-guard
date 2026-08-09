@@ -12,7 +12,7 @@ import { DEFAULT_SETTINGS, SYSTEM_CATEGORIES } from '@/domain/constants'
 import type { CalculationSnapshot } from '@/domain/engine/calculation-engine'
 import { TodayScreen } from '@/features/today/TodayScreen'
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider'
-import { addDays, todayKey } from '@/shared/lib/date'
+import { addDays, formatDateForDisplay, todayKey } from '@/shared/lib/date'
 
 const addBalanceCorrection = vi.fn()
 const addCashMovement = vi.fn()
@@ -334,13 +334,14 @@ describe('TodayScreen daily check-in', () => {
   })
 
   it('renders the next event as a compact two-row summary', () => {
+    const nextEventDate = addDays(todayKey(), 7)
     store.financialCheckpoints = [{
       id: 'rent',
       title: 'Rent',
       kind: 'rent',
       effect: 'outflow',
       amount: 100,
-      date: '2026-08-02',
+      date: nextEventDate,
       recurrence: 'none',
       status: 'planned',
       createdAt: '2026-07-01T00:00:00.000Z',
@@ -355,7 +356,7 @@ describe('TodayScreen daily check-in', () => {
     const [headingRow, eventRow] = [...(card?.children ?? [])]
     expect(card?.children).toHaveLength(2)
     expect(headingRow).toHaveTextContent('Next event')
-    expect(headingRow).toHaveTextContent('Aug 2, 2026')
+    expect(headingRow).toHaveTextContent(formatDateForDisplay(nextEventDate, 'en-US'))
     expect(eventRow).toHaveTextContent('Rent')
     expect(eventRow).toHaveTextContent('−100')
     expect(within(card as HTMLElement).queryByText('mandatory payment')).not.toBeInTheDocument()

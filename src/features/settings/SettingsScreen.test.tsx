@@ -236,7 +236,7 @@ describe('SettingsScreen backup panel', () => {
     expect(screen.getByText('Dark')).toBeVisible()
   })
 
-  it('switches effective Free and Full plans in local development', async () => {
+  it('switches effective Free and Plus plans in local development', async () => {
     const user = userEvent.setup()
     useAccessStore.setState(ANONYMOUS_ACCESS_STATE, true)
 
@@ -246,9 +246,9 @@ describe('SettingsScreen backup panel', () => {
     expect(screen.getByRole('radio', { name: 'Free' })).toBeChecked()
     expect(screen.queryByRole('radio', { name: /Detailed/ })).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('radio', { name: 'Full' }))
+    await user.click(screen.getByRole('radio', { name: 'Plus' }))
 
-    expect(screen.getByRole('radio', { name: 'Full' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Plus' })).toBeChecked()
     expect(screen.getByRole('radio', { name: /Detailed/ })).toBeEnabled()
     expect(screen.getByText('Additional settings')).toBeInTheDocument()
     expect(globalThis.localStorage.getItem('nuqora:dev-access-tier')).toBe('full')

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
 
+import nuqoraMarkUrl from '@/assets/brand/nuqora-mark.svg'
 import { Button } from '@/shared/ui/Button'
 import { Typography } from '@/shared/ui/Typography'
 
@@ -63,7 +64,7 @@ export function WelcomeIntro({ body, startLabel, title, onStart }: WelcomeIntroP
         <div aria-hidden="true" className={styles.markWrap}>
           <span className={styles.orbit} />
           <span className={styles.orbitMarker} />
-          <Typography as="span" className={styles.mark} size="title" tone="inverse" weight="bold">NM</Typography>
+          <img alt="" className={styles.mark} src={nuqoraMarkUrl} />
         </div>
         <div className={styles.copy}>
           <Typography caps size="caption" tone="inverse" weight="semibold" align="center">Nuqora money</Typography>

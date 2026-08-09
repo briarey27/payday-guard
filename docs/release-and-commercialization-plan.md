@@ -34,8 +34,9 @@ not require an account for core use.
    restores a purchase, or explicitly enables a future cloud service.
 5. Keep purchase recovery separate from financial-data recovery. Restoring a
    paid entitlement must not imply that local financial records were backed up.
-6. Validate a one-time founder license or annual plan before committing to a
-   monthly subscription. Recurring billing needs recurring user value.
+6. Plan one Plus entitlement with both monthly and annual billing. Do not publish
+   prices or open checkout until recurring value, renewal, cancellation, refund,
+   tax, and merchant responsibilities are ready.
 7. Launch one legally operable merchant region first. Add the second region
    only after its merchant, tax, payout, and sanctions checks have passed.
 
@@ -200,7 +201,8 @@ Goal: validate willingness to pay without scaling acquisition.
 Actions:
 
 - invite 30–50 activated users;
-- offer one clearly described plan, not a pricing grid;
+- offer one clearly described Plus entitlement with monthly and annual billing,
+  not multiple feature bundles;
 - collect reasons for buying, declining, refunding, and cancelling;
 - manually review every failed checkout and restore request;
 - do not buy broad traffic yet.
@@ -209,8 +211,8 @@ Exit gate:
 
 - at least 10 real purchases from target users;
 - at least 5 purchases came from users who returned after initial activation;
-- the product has a credible answer to "why is this recurring?" before monthly
-  billing is made the default;
+- the product has a credible answer to "why is this recurring?" before either
+  paid billing period is launched;
 - refund and support load are operationally acceptable.
 
 ### Stage 5 — repeatable acquisition
@@ -297,12 +299,11 @@ implementation.
 1. Which legal entities and bank accounts are actually available in Russia and
    outside Russia?
 2. Is the first paid launch Russia-first or international-first?
-3. Is a one-time founder offer acceptable before a subscription?
-4. What ongoing benefit makes the subscription fair?
-5. Is email acceptable for optional purchase recovery?
-6. Does the product promise only entitlement recovery, or also encrypted
+3. What ongoing benefit makes the monthly and annual subscriptions fair?
+4. Is email acceptable for optional purchase recovery?
+5. Does the product promise only entitlement recovery, or also encrypted
    financial-data recovery?
-7. Which domain and brand spelling will be used?
+6. Which domain and brand spelling will be used?
 
 ## Reference notes
 

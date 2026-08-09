@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#eef8fb" />
+    <meta name="color-scheme" content="light" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta
+      name="description"
+      content="Calculate a safe daily spending limit from your balance, income, upcoming bills, buffer, and one goal. Financial records stay on your device."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Nuqora" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="ru_RU" />
+    <meta property="og:title" content="Daily Spending Limit App — Nuqora Money" />
+    <meta
+      property="og:description"
+      content="A clear spending boundary for today based on income, upcoming bills, your buffer, and one active goal."
+    />
+    <meta property="og:url" content="https://nuqora.app/en/" />
+    <meta property="og:image" content="https://nuqora.app/assets/nuqora-money-og-en.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Nuqora Money shows your safe-to-spend amount for today" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Daily Spending Limit App — Nuqora Money" />
+    <meta
+      name="twitter:description"
+      content="Today's spending amount based on income, bills, a buffer, and one goal."
+    />
+    <meta name="twitter:image" content="https://nuqora.app/assets/nuqora-money-og-en.png" />
+    <link rel="canonical" href="https://nuqora.app/en/" />
+    <link rel="alternate" hreflang="ru" href="https://nuqora.app/" />
+    <link rel="alternate" hreflang="en" href="https://nuqora.app/en/" />
+    <link rel="alternate" hreflang="x-default" href="https://nuqora.app/" />
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+    <link
+      rel="preload"
+      href="/assets/manrope-variable.ttf"
+      as="font"
+      type="font/ttf"
+      crossorigin
+    />
+    <link rel="stylesheet" href="/styles.css" />
+    <title>Daily Spending Limit App — Nuqora Money</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://nuqora.app/#website",
+            "url": "https://nuqora.app/",
+            "name": "Nuqora",
+            "inLanguage": ["ru", "en"]
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://nuqora.app/#money-app",
+            "name": "Nuqora Money",
+            "url": "https://money.nuqora.app/",
+            "mainEntityOfPage": "https://nuqora.app/en/",
+            "applicationCategory": "FinanceApplication",
+            "applicationSubCategory": "Paycheck budgeting",
+            "operatingSystem": "Any",
+            "browserRequirements": "Requires a modern web browser with JavaScript enabled",
+            "inLanguage": ["ru", "en"],
+            "isAccessibleForFree": true,
+            "description": "A paycheck budgeting app that calculates a safe daily spending limit after income, upcoming bills, a buffer, and one active goal.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD",
+              "availability": "https://schema.org/InStock"
+            }
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="brand" href="/en/" aria-label="Nuqora home">
+          <img src="/assets/favicon.svg" width="34" height="34" alt="" />
+          <span>nuqora</span>
+        </a>
+
+        <nav class="main-nav" aria-label="Main navigation">
+          <a href="#how">How it works</a>
+          <a href="#privacy">Privacy</a>
+          <a href="#pricing">Pricing</a>
+        </nav>
+
+        <div class="header-actions">
+          <a class="language-link" href="/" lang="ru" hreflang="ru" aria-label="Русская версия">
+            RU
+          </a>
+          <a class="button button-small" href="https://money.nuqora.app/">
+            Open the app
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero shell" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="eyebrow"><span></span> A daily spending boundary</p>
+          <h1 id="hero-title">
+            See what is <em>safe to spend</em> today
+          </h1>
+          <p class="hero-lead">
+            Nuqora Money calculates today's amount from your balance, expected
+            income, upcoming bills, buffer, and one goal. It gives everyday
+            spending a practical boundary and flags when the plan may run short.
+          </p>
+
+          <div class="hero-actions">
+            <a class="button button-primary" href="https://money.nuqora.app/">
+              Calculate your amount
+              <span aria-hidden="true">↗</span>
+            </a>
+            <a class="text-link" href="#how">How the amount is calculated <span aria-hidden="true">↓</span></a>
+          </div>
+
+          <ul class="trust-list" aria-label="Benefits">
+            <li>Free works without sign-up</li>
+            <li>Financial records stay on your device</li>
+            <li>Core actions work offline</li>
+          </ul>
+        </div>
+
+        <div class="hero-product" aria-label="Example Nuqora Money screen">
+          <div class="orbit orbit-one" aria-hidden="true"></div>
+          <div class="orbit orbit-two" aria-hidden="true"></div>
+          <div class="phone">
+            <div class="phone-topline">
+              <div>
+                <span class="phone-kicker">Today</span>
+                <strong>August 9</strong>
+              </div>
+              <span class="phone-menu" aria-hidden="true">••</span>
+            </div>
+            <div class="limit-card">
+              <div class="limit-status">
+                <span>Safe to spend today</span>
+                <span class="status-pill"><i></i> plan works</span>
+              </div>
+              <strong class="limit-value">2,000</strong>
+              <div class="limit-caption">
+                <span>for everyday spending</span>
+                <b>buffer ≈1.8 mo.</b>
+              </div>
+            </div>
+            <div class="phone-row">
+              <span class="row-icon row-icon-up" aria-hidden="true">↗</span>
+              <span><small>Next income</small><strong>August 15</strong></span>
+              <b>65,000</b>
+            </div>
+            <div class="phone-row">
+              <span class="row-icon" aria-hidden="true">✓</span>
+              <span><small>Protected by plan</small><strong>Bills and buffer</strong></span>
+              <b>50,000</b>
+            </div>
+            <div class="phone-action">Test a purchase <span aria-hidden="true">→</span></div>
+          </div>
+          <p class="example-note">Illustrative example · amounts are currency-neutral</p>
+        </div>
+      </section>
+
+      <section class="beta-strip" aria-label="Free Plus beta access">
+        <div class="shell beta-inner">
+          <div class="beta-mark" aria-hidden="true">+</div>
+          <div>
+            <p class="eyebrow">Plus beta</p>
+            <h2>Plus is available during beta testing</h2>
+          </div>
+          <p>
+            Sign in by email and submit a request under Access. The Nuqora team
+            will receive an email and enable test access manually for a limited period.
+          </p>
+          <a class="button button-dark" href="https://money.nuqora.app/">Open Access <span aria-hidden="true">↗</span></a>
+        </div>
+      </section>
+
+      <section class="problem-section section shell" aria-labelledby="problem-title">
+        <div class="section-heading split-heading">
+          <p class="eyebrow">Balance and real limits</p>
+          <h2 id="problem-title">The money in your balance already has jobs</h2>
+          <p>
+            Rent, debt payments, bills, a buffer, and your goal belong to future
+            days. Nuqora Money accounts for them in advance and shows what remains
+            for everyday spending today.
+          </p>
+        </div>
+
+        <div class="contrast-grid">
+          <article class="contrast-card">
+            <span class="card-number">01</span>
+            <h3>Account for commitments</h3>
+            <p>The plan sets aside room for known bills, your buffer, and the current goal.</p>
+          </article>
+          <article class="contrast-card featured-card">
+            <span class="card-number">02</span>
+            <h3>Set today's amount</h3>
+            <p>The calculation gives everyday spending a practical boundary for today.</p>
+          </article>
+          <article class="contrast-card">
+            <span class="card-number">03</span>
+            <h3>Keep the plan current</h3>
+            <p>A daily check-in and balance correction keep the calculation close to reality.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="how-section section" id="how" aria-labelledby="how-title">
+        <div class="shell how-layout">
+          <div class="section-heading sticky-heading">
+            <p class="eyebrow">How to start</p>
+            <h2 id="how-title">Your first calculation in three steps</h2>
+            <p>Start with your real balance. Add income, bills, and a goal as you set up the plan.</p>
+            <a class="text-link" href="https://money.nuqora.app/">Open the calculation <span aria-hidden="true">↗</span></a>
+          </div>
+
+          <ol class="steps">
+            <li>
+              <span class="step-number">1</span>
+              <div>
+                <h3>Enter your real balance</h3>
+                <p>This is the starting point. Zero and negative balances are valid too.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-number">2</span>
+              <div>
+                <h3>Build the upcoming plan</h3>
+                <p>Add expected income, rent, bills, debt payments, and one current goal.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-number">3</span>
+              <div>
+                <h3>Use the daily amount</h3>
+                <p>An approximate check-in is enough at the end of the day. Plus can track individual purchases.</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="example-section section shell" aria-labelledby="example-title">
+        <div class="example-card">
+          <div class="example-copy">
+            <p class="eyebrow">Illustrative calculation</p>
+            <h2 id="example-title">From 74,000, 24,000 remains for everyday spending</h2>
+            <p>
+              Your balance is 74,000. Known bills and the buffer need 50,000. The
+              remaining 24,000 gives you a guide of 2,000 for each of the next 12 days.
+            </p>
+            <p class="fine-print">
+              The full calculation checks future dates, recurring income and bills,
+              one goal, and shortfall risk. Your income and available funds stay the
+              same; the calculation makes their limits visible. The result depends
+              on complete and accurate input.
+            </p>
+          </div>
+          <div class="equation" aria-label="74,000 minus 50,000 for bills and buffer equals 24,000 for everyday spending">
+            <div><span>Balance</span><strong>74,000</strong></div>
+            <span class="operator" aria-hidden="true">−</span>
+            <div><span>Bills and buffer</span><strong>50,000</strong></div>
+            <span class="operator" aria-hidden="true">=</span>
+            <div class="equation-result"><span>For everyday spending</span><strong>24,000</strong><small>→ a 2,000 daily guide</small></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="features-section section shell" id="capabilities" aria-labelledby="features-title">
+        <div class="section-heading centered-heading">
+          <p class="eyebrow">For everyday decisions</p>
+          <h2 id="features-title">Three ways to stay current with the plan</h2>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature feature-limit">
+            <div class="feature-visual safe-visual" aria-hidden="true">
+              <span>Safe today</span>
+              <strong>2,000</strong>
+              <i></i>
+            </div>
+            <h3>Today's amount</h3>
+            <p>It recalculates after a purchase, daily check-in, new bill, or balance correction.</p>
+          </article>
+          <article class="feature feature-plan">
+            <div class="planning-demo" aria-hidden="true">
+              <div>
+                <span>Aug 15</span>
+                <strong>Next income</strong>
+                <b>+65,000</b>
+              </div>
+              <div class="purchase-impact">
+                <span>After purchase</span>
+                <strong>New limit</strong>
+                <b>1,260</b>
+              </div>
+            </div>
+            <h3>Forecast and purchase check</h3>
+            <p>See the new limit and possible shortfall date before buying. The risk of having to borrow becomes visible early.</p>
+          </article>
+          <article class="feature feature-checkin">
+            <div class="checkin-demo" aria-hidden="true">
+              <span>How did today go?</span>
+              <div><i></i><b></b><i></i></div>
+              <strong>Within limit</strong>
+            </div>
+            <h3>A short daily check-in</h3>
+            <p>Simple mode accepts an approximate daily result. Detailed tracking is available when you want it.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="privacy-section section" id="privacy" aria-labelledby="privacy-title">
+        <div class="shell privacy-layout">
+          <div class="privacy-seal" aria-hidden="true">
+            <span>local</span>
+            <strong>●</strong>
+            <span>first</span>
+          </div>
+          <div class="section-heading">
+            <p class="eyebrow">Local storage</p>
+            <h2 id="privacy-title">Your financial plan stays on your device</h2>
+            <p>
+              Your balance, planned bills, check-ins, and purchases are stored
+              locally in the browser. A bank connection is not required. You can
+              export your own backup.
+            </p>
+          </div>
+          <ul class="privacy-list">
+            <li><span>01</span><div><strong>Manual input</strong><small>You enter your balance, income, and bills in your own words and numbers.</small></div></li>
+            <li><span>02</span><div><strong>Core actions offline</strong><small>They remain available after the app has been cached in your browser.</small></div></li>
+            <li><span>03</span><div><strong>Email for access only</strong><small>Email is used for Plus. Your financial plan does not sync to the account.</small></div></li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="pricing-section section shell" id="pricing" aria-labelledby="pricing-title">
+        <div class="section-heading split-heading pricing-heading">
+          <p class="eyebrow">Free available · Plus in development</p>
+          <h2 id="pricing-title">Core planning is included in Free</h2>
+          <p>
+            Free includes today's amount, the forecast, a simple daily check-in,
+            and purchase checks. Plus will add more events, detailed tracking,
+            and advanced settings.
+          </p>
+        </div>
+
+        <div class="pricing-grid">
+          <article class="price-card active-plan">
+            <div class="price-topline"><span>Free</span><b>Available</b></div>
+            <h3>Free</h3>
+            <p>For a daily check against the amount available.</p>
+            <ul>
+              <li>Up to 5 active financial events</li>
+              <li>Safe limit and forecast</li>
+              <li>Simple daily check-in</li>
+              <li>Purchase check and manual backup</li>
+            </ul>
+            <a class="button button-primary button-full" href="https://money.nuqora.app/">Open Free <span aria-hidden="true">↗</span></a>
+          </article>
+
+          <article class="price-card">
+            <div class="price-topline"><span>Plus</span><b class="soon-badge">Coming soon</b></div>
+            <h3>Monthly</h3>
+            <p>Plus access with monthly billing after launch.</p>
+            <ul>
+              <li>Everything in Free</li>
+              <li>More than 5 active events</li>
+              <li>Detailed purchases and categories</li>
+              <li>Advanced calculation settings</li>
+            </ul>
+            <span class="button button-muted button-full" aria-disabled="true">Price to be announced</span>
+          </article>
+
+          <article class="price-card">
+            <div class="price-topline"><span>Plus</span><b class="soon-badge">Coming soon</b></div>
+            <h3>Annual</h3>
+            <p>Plus access for one year, paid in one payment.</p>
+            <ul>
+              <li>Everything in Free</li>
+              <li>More than 5 active events</li>
+              <li>Detailed purchases and categories</li>
+              <li>Advanced calculation settings</li>
+            </ul>
+            <span class="button button-muted button-full" aria-disabled="true">Price to be announced</span>
+          </article>
+        </div>
+
+        <div class="beta-offer">
+          <div>
+            <span class="beta-label">Beta access</span>
+            <h3>Plus is available during beta testing</h3>
+            <p>Sign in by email and submit the request under Access. The Nuqora team will receive an email and grant Plus manually for a limited period.</p>
+          </div>
+          <a class="button button-dark" href="https://money.nuqora.app/">Submit a request <span aria-hidden="true">↗</span></a>
+        </div>
+      </section>
+
+      <section class="install-section section shell" aria-labelledby="install-title">
+        <div class="install-card">
+          <div class="install-icon" aria-hidden="true"><span>↓</span></div>
+          <div>
+            <p class="eyebrow">Web app</p>
+            <h2 id="install-title">Open it in a browser or add it to your home screen</h2>
+            <p>
+              Nuqora Money works like a normal website. Core features work offline
+              after the first load, and you can add an icon to your home screen.
+            </p>
+          </div>
+          <a class="button button-primary" href="https://money.nuqora.app/">Open the app <span aria-hidden="true">↗</span></a>
+        </div>
+      </section>
+
+      <section class="faq-section section shell" id="faq" aria-labelledby="faq-title">
+        <div class="section-heading sticky-heading">
+          <p class="eyebrow">Data and limitations</p>
+          <h2 id="faq-title">What to know before you start</h2>
+          <p>Short answers about the calculation, local data, and beta access.</p>
+        </div>
+
+        <div class="faq-list">
+          <details>
+            <summary>What does Nuqora Money do?<span aria-hidden="true">+</span></summary>
+            <p>It is a planning tool. It calculates a daily amount from your input and shows the effect of changes. Financial decisions remain yours.</p>
+          </details>
+          <details>
+            <summary>How does information enter the calculation?<span aria-hidden="true">+</span></summary>
+            <p>You enter your balance, income, and mandatory payments yourself. Access to your online banking is not needed.</p>
+          </details>
+          <details>
+            <summary>How do I account for spending during the day?<span aria-hidden="true">+</span></summary>
+            <p>In simple mode, one approximate check-in at the end of the day is enough. Plus detailed mode can record individual purchases.</p>
+          </details>
+          <details>
+            <summary>Where is my financial data stored?<span aria-hidden="true">+</span></summary>
+            <p>In the current version, it stays locally in the browser on your device. Email identity and access status are stored separately and do not contain your financial plan.</p>
+          </details>
+          <details>
+            <summary>What happens if I clear browser data?<span aria-hidden="true">+</span></summary>
+            <p>Local records can be lost. Export a backup periodically; restoring Plus access does not restore financial data.</p>
+          </details>
+          <details>
+            <summary>How do I get free Plus beta access?<span aria-hidden="true">+</span></summary>
+            <p>Open Settings → Access, enter your email, select the Plus beta request, and confirm the code. The Nuqora team will receive the request and grant access manually for a limited period.</p>
+          </details>
+        </div>
+      </section>
+
+      <section class="surface-section shell" id="surface" aria-labelledby="surface-title">
+        <div class="surface-card">
+          <span class="surface-index">02 / Nuqora</span>
+          <div>
+            <p class="eyebrow">The next product</p>
+            <h2 id="surface-title">Nuqora <em>Surface</em></h2>
+            <p>Another focused tool from Nuqora. We will share more when it is ready.</p>
+          </div>
+          <span class="surface-status">Coming soon</span>
+        </div>
+      </section>
+
+      <section class="final-cta section" aria-labelledby="final-title">
+        <div class="shell final-inner">
+          <p class="eyebrow">A calculation based on your data</p>
+          <h2 id="final-title">See the amount available for today</h2>
+          <p>Enter your balance and upcoming events to calculate your daily boundary.</p>
+          <a class="button button-light" href="https://money.nuqora.app/">Open Nuqora Money <span aria-hidden="true">↗</span></a>
+          <small>Free is available now · You can export your own backup</small>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell footer-top">
+        <div>
+          <a class="brand footer-brand" href="/en/">
+            <img src="/assets/favicon.svg" width="34" height="34" alt="" />
+            <span>nuqora</span>
+          </a>
+          <p>Digital tools for everyday decisions.</p>
+        </div>
+        <nav aria-label="Footer navigation">
+          <a href="#how">How it works</a>
+          <a href="#privacy">Privacy</a>
+          <a href="#pricing">Free and Plus</a>
+          <a href="#faq">Questions</a>
+          <a href="#surface">Surface · coming soon</a>
+        </nav>
+        <div class="footer-product">
+          <span>Nuqora Money</span>
+          <a href="https://money.nuqora.app/">Open the app ↗</a>
+          <a href="/" lang="ru" hreflang="ru">Русская версия</a>
+        </div>
+      </div>
+      <div class="shell footer-bottom">
+        <span>© 2026 Nuqora</span>
+        <span>A planning tool · Your financial decisions remain your own.</span>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -18,6 +18,7 @@ function createClient(overrides: Partial<AccessApiClient> = {}): AccessApiClient
       user: null,
     }),
     requestEmailCode: vi.fn().mockResolvedValue(undefined),
+    requestPlusBetaAccess: vi.fn().mockResolvedValue(undefined),
     signOut: vi.fn().mockResolvedValue(undefined),
     verifyEmailCode: vi.fn(),
     ...overrides,
@@ -45,7 +46,7 @@ describe('SettingsAccessPanel', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
   })
 
-  it('requests a code and activates Full from the verified session', async () => {
+  it('requests a code and activates Plus from the verified session', async () => {
     const user = userEvent.setup()
     const session = {
       entitlement: {
@@ -75,10 +76,57 @@ describe('SettingsAccessPanel', () => {
 
     await waitFor(() => {
       expect(client.verifyEmailCode).toHaveBeenCalledWith('alex@example.com', '123456')
-      expect(screen.getByText('Full')).toBeVisible()
+      expect(screen.getByText('Plus')).toBeVisible()
     })
     expect(screen.getByText('alex@example.com')).toBeVisible()
-    expect(screen.getByText('Full is active for this account.')).toBeVisible()
+    expect(screen.getByText('Plus is active for this account.')).toBeVisible()
+  })
+
+  it('sends the selected Plus beta request only after email verification', async () => {
+    const user = userEvent.setup()
+    const client = createClient({
+      verifyEmailCode: vi.fn().mockResolvedValue({
+        entitlement: null,
+        user: {
+          email: 'alex@example.com',
+          id: 'user-1',
+        },
+      }),
+    })
+
+    renderPanel(client)
+
+    await user.type(screen.getByLabelText('Email'), 'alex@example.com')
+    await user.click(screen.getByRole('checkbox', {
+      name: 'Request free Plus beta access after sign-in',
+    }))
+    await user.click(screen.getByRole('button', { name: 'Send code' }))
+
+    expect(client.requestPlusBetaAccess).not.toHaveBeenCalled()
+
+    await user.type(screen.getByLabelText('Email code'), '123456')
+    await user.click(screen.getByRole('button', { name: 'Confirm code' }))
+
+    expect(await screen.findByText('Request sent')).toBeVisible()
+    expect(client.requestPlusBetaAccess).toHaveBeenCalledOnce()
+  })
+
+  it('lets an already verified Free user request Plus beta', async () => {
+    const user = userEvent.setup()
+    const client = createClient()
+    applyAccessSession({
+      entitlement: null,
+      user: {
+        email: 'alex@example.com',
+        id: 'user-1',
+      },
+    })
+    renderPanel(client)
+
+    await user.click(screen.getByRole('button', { name: 'Request Plus beta' }))
+
+    expect(await screen.findByText('Request sent')).toBeVisible()
+    expect(client.requestPlusBetaAccess).toHaveBeenCalledOnce()
   })
 
   it('signs out without deleting the local workspace', async () => {

@@ -79,11 +79,15 @@ export interface AccessRepository {
   revokeSession: (sessionDigest: Buffer, now: Date) => Promise<void>
 }
 
-export interface EmailCodeSender {
+export interface AccessEmailSender {
   sendCode: (input: {
     code: string
     expiresInMinutes: number
     to: string
+  }) => Promise<void>
+  sendPlusBetaRequest: (input: {
+    requestedAt: Date
+    user: AccessUser
   }) => Promise<void>
   verify: () => Promise<void>
 }

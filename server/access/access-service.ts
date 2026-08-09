@@ -7,8 +7,8 @@ import {
 import type { SecretDigester } from './security.js'
 import type {
   AccessEntitlement,
+  AccessEmailSender,
   AccessRepository,
-  EmailCodeSender,
   EntitlementTokenSigner,
   StoredAccessSession,
 } from './types.js'
@@ -40,7 +40,7 @@ interface AccessServiceConfig {
 interface AccessServiceDependencies {
   clock?: () => Date
   codeGenerator?: () => string
-  emailSender: EmailCodeSender
+  emailSender: AccessEmailSender
   publicIdGenerator?: () => string
   repository: AccessRepository
   secretDigester: SecretDigester
@@ -79,7 +79,7 @@ export class AccessService {
   readonly #clock: () => Date
   readonly #codeGenerator: () => string
   readonly #config: AccessServiceConfig
-  readonly #emailSender: EmailCodeSender
+  readonly #emailSender: AccessEmailSender
   readonly #publicIdGenerator: () => string
   readonly #repository: AccessRepository
   readonly #secretDigester: SecretDigester
@@ -210,6 +210,37 @@ export class AccessService {
     )
 
     return session ? this.#createSessionResponse(session, now) : null
+  }
+
+  async requestPlusBetaAccess(sessionToken: string) {
+    const now = this.#clock()
+    const session = await this.#repository.getSession(
+      this.#secretDigester.digest('session', sessionToken),
+      now,
+    )
+
+    if (!session) {
+      throw new AccessServiceError('not_authenticated', 401)
+    }
+
+    const entitlement = getEffectiveEntitlement(session.entitlement, now)
+    const alreadyHasPlus = (
+      entitlement?.tier === 'full' &&
+      (entitlement.status === 'active' || entitlement.status === 'grace')
+    )
+
+    if (alreadyHasPlus) {
+      return
+    }
+
+    try {
+      await this.#emailSender.sendPlusBetaRequest({
+        requestedAt: now,
+        user: session.user,
+      })
+    } catch {
+      throw new AccessServiceError('email_unavailable', 503)
+    }
   }
 
   async signOut(sessionToken: string) {

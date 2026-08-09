@@ -43,14 +43,10 @@
 }
 
 .mark {
-  display: grid;
-  place-items: center;
+  display: block;
   width: calc(var(--space-8) * 2 + var(--space-2));
   aspect-ratio: 1;
-  border: var(--border-width) solid color-mix(in srgb, var(--color-on-primary) 30%, transparent);
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--color-on-primary) 10%, transparent);
-  box-shadow: var(--shadow-floating);
+  object-fit: contain;
 }
 
 .orbit {

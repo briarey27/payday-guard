@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
 const PWA_COLORS = {
-  background: '#f6f3ec',
+  background: '#f4fbfe',
   theme: '#17221e',
 } as const
 
@@ -25,22 +25,22 @@ export default defineConfig({
         start_url: '/',
         icons: [
           {
-            src: '/assets/icons/app-icon-192.png',
+            src: '/assets/icons/nuqora-app-icon-transparent-192.png',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/assets/icons/app-icon-512.png',
+            src: '/assets/icons/nuqora-app-icon-transparent-512.png',
             sizes: '512x512',
             type: 'image/png',
-            purpose: 'any maskable',
+            purpose: 'any',
           },
           {
             src: '/assets/icons/app-icon.svg',
             sizes: 'any',
             type: 'image/svg+xml',
-            purpose: 'any maskable',
+            purpose: 'any',
           },
         ],
       },

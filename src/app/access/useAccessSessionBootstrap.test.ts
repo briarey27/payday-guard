@@ -17,6 +17,7 @@ function createClient(overrides: Partial<AccessApiClient> = {}): AccessApiClient
       user: null,
     }),
     requestEmailCode: vi.fn(),
+    requestPlusBetaAccess: vi.fn(),
     signOut: vi.fn(),
     verifyEmailCode: vi.fn(),
     ...overrides,

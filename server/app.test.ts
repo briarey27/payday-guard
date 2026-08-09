@@ -144,6 +144,47 @@ describe('access API', () => {
     expect(revokedResponse.statusCode).toBe(401)
   })
 
+  it('accepts a Plus beta request only from a verified session', async () => {
+    const { app, sentPlusBetaRequests } = createApp()
+
+    const anonymousResponse = await app.inject({
+      headers: { origin: TEST_SERVER_CONFIG.appOrigin },
+      method: 'POST',
+      url: '/v1/access/plus-beta-request',
+    })
+    expect(anonymousResponse.statusCode).toBe(401)
+
+    await app.inject({
+      headers: { origin: TEST_SERVER_CONFIG.appOrigin },
+      method: 'POST',
+      payload: { email: 'alex@example.com' },
+      url: '/v1/auth/email/code',
+    })
+    const verifyResponse = await app.inject({
+      headers: { origin: TEST_SERVER_CONFIG.appOrigin },
+      method: 'POST',
+      payload: {
+        code: '123456',
+        email: 'alex@example.com',
+      },
+      url: '/v1/auth/email/verify',
+    })
+    const cookie = String(verifyResponse.headers['set-cookie']).split(';')[0]
+
+    const requestResponse = await app.inject({
+      headers: {
+        cookie,
+        origin: TEST_SERVER_CONFIG.appOrigin,
+      },
+      method: 'POST',
+      url: '/v1/access/plus-beta-request',
+    })
+
+    expect(requestResponse.statusCode).toBe(202)
+    expect(sentPlusBetaRequests).toHaveLength(1)
+    expect(sentPlusBetaRequests[0]?.user.email).toBe('alex@example.com')
+  })
+
   it('reports database readiness separately from process liveness', async () => {
     const { app, repository } = createApp()
     repository.pingError = new Error('database unavailable')

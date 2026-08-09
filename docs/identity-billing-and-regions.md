@@ -265,6 +265,12 @@ The user should be able to:
 
 ## Monetization options
 
+Product direction as of 2026-08-09: keep a useful Free tier and launch the same
+Plus entitlement with both monthly and annual billing after the commercial and
+operational prerequisites below are complete. A lifetime/founder license is not
+part of the current landing offer. Until checkout is ready, verified-email beta
+users may receive a manually granted, time-limited Plus entitlement.
+
 | Model | Fit now | Tradeoff |
 | --- | --- | --- |
 | One-time founder/lifetime license | Strongest initial fit for a local utility and easiest value explanation | No recurring revenue; future paid services need clear grandfathering |
@@ -275,9 +281,10 @@ The user should be able to:
 Recommended experiment:
 
 1. keep the safe-to-spend core useful for free;
-2. sell one founder lifetime or annual offer to a limited cohort;
-3. interview buyers and non-buyers;
-4. add monthly only if users choose and retain an ongoing service;
+2. grant Plus manually to a limited verified-email beta cohort;
+3. interview testers and validate the recurring-value story;
+4. launch one Plus entitlement with monthly and annual billing only after
+   purchase, renewal, cancellation, refund, and recovery flows are ready;
 5. never remove access to local data when paid access expires.
 
 ## Security and failure checklist

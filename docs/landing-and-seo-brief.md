@@ -1,8 +1,10 @@
 # Landing and SEO Brief
 
-Status: proposal, not implemented
+Status: Russian and English home pages implemented; supporting content pages remain proposed
 
 Prepared: 2026-07-22
+
+Home-page implementation updated: 2026-08-09
 
 ## Job of the marketing site
 
@@ -44,6 +46,33 @@ These are seed topics, not claims about search volume. Validate them in Yandex
 Wordstat, Google Keyword Planner/Trends where available, Yandex Webmaster, and
 Google Search Console after launch.
 
+### Search snapshot, 2026-08-09
+
+A qualitative review of current Russian and English result pages confirmed the
+following homepage priority. This is an intent and competition assessment, not
+a search-volume claim:
+
+1. Russian primary cluster: «сколько можно тратить в день», «сколько можно
+   потратить сегодня», «дневной лимит расходов», and «рассчитать бюджет до
+   зарплаты».
+2. Russian support cluster: «как распределить деньги до зарплаты», «приложение
+   для бюджета без подключения банка», and «как учесть обязательные платежи».
+3. English primary cluster: “safe to spend today”, “daily spending limit app”,
+   “budget until payday”, and “paycheck budget app”.
+4. English support cluster: “budget app without bank connection”, “daily budget
+   calculator”, and “budget without tracking every transaction”.
+
+English results contain several products with near-exact safe-to-spend and daily
+limit positioning. Russian results are less concentrated around a direct product
+answer and more often lead to broad budgeting advice or generic expense trackers.
+The Russian homepage therefore leads with the exact problem statement; the
+English page differentiates with local data, no required bank connection, one
+approximate daily check-in, and a forecast that is not truncated at payday.
+
+Do not add a `meta keywords` tag or repeat these phrases mechanically. The title,
+H1, supporting sections, and future guides should cover one coherent user task in
+natural language.
+
 ## Message hierarchy
 
 1. One concrete outcome: a safe amount for today.
@@ -55,6 +84,23 @@ Google Search Console after launch.
 6. The app works offline after it has been loaded and can be installed.
 7. Backup is currently explicit export/import; purchase restoration, if added,
    is a separate feature.
+
+## Editorial voice
+
+Write like a calm, capable assistant. Use familiar words, direct statements,
+and concrete consequences. Give the reader enough information to decide without
+urgency, shame, or sales pressure.
+
+The product works with the money and events the user enters. It makes the
+available boundary visible; it does not add income or guarantee that money will
+last. Describe its value through useful habits: account for obligations, check
+the daily amount, correct the balance, and test a purchase before committing.
+These habits can reduce overspending and the risk of avoidable borrowing.
+
+Do not build headings, cards, or paragraphs around repeated `не X, а Y`
+contrasts. Negative statements are appropriate for material limitations,
+privacy facts, and direct FAQ answers. Keep each section focused on one job and
+remove repeated versions of the hero promise.
 
 ## Proposed Russian home-page copy
 
@@ -68,33 +114,33 @@ Title:
 
 Description:
 
-> Рассчитайте спокойный дневной лимит с учетом зарплаты, обязательных платежей и цели. Без подключения банка, обязательного учета каждой покупки и постоянного интернета.
+> Рассчитайте дневную сумму с учетом баланса, доходов, обязательных платежей, запаса и цели. Финансовые записи хранятся на вашем устройстве.
 
 ### Hero
 
 Eyebrow:
 
-> Личный ориентир между зарплатами
+> Дневная рамка расходов
 
 H1:
 
-> Узнайте, сколько можно безопасно потратить сегодня
+> Сколько можно потратить сегодня
 
 Lead:
 
-> Payday Guard учитывает ожидаемые доходы, обязательные платежи, запас и вашу текущую цель — и показывает понятный дневной лимит. Не нужно подключать банк или записывать каждую покупку.
+> Nuqora Money рассчитывает сумму на день по вашему балансу, ожидаемым доходам, обязательным платежам, запасу и цели. Так проще планировать расходы в пределах доступных денег и заранее видеть риск нехватки.
 
 Primary CTA:
 
-> Рассчитать мой лимит
+> Рассчитать свою сумму
 
 Secondary CTA:
 
-> Посмотреть, как это работает
+> Как считается сумма
 
 Trust line:
 
-> Финансовые данные хранятся на вашем устройстве. Приложение работает офлайн.
+> Free работает без регистрации. Финансовые записи хранятся на вашем устройстве. Основные действия доступны офлайн.
 
 Do not lead with “install”. The browser version should deliver value first;
 installation is a convenience after activation.
@@ -103,27 +149,27 @@ installation is a convenience after activation.
 
 Heading:
 
-> Баланс на карте — еще не сумма, которую можно потратить
+> У денег на балансе уже есть задачи
 
 Body:
 
-> Часть денег уже нужна для аренды, кредита, счетов или цели. Payday Guard собирает известные обязательства в один план и переводит его в простой ответ на сегодня.
+> Аренда, кредит, счета, запас и цель относятся к будущим дням. Nuqora Money учитывает их заранее и показывает сумму, доступную для обычных расходов сегодня.
 
-Three contrast cards:
+Three explanation cards:
 
-- не отчет о прошлом — ориентир на сегодня;
-- не обязательный учет каждой покупки — короткая ежедневная отметка;
-- не банковская интеграция — данные под вашим контролем.
+- учесть обязательства — заранее оставить средства на известные платежи, запас и текущую цель;
+- определить сумму на день — получить практичную границу для сегодняшних расходов;
+- регулярно сверяться — поддерживать расчет с помощью дневной отметки и коррекции баланса.
 
 ### How it works
 
 Heading:
 
-> Первый ориентир за три шага
+> Первый расчет — за три шага
 
-1. Укажите реальный остаток и ближайший доход.
-2. Добавьте обязательный платеж и при желании цель.
-3. Получите дневной лимит и обновляйте план короткой отметкой.
+1. Укажите реальный остаток.
+2. Добавьте ожидаемые доходы, обязательные платежи и одну текущую цель.
+3. Сверяйтесь с суммой на день и обновляйте план короткой отметкой.
 
 Supporting note:
 
@@ -133,7 +179,7 @@ Supporting note:
 
 Heading:
 
-> Один ответ вместо расчетов в уме
+> Из 74 000 на обычные расходы остается 24 000
 
 Show one clearly labeled illustrative scenario with invented values. It must not
 look like an actual user's data, a guarantee, or financial advice. The example
@@ -154,13 +200,11 @@ the marketing site; link to a plain-language methodology page.
 
 Heading:
 
-> Ваши финансовые записи не нужны нам
+> Финансовый план остается на вашем устройстве
 
 Body:
 
-> Payday Guard does not require a bank connection. In the current version,
-> balances, planned payments, check-ins, and expenses live in your browser's
-> local storage. You can export a backup yourself.
+> Баланс, плановые платежи, отметки и покупки хранятся локально в браузере. Банк подключать не требуется. Резервную копию можно экспортировать самостоятельно.
 
 If an optional paid account is added, say explicitly:
 
@@ -174,12 +218,11 @@ logs, consent state, and purchase identity may still exist.
 
 Heading:
 
-> Use it in the browser or add it to your home screen
+> Откройте в браузере или добавьте на главный экран
 
 Copy:
 
-> The app works as a normal website. After the first calculation, you can install
-> it for quicker access and offline use.
+> Nuqora Money работает как обычный сайт. После первой загрузки основные функции доступны офлайн, а значок можно добавить на главный экран.
 
 The app should show relevant instructions rather than a long universal guide:
 
@@ -194,6 +237,20 @@ The app should show relevant instructions rather than a long universal guide:
 Do not publish a recurring price until the recurring benefit, merchant, tax,
 refund, and cancellation terms are ready.
 
+The intended commercial structure is:
+
+- useful Free access with no required account;
+- one Plus entitlement offered with monthly billing;
+- the same Plus entitlement offered with annual billing;
+- manually granted, time-limited Plus access for verified-email beta testers.
+
+Before paid launch, the homepage may name both future billing periods as “coming
+soon”, but must not invent a price, discount, renewal date, or launch date. The
+beta CTA sends the user to the existing email sign-in inside the app. Copy must
+tell the user to select or send the Plus beta request after signing in, and must
+say that the request reaches the Nuqora team, access is granted manually, and it
+may not appear immediately.
+
 When ready, the section must answer:
 
 - what remains free;
@@ -207,11 +264,12 @@ When ready, the section must answer:
 
 ### FAQ baseline
 
-1. Is this a bank or financial adviser? — No; it is a planning tool based on the
-   information the user enters.
-2. Do I have to connect my bank? — No.
-3. Do I need to record every purchase? — No; simple mode supports one
-   approximate daily check-in.
+1. What does Nuqora Money do? — It calculates a daily amount from the
+   information the user enters and shows the effect of changes.
+2. How does information enter the calculation? — The user enters it manually;
+   a bank connection is not required.
+3. How is daily spending recorded? — Simple mode supports one approximate daily
+   check-in; detailed tracking is optional in Plus.
 4. Where is my financial data stored? — On the device in the current product.
 5. Will it work without internet? — After the application shell has been loaded
    and cached; payment and purchase restoration require a connection.

@@ -40,7 +40,7 @@
 }
 
 .default {
-  color: var(--color-text);
+  color: inherit;
 }
 
 .muted {

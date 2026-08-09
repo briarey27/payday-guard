@@ -85,6 +85,8 @@ Rules:
 - a strict, versioned email-code/session API contract;
 - a separate in-memory access store with Anonymous Free as its initial state;
 - startup session restoration when an API URL is configured;
+- an authenticated Plus beta request that sends the verified account identity
+  to the configured operator inbox without changing entitlement state;
 - capability derivation that enables Full only for an active or grace Full
   entitlement.
 
@@ -94,8 +96,9 @@ credential, or database credential may use a `VITE_*` variable because Vite
 embeds those values in the browser bundle.
 
 The browser sends credentialed requests to `/v1/auth/email/code`,
-`/v1/auth/email/verify`, `/v1/auth/session`, and `/v1/auth/sign-out`. The server
-contract and remaining security requirements are owned by
+`/v1/auth/email/verify`, `/v1/auth/session`, `/v1/auth/sign-out`, and the
+authenticated `/v1/access/plus-beta-request`. The server contract and remaining
+security requirements are owned by
 [Access tiers and entitlements](./access-tiers-and-entitlements.md).
 
 The server uses HMAC-digested OTP/session material, an exact PWA origin,

@@ -165,6 +165,12 @@ The product should clearly communicate:
 - local data,
 - export/import backup.
 
+Email verification and a Plus beta request are separate, explicit actions. The
+sign-in form may offer an unchecked request option, but the request is sent only
+after verification. An authenticated Free user must also have a visible retry
+action. Copy must say that the verified email is sent to the Nuqora team, that
+access is granted manually, and that the request does not upload financial data.
+
 ## 10. Detailed tracking is opt-in
 
 Do not force exact itemization in simple mode.

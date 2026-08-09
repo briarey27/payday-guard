@@ -31,6 +31,9 @@ end-of-life Node release.
   creates an authenticated Free session.
 - Manual beta access is changed only by an SSH-run operator command. There is
   no public entitlement-admin HTTP route or browser-held operator secret.
+- A verified Free account can send a rate-limited Plus beta request. The
+  authenticated route emails the configured operator inbox but cannot change
+  entitlement state.
 - Every manual entitlement mutation and its reason is appended to an audit
   table in the same transaction as the entitlement change.
 - Full entitlement tokens use Ed25519, an algorithm allow-list, a key ID,
@@ -127,9 +130,13 @@ added when multiple processes or services share PostgreSQL.
 
 ## Manual beta Full access
 
-The account must first complete email-code verification. The command searches
-only verified, non-deleted accounts and requires an explicit future expiry and
-an audit reason.
+The account must first complete email-code verification and submit the Plus beta
+request in Settings. A successful request sends the verified account email,
+opaque user id, and timestamp to `PLUS_BETA_REQUEST_TO`; when that variable is
+empty, the API uses `SMTP_USER`. The request is a notification only.
+
+The grant command searches only verified, non-deleted accounts and requires an
+explicit future expiry and an audit reason.
 
 Copy `.env.operator.example` to a protected file outside the repository, set
 mode `600`, and load it only in the SSH operator shell. For a development

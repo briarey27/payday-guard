@@ -1,13 +1,18 @@
 import nodemailer from 'nodemailer'
 
 import type { ServerConfig } from '../config.js'
-import type { EmailCodeSender } from './types.js'
+import type { AccessEmailSender } from './types.js'
 
-export function createConsoleEmailCodeSender(): EmailCodeSender {
+export function createConsoleAccessEmailSender(): AccessEmailSender {
   return {
     async sendCode({ code, expiresInMinutes, to }) {
       process.stdout.write(
         `[development email] ${to}: Nuqora Money code ${code}, expires in ${expiresInMinutes} minutes\n`,
+      )
+    },
+    async sendPlusBetaRequest({ requestedAt, user }) {
+      process.stdout.write(
+        `[development email] Plus beta requested by verified account ${user.email} (${user.id}) at ${requestedAt.toISOString()}\n`,
       )
     },
     async verify() {
@@ -16,9 +21,9 @@ export function createConsoleEmailCodeSender(): EmailCodeSender {
   }
 }
 
-export function createSmtpEmailCodeSender(
+export function createSmtpAccessEmailSender(
   config: Extract<ServerConfig['email'], { mode: 'smtp' }>,
-): EmailCodeSender {
+): AccessEmailSender {
   const transporter = nodemailer.createTransport({
     auth: {
       pass: config.password,
@@ -51,6 +56,24 @@ export function createSmtpEmailCodeSender(
           'If you did not request this code, you can ignore this email.',
         ].join('\n'),
         to,
+      })
+    },
+    async sendPlusBetaRequest({ requestedAt, user }) {
+      await transporter.sendMail({
+        disableFileAccess: true,
+        disableUrlAccess: true,
+        from: config.from,
+        subject: 'Nuqora: новый запрос на Plus beta',
+        text: [
+          'Пользователь с подтверждённой почтой запросил Plus для тестирования.',
+          '',
+          `Email: ${user.email}`,
+          `User ID: ${user.id}`,
+          `Время запроса: ${requestedAt.toISOString()}`,
+          '',
+          'После ручной выдачи попросите пользователя нажать «Проверить доступ» в приложении.',
+        ].join('\n'),
+        to: config.plusBetaRequestTo,
       })
     },
     async verify() {

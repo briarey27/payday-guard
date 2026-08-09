@@ -199,6 +199,25 @@ export function buildAccessServer(
     return session
   })
 
+  app.post('/v1/access/plus-beta-request', {
+    config: {
+      rateLimit: {
+        groupId: 'plus-beta-request',
+        max: 3,
+        timeWindow: '1 hour',
+      },
+    },
+  }, async (request, reply) => {
+    const sessionToken = request.cookies[config.cookieName]
+
+    if (!sessionToken) {
+      return reply.code(401).send(errorBody('not_authenticated'))
+    }
+
+    await accessService.requestPlusBetaAccess(sessionToken)
+    return reply.code(202).send()
+  })
+
   app.post('/v1/auth/sign-out', {
     config: {
       rateLimit: {

@@ -14,6 +14,7 @@ import { refreshAccessSession } from '@/app/access/useAccessSessionBootstrap'
 import { useI18n } from '@/shared/i18n/useI18n'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
+import { Checkbox } from '@/shared/ui/Checkbox'
 import { Inline } from '@/shared/ui/Inline'
 import { Notice } from '@/shared/ui/Notice'
 import { Stack } from '@/shared/ui/Stack'
@@ -21,7 +22,7 @@ import { Card } from '@/shared/ui/Surface'
 import { TextInput } from '@/shared/ui/TextInput'
 import { Eyebrow, Typography } from '@/shared/ui/Typography'
 
-type PendingAction = 'request-code' | 'verify-code' | 'refresh' | 'sign-out' | null
+type PendingAction = 'request-code' | 'verify-code' | 'request-plus-beta' | 'refresh' | 'sign-out' | null
 
 interface SettingsAccessPanelProps {
   client?: AccessApiClient | null
@@ -43,6 +44,8 @@ export function SettingsAccessPanel({
   const [requestedEmail, setRequestedEmail] = useState('')
   const [codeInput, setCodeInput] = useState('')
   const [codeRequested, setCodeRequested] = useState(false)
+  const [requestPlusBetaAfterSignIn, setRequestPlusBetaAfterSignIn] = useState(false)
+  const [plusBetaRequestSent, setPlusBetaRequestSent] = useState(false)
   const [errorKey, setErrorKey] = useState<string | null>(null)
   const [pendingAction, setPendingAction] = useState<PendingAction>(null)
   const isFull = tier === 'full'
@@ -81,14 +84,44 @@ export function SettingsAccessPanel({
     }
 
     setErrorKey(null)
-    setPendingAction('verify-code')
-
     try {
+      setPendingAction('verify-code')
       applyAccessSession(await client.verifyEmailCode(requestedEmail, normalizedCode))
       setCodeInput('')
       setCodeRequested(false)
     } catch {
       setErrorKey('settings.access.verifyFailed')
+      setPendingAction(null)
+      return
+    }
+
+    if (requestPlusBetaAfterSignIn) {
+      try {
+        setPendingAction('request-plus-beta')
+        await client.requestPlusBetaAccess()
+        setPlusBetaRequestSent(true)
+        setRequestPlusBetaAfterSignIn(false)
+      } catch {
+        setErrorKey('settings.access.plusBetaRequestFailed')
+      }
+    }
+
+    setPendingAction(null)
+  }
+
+  async function handlePlusBetaRequest() {
+    if (!client) {
+      return
+    }
+
+    setErrorKey(null)
+    setPendingAction('request-plus-beta')
+
+    try {
+      await client.requestPlusBetaAccess()
+      setPlusBetaRequestSent(true)
+    } catch {
+      setErrorKey('settings.access.plusBetaRequestFailed')
     } finally {
       setPendingAction(null)
     }
@@ -126,6 +159,8 @@ export function SettingsAccessPanel({
       setRequestedEmail('')
       setCodeInput('')
       setCodeRequested(false)
+      setRequestPlusBetaAfterSignIn(false)
+      setPlusBetaRequestSent(false)
     } catch {
       setErrorKey('settings.access.signOutFailed')
     } finally {
@@ -171,6 +206,29 @@ export function SettingsAccessPanel({
               <Notice tone="danger">
                 <Typography>{t(errorKey)}</Typography>
               </Notice>
+            ) : null}
+
+            {!isFull ? (
+              plusBetaRequestSent ? (
+                <Notice title={t('settings.access.plusBetaRequestSentTitle')} tone="success">
+                  <Typography>{t('settings.access.plusBetaRequestSentDescription')}</Typography>
+                </Notice>
+              ) : (
+                <Notice title={t('settings.access.plusBetaRequestTitle')}>
+                  <Stack gap="sm">
+                    <Typography>{t('settings.access.plusBetaRequestDescription')}</Typography>
+                    <Button
+                      fullWidth
+                      loading={pendingAction === 'request-plus-beta'}
+                      loadingLabel={t('settings.access.plusBetaRequestSending')}
+                      onClick={() => void handlePlusBetaRequest()}
+                      size="sm"
+                    >
+                      {t('settings.access.plusBetaRequestAction')}
+                    </Button>
+                  </Stack>
+                </Notice>
+              )
             ) : null}
 
             <Inline gap="sm" wrap>
@@ -243,6 +301,16 @@ export function SettingsAccessPanel({
                 type="email"
                 value={emailInput}
               />
+              <Stack gap="xs">
+                <Checkbox
+                  checked={requestPlusBetaAfterSignIn}
+                  label={t('settings.access.plusBetaRequestCheckbox')}
+                  onChange={(event) => setRequestPlusBetaAfterSignIn(event.target.checked)}
+                />
+                <Typography as="small" size="caption" tone="muted">
+                  {t('settings.access.plusBetaRequestCheckboxHint')}
+                </Typography>
+              </Stack>
               <Button
                 fullWidth
                 loading={pendingAction === 'request-code'}

@@ -1,8 +1,8 @@
 import { buildAccessServer } from './app.js'
 import { AccessService } from './access/access-service.js'
 import {
-  createConsoleEmailCodeSender,
-  createSmtpEmailCodeSender,
+  createConsoleAccessEmailSender,
+  createSmtpAccessEmailSender,
 } from './access/email-sender.js'
 import { loadEntitlementTokenSigner } from './access/entitlement-token.js'
 import { createPostgresAccessRepository } from './access/postgres-access-repository.js'
@@ -19,8 +19,8 @@ async function start() {
     },
   })
   const emailSender = config.email.mode === 'smtp'
-    ? createSmtpEmailCodeSender(config.email)
-    : createConsoleEmailCodeSender()
+    ? createSmtpAccessEmailSender(config.email)
+    : createConsoleAccessEmailSender()
   const tokenSigner = await loadEntitlementTokenSigner({
     audience: config.entitlement.audience,
     issuer: config.entitlement.issuer,

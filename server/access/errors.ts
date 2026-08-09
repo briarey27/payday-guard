@@ -1,6 +1,7 @@
 export type AccessServiceErrorCode =
   | 'email_unavailable'
   | 'invalid_code'
+  | 'not_authenticated'
   | 'rate_limited'
 
 export class AccessServiceError extends Error {

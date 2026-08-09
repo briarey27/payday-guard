@@ -2,7 +2,7 @@
 
 import { describe, expect, it, vi } from 'vitest'
 
-import type { EmailCodeSender } from './types.js'
+import type { AccessEmailSender } from './types.js'
 import { createTestAccessService } from '../test/create-test-access-service.js'
 import { MemoryAccessRepository } from '../test/memory-access-repository.js'
 
@@ -30,8 +30,9 @@ describe('AccessService', () => {
   })
 
   it('invalidates an undelivered code and returns a generic service error', async () => {
-    const emailSender: EmailCodeSender = {
+    const emailSender: AccessEmailSender = {
       sendCode: vi.fn().mockRejectedValue(new Error('smtp unavailable')),
+      sendPlusBetaRequest: vi.fn(),
       verify: vi.fn(),
     }
     const { repository, service } = createTestAccessService({ emailSender })
@@ -83,6 +84,50 @@ describe('AccessService', () => {
     await expect(service.getSession('test-session-token')).resolves.toEqual(
       result.response,
     )
+  })
+
+  it('emails an operator only for a verified Free account requesting Plus beta', async () => {
+    const { sentPlusBetaRequests, service } = createTestAccessService()
+    await service.requestEmailCode('alex@example.com', '203.0.113.10')
+    await service.verifyEmailCode('alex@example.com', '123456')
+
+    await service.requestPlusBetaAccess('test-session-token')
+
+    expect(sentPlusBetaRequests).toEqual([{
+      requestedAt: new Date('2026-07-29T12:00:00.000Z'),
+      user: {
+        email: 'alex@example.com',
+        id: 'test-public-user-id-000001',
+      },
+    }])
+  })
+
+  it('rejects a Plus beta request without a verified session', async () => {
+    const { sentPlusBetaRequests, service } = createTestAccessService()
+
+    await expect(
+      service.requestPlusBetaAccess('invalid-session'),
+    ).rejects.toMatchObject({
+      code: 'not_authenticated',
+      statusCode: 401,
+    })
+    expect(sentPlusBetaRequests).toEqual([])
+  })
+
+  it('does not email another Plus beta request for an active Plus account', async () => {
+    const repository = new MemoryAccessRepository()
+    repository.entitlement = {
+      expiresAt: new Date('2026-09-01T00:00:00.000Z'),
+      status: 'active',
+      tier: 'full',
+    }
+    const { sentPlusBetaRequests, service } = createTestAccessService({ repository })
+    await service.requestEmailCode('alex@example.com', '203.0.113.10')
+    await service.verifyEmailCode('alex@example.com', '123456')
+
+    await service.requestPlusBetaAccess('test-session-token')
+
+    expect(sentPlusBetaRequests).toEqual([])
   })
 
   it('issues a signed token only for an active Full entitlement', async () => {

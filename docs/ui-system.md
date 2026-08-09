@@ -12,6 +12,11 @@ buttons, fields, text styles, cards, badges, notices, or icons.
 - typography has five fixed pixel-based sizes (12, 14, 16, 20, and 48 px) and
   three weights;
 - colors are semantic and support light and dark themes;
+- Nuqora's exact electric-blue (`#18AEFF`) and aqua (`#07FFEA`) brand colors
+  are exposed as foundation tokens; the established ink color (`#17221E`)
+  remains the light-theme text and primary-action foundation, while
+  coral/orange complements are reserved for warm semantic states such as
+  outflows, warnings, and danger;
 - spacing follows a four-pixel rhythm;
 - radii, control sizes, overlay shadows, focus styles, and motion use named
   tokens.
@@ -53,6 +58,10 @@ of declaring colors, font sizes, font weights, spacing, or radii directly.
   `IconButton` can pair those tones with a transparent button variant while
   preserving an accessible touch target. SVG source files live in
   `src/assets/icons`; installable PWA icons live in `public/assets/icons`.
+- Brand artwork is kept separate from interface icons: the source mark lives in
+  `src/assets/brand`, while favicon and installable variants live in
+  `public/assets/icons`. Brand marks remain transparent when composed on an
+  application, browser, or operating-system surface.
 
 ## Feature rules
 

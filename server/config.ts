@@ -24,6 +24,7 @@ const environmentSchema = z.strictObject({
   OTP_REQUEST_COOLDOWN_SECONDS: positiveInteger.default(60),
   OTP_TTL_SECONDS: positiveInteger.default(600),
   PORT: z.coerce.number().int().min(1).max(65_535).default(3001),
+  PLUS_BETA_REQUEST_TO: z.string().default(''),
   SESSION_COOKIE_NAME: z.string().min(1).default('__Host-nuqora_session'),
   SESSION_TTL_SECONDS: positiveInteger.default(2_592_000),
   SMTP_FROM: z.string().default(''),
@@ -106,6 +107,16 @@ const environmentSchema = z.strictObject({
         })
       }
     }
+
+    const plusBetaRequestTo = environment.PLUS_BETA_REQUEST_TO || environment.SMTP_USER
+
+    if (!z.email().safeParse(plusBetaRequestTo).success) {
+      context.addIssue({
+        code: 'custom',
+        message: 'PLUS_BETA_REQUEST_TO must be a valid email address.',
+        path: ['PLUS_BETA_REQUEST_TO'],
+      })
+    }
   }
 })
 
@@ -123,6 +134,7 @@ export interface ServerConfig {
       host: string
       mode: 'smtp'
       password: string
+      plusBetaRequestTo: string
       port: number
       secure: boolean
       user: string
@@ -181,6 +193,7 @@ export function loadServerConfig(environment: NodeJS.ProcessEnv = process.env): 
     OTP_REQUEST_COOLDOWN_SECONDS: environment.OTP_REQUEST_COOLDOWN_SECONDS,
     OTP_TTL_SECONDS: environment.OTP_TTL_SECONDS,
     PORT: environment.PORT,
+    PLUS_BETA_REQUEST_TO: environment.PLUS_BETA_REQUEST_TO,
     SESSION_COOKIE_NAME: environment.SESSION_COOKIE_NAME,
     SESSION_TTL_SECONDS: environment.SESSION_TTL_SECONDS,
     SMTP_FROM: environment.SMTP_FROM,
@@ -198,6 +211,7 @@ export function loadServerConfig(environment: NodeJS.ProcessEnv = process.env): 
       host: parsed.SMTP_HOST,
       mode: 'smtp',
       password: parsed.SMTP_PASSWORD,
+      plusBetaRequestTo: parsed.PLUS_BETA_REQUEST_TO || parsed.SMTP_USER,
       port: parsed.SMTP_PORT,
       secure: parsed.SMTP_SECURE,
       user: parsed.SMTP_USER,

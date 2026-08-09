@@ -8,6 +8,10 @@ Nuqora money remains useful without an account. Opening the public PWA creates
 an anonymous local Free workspace. Authentication is required only to activate
 or restore Full access.
 
+The user-facing name of the `full` tier is **Plus**. Domain types, persisted
+entitlements, server commands, and the technical sections below retain `full`
+and “Full” for backward compatibility; product copy must show “Plus”.
+
 Free and Full change available product capabilities. They do not create
 different financial-data formats or calculation engines.
 
@@ -92,6 +96,7 @@ The client uses these versioned routes:
 | `POST` | `/v1/auth/email/verify` | Verify the code and return the current session |
 | `GET` | `/v1/auth/session` | Restore or refresh the current session |
 | `POST` | `/v1/auth/sign-out` | Revoke the current session and clear its cookie |
+| `POST` | `/v1/access/plus-beta-request` | Email an explicit Plus beta request from a verified Free account to the operator inbox |
 
 Every request sends `credentials: include`. The backend uses a Secure, HttpOnly
 session cookie, allows credentialed CORS only from the approved Nuqora Money
@@ -127,6 +132,14 @@ whether an address already has an account or entitlement. The response schema
 is validated before it reaches the access store. A network failure preserves
 the currently known tier; it does not delete the local financial workspace.
 
+The Plus beta request is separate from authentication and entitlement mutation.
+The client may remember an unchecked opt-in through the email-code flow, but it
+sends the request only after verification. The authenticated endpoint derives
+the email and public user id from the server session, accepts no user-supplied
+identity, is origin-checked and rate-limited, and returns success only after the
+operator notification is accepted by SMTP. It is a notification, not an
+automatic grant. An active or grace Full account produces no notification.
+
 `entitlementToken` is reserved for the later signed offline-entitlement stage.
 The current client neither trusts nor caches that field.
 
@@ -150,6 +163,12 @@ The repository now includes a separate Node.js access API with:
 Authentication creates an authenticated Free session unless the account has an
 active or grace Full entitlement. The backend never receives the financial
 workspace.
+
+A verified Free user can explicitly request beta access from Settings. The
+server sends the verified email, opaque public user id, and request timestamp to
+`PLUS_BETA_REQUEST_TO` (or to `SMTP_USER` when that optional override is empty).
+The request is not stored as financial data and does not change entitlement
+state.
 
 Manual beta Full access can be granted only after the account verifies its
 email. The SSH-run operator command requires an explicit expiry and reason,

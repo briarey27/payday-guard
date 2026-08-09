@@ -249,7 +249,9 @@ password: mailbox password
 The deployed configuration uses `SMTP_SECURE=true`. Timeweb also supports port
 587 with STARTTLS and `SMTP_SECURE=false`; the application sets
 `requireTLS=true` in that mode. Use the created Nuqora mailbox for `SMTP_USER`
-and `SMTP_FROM`. Store its password only in `/etc/nuqora/access.env`; never
+and `SMTP_FROM`. Set `PLUS_BETA_REQUEST_TO` to the mailbox where the operator
+will review test-access requests; it defaults to `SMTP_USER` when omitted.
+Store the SMTP password only in `/etc/nuqora/access.env`; never
 commit it or paste it into an issue or chat. The API verifies SMTP connectivity
 before it begins listening, so an invalid mailbox configuration fails closed.
 

@@ -46,4 +46,20 @@ describe('server configuration', () => {
       AUTH_HMAC_SECRET: 'not-random',
     })).toThrow()
   })
+
+  it('uses the SMTP account as the default Plus beta request inbox', () => {
+    const config = loadServerConfig({
+      ...BASE_ENVIRONMENT,
+      EMAIL_MODE: 'smtp',
+      SMTP_FROM: 'Nuqora <access@nuqora.app>',
+      SMTP_HOST: 'smtp.example.com',
+      SMTP_PASSWORD: 'secret',
+      SMTP_USER: 'access@nuqora.app',
+    })
+
+    expect(config.email).toMatchObject({
+      mode: 'smtp',
+      plusBetaRequestTo: 'access@nuqora.app',
+    })
+  })
 })

@@ -65,10 +65,20 @@ describe('UI architecture boundaries', () => {
   it('stores SVG files only in asset folders', () => {
     const misplaced = Object.keys(SVG_FILES).filter(
       (filePath) => !filePath.includes('/src/assets/icons/')
+        && !filePath.includes('/src/assets/brand/')
         && !filePath.includes('/public/assets/icons/')
-        && !filePath.startsWith('../assets/icons/'),
+        && !filePath.startsWith('../assets/icons/')
+        && !filePath.startsWith('../assets/brand/'),
     )
 
     expect(misplaced).toEqual([])
+  })
+
+  it('lets default typography inherit the semantic foreground of its container', () => {
+    const typographyStyles = Object.entries(CSS_FILES).find(([filePath]) => (
+      filePath.endsWith('/shared/ui/Typography.module.css')
+    ))?.[1]
+
+    expect(typographyStyles).toMatch(/\.default\s*{\s*color:\s*inherit;/)
   })
 })

@@ -299,7 +299,7 @@ Do not report total installs as the headline metric.
 - improve setup/message from observed failures;
 - finish provider onboarding and entitlement sandbox;
 - complete purchase, cancel, refund, and restore scripts;
-- sell one limited founder/annual offer;
+- validate one Plus entitlement with monthly and annual billing in a limited cohort;
 - interview every buyer and at least 10 non-buyers;
 - publish two more intent-led guides.
 
@@ -308,7 +308,7 @@ Do not report total installs as the headline metric.
 - aim for 10 real purchases before broad traffic;
 - run one small Yandex Search or publisher experiment;
 - compare organic, direct, and paid cohorts through D7;
-- decide whether to keep lifetime/annual, add monthly, or revise value;
+- compare monthly and annual intent, retention expectations, and recurring value;
 - start ROW provider work only if the first market is operationally stable.
 
 ## Sources

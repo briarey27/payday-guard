@@ -63,6 +63,27 @@ describe('access API client', () => {
     )
   })
 
+  it('sends an authenticated Plus beta request without exposing identity in the body', async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(null, { status: 202 }),
+    )
+    const client = createAccessApiClient({
+      baseUrl: 'https://access.nuqora.app',
+      fetchImpl,
+    })
+
+    await client.requestPlusBetaAccess()
+
+    expect(fetchImpl).toHaveBeenCalledWith(
+      'https://access.nuqora.app/v1/access/plus-beta-request',
+      expect.objectContaining({
+        body: undefined,
+        credentials: 'include',
+        method: 'POST',
+      }),
+    )
+  })
+
   it('treats an unauthenticated session response as anonymous access', async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(null, { status: 401 }),

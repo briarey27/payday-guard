@@ -3,88 +3,511 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#14231d" />
-    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <meta name="theme-color" content="#eef8fb" />
+    <meta name="color-scheme" content="light" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta
       name="description"
-      content="Nuqora — один бренд для спокойных и сфокусированных цифровых инструментов. Сайт находится в разработке."
+      content="Рассчитайте дневную сумму с учётом баланса, доходов, обязательных платежей, запаса и цели. Финансовые записи хранятся на вашем устройстве."
     />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Nuqora" />
+    <meta property="og:locale" content="ru_RU" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:title" content="Сколько можно тратить в день — Nuqora Money" />
+    <meta
+      property="og:description"
+      content="Понятная рамка расходов на сегодня с учётом доходов, платежей, запаса и цели."
+    />
+    <meta property="og:url" content="https://nuqora.app/" />
+    <meta property="og:image" content="https://nuqora.app/assets/nuqora-money-og-ru.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Nuqora Money показывает безопасный лимит на сегодня" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Сколько можно тратить в день — Nuqora Money" />
+    <meta
+      name="twitter:description"
+      content="Сумма на день с учётом доходов, обязательных платежей, запаса и цели."
+    />
+    <meta name="twitter:image" content="https://nuqora.app/assets/nuqora-money-og-ru.png" />
+    <link rel="canonical" href="https://nuqora.app/" />
+    <link rel="alternate" hreflang="ru" href="https://nuqora.app/" />
+    <link rel="alternate" hreflang="en" href="https://nuqora.app/en/" />
+    <link rel="alternate" hreflang="x-default" href="https://nuqora.app/" />
     <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+    <link
+      rel="preload"
+      href="/assets/manrope-variable.ttf"
+      as="font"
+      type="font/ttf"
+      crossorigin
+    />
     <link rel="stylesheet" href="/styles.css" />
-    <title>Nuqora — сайт в разработке</title>
+    <title>Сколько можно тратить в день — Nuqora Money</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://nuqora.app/#website",
+            "url": "https://nuqora.app/",
+            "name": "Nuqora",
+            "inLanguage": ["ru", "en"]
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://nuqora.app/#money-app",
+            "name": "Nuqora Money",
+            "url": "https://money.nuqora.app/",
+            "mainEntityOfPage": "https://nuqora.app/",
+            "applicationCategory": "FinanceApplication",
+            "applicationSubCategory": "Paycheck budgeting",
+            "operatingSystem": "Any",
+            "browserRequirements": "Requires a modern web browser with JavaScript enabled",
+            "inLanguage": ["ru", "en"],
+            "isAccessibleForFree": true,
+            "description": "Приложение для расчёта безопасного дневного лимита с учётом доходов, обязательных платежей, запаса и цели.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "RUB",
+              "availability": "https://schema.org/InStock"
+            }
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
-    <div class="page">
-      <div class="ambient ambientTop" aria-hidden="true"></div>
-      <div class="ambient ambientBottom" aria-hidden="true"></div>
+    <a class="skip-link" href="#main">Перейти к содержанию</a>
 
-      <header class="header">
+    <header class="site-header">
+      <div class="shell header-inner">
         <a class="brand" href="/" aria-label="Nuqora, главная">
-          <span class="brandMark" aria-hidden="true">
-            <span></span>
-            <span></span>
-          </span>
-          <span>Nuqora</span>
+          <img src="/assets/favicon.svg" width="34" height="34" alt="" />
+          <span>nuqora</span>
         </a>
-        <div class="status">
-          <span class="statusDot" aria-hidden="true"></span>
-          Сайт в разработке
+
+        <nav class="main-nav" aria-label="Основная навигация">
+          <a href="#how">Как работает</a>
+          <a href="#privacy">Приватность</a>
+          <a href="#pricing">Тарифы</a>
+        </nav>
+
+        <div class="header-actions">
+          <a class="language-link" href="/en/" lang="en" hreflang="en" aria-label="English version">
+            EN
+          </a>
+          <a class="button button-small" href="https://money.nuqora.app/">
+            Открыть приложение
+          </a>
         </div>
-      </header>
+      </div>
+    </header>
 
-      <main class="main">
-        <section class="intro" aria-labelledby="page-title">
-          <p class="eyebrow">Один бренд · два сфокусированных продукта</p>
-          <h1 id="page-title">
-            Меньше шума.
-            <span>Больше ясности.</span>
+    <main id="main">
+      <section class="hero shell" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="eyebrow"><span></span> Дневная рамка расходов</p>
+          <h1 id="hero-title">
+            <em>Сколько можно потратить</em> сегодня
           </h1>
-          <p class="lead">
-            Мы создаём спокойные цифровые инструменты для повседневной ясности.
-            Основной сайт скоро появится, а первый продукт уже можно попробовать
-            в бете.
+          <p class="hero-lead">
+            Nuqora Money рассчитывает сумму на день по вашему балансу, ожидаемым
+            доходам, обязательным платежам, запасу и цели. Так проще планировать
+            расходы в пределах доступных денег и заранее видеть риск нехватки.
           </p>
-        </section>
 
-        <section class="products" aria-label="Продукты Nuqora">
-          <article class="product productReady">
-            <div class="productNumber" aria-hidden="true">01</div>
-            <div class="productBody">
-              <p class="productLabel">Личные финансы</p>
-              <h2>Nuqora <span>Money</span></h2>
-              <p>
-                Помогает понять, сколько можно безопасно потратить сегодня,
-                сохранив деньги на известные обязательства.
-              </p>
-            </div>
-            <a class="productAction" href="https://money.nuqora.app">
-              Открыть beta
+          <div class="hero-actions">
+            <a class="button button-primary" href="https://money.nuqora.app/">
+              Рассчитать свою сумму
               <span aria-hidden="true">↗</span>
             </a>
+            <a class="text-link" href="#how">Как считается сумма <span aria-hidden="true">↓</span></a>
+          </div>
+
+          <ul class="trust-list" aria-label="Преимущества">
+            <li>Free работает без регистрации</li>
+            <li>Финансовые записи хранятся на устройстве</li>
+            <li>Основные действия доступны офлайн</li>
+          </ul>
+        </div>
+
+        <div class="hero-product" aria-label="Пример экрана Nuqora Money">
+          <div class="orbit orbit-one" aria-hidden="true"></div>
+          <div class="orbit orbit-two" aria-hidden="true"></div>
+          <div class="phone">
+            <div class="phone-topline">
+              <div>
+                <span class="phone-kicker">Сегодня</span>
+                <strong>9 августа</strong>
+              </div>
+              <span class="phone-menu" aria-hidden="true">••</span>
+            </div>
+            <div class="limit-card">
+              <div class="limit-status">
+                <span>Можно безопасно потратить</span>
+                <span class="status-pill"><i></i> план сходится</span>
+              </div>
+              <strong class="limit-value">2 000</strong>
+              <div class="limit-caption">
+                <span>на обычные расходы</span>
+                <b>запас ≈1,8 мес.</b>
+              </div>
+            </div>
+            <div class="phone-row">
+              <span class="row-icon row-icon-up" aria-hidden="true">↗</span>
+              <span><small>Следующий доход</small><strong>15 августа</strong></span>
+              <b>65 000</b>
+            </div>
+            <div class="phone-row">
+              <span class="row-icon" aria-hidden="true">✓</span>
+              <span><small>Защищено планом</small><strong>Платежи и запас</strong></span>
+              <b>50 000</b>
+            </div>
+            <div class="phone-action">Проверить покупку <span aria-hidden="true">→</span></div>
+          </div>
+          <p class="example-note">Условный пример · суммы без привязки к валюте</p>
+        </div>
+      </section>
+
+      <section class="beta-strip" aria-label="Бесплатный Plus для тестирования">
+        <div class="shell beta-inner">
+          <div class="beta-mark" aria-hidden="true">+</div>
+          <div>
+            <p class="eyebrow">Plus beta</p>
+            <h2>Plus можно попробовать во время тестирования</h2>
+          </div>
+          <p>
+            Войдите по email и отправьте запрос в разделе «Доступ». Команда Nuqora
+            получит письмо и подключит тестовый доступ вручную на ограниченный срок.
+          </p>
+          <a class="button button-dark" href="https://money.nuqora.app/">Открыть раздел «Доступ» <span aria-hidden="true">↗</span></a>
+        </div>
+      </section>
+
+      <section class="problem-section section shell" aria-labelledby="problem-title">
+        <div class="section-heading split-heading">
+          <p class="eyebrow">Баланс и реальные рамки</p>
+          <h2 id="problem-title">У денег на балансе уже есть задачи</h2>
+          <p>
+            Аренда, кредит, счета, запас и цель относятся к будущим дням. Nuqora
+            Money учитывает их заранее и показывает сумму, доступную для обычных
+            расходов сегодня.
+          </p>
+        </div>
+
+        <div class="contrast-grid">
+          <article class="contrast-card">
+            <span class="card-number">01</span>
+            <h3>Учесть обязательства</h3>
+            <p>План заранее оставляет средства на известные платежи, запас и текущую цель.</p>
+          </article>
+          <article class="contrast-card featured-card">
+            <span class="card-number">02</span>
+            <h3>Определить сумму на день</h3>
+            <p>Расчёт показывает практичную границу для сегодняшних повседневных расходов.</p>
+          </article>
+          <article class="contrast-card">
+            <span class="card-number">03</span>
+            <h3>Регулярно сверяться</h3>
+            <p>Дневная отметка и коррекция баланса помогают поддерживать расчёт в актуальном состоянии.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="how-section section" id="how" aria-labelledby="how-title">
+        <div class="shell how-layout">
+          <div class="section-heading sticky-heading">
+            <p class="eyebrow">Как начать</p>
+            <h2 id="how-title">Первый расчёт — за три шага</h2>
+            <p>Для начала нужен реальный остаток. Доходы, платежи и цель можно добавить по мере настройки.</p>
+            <a class="text-link" href="https://money.nuqora.app/">Открыть расчёт <span aria-hidden="true">↗</span></a>
+          </div>
+
+          <ol class="steps">
+            <li>
+              <span class="step-number">1</span>
+              <div>
+                <h3>Укажите реальный остаток</h3>
+                <p>Это точка отсчёта. Ноль и отрицательный баланс тоже допустимы.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-number">2</span>
+              <div>
+                <h3>Составьте ближайший план</h3>
+                <p>Добавьте ожидаемые доходы, аренду, счета, кредит и одну текущую цель.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-number">3</span>
+              <div>
+                <h3>Сверяйтесь с суммой на день</h3>
+                <p>В конце дня достаточно приблизительной отметки. В Plus можно вести отдельные покупки.</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="example-section section shell" aria-labelledby="example-title">
+        <div class="example-card">
+          <div class="example-copy">
+            <p class="eyebrow">Условный расчёт</p>
+            <h2 id="example-title">Из 74 000 на обычные расходы остаётся 24 000</h2>
+            <p>
+              На балансе 74 000. Из них 50 000 нужны для известных платежей и запаса.
+              Оставшиеся 24 000 дают ориентир 2 000 на каждый из следующих 12 дней.
+            </p>
+            <p class="fine-print">
+              Полный расчёт учитывает будущие даты, повторяющиеся доходы и платежи,
+              цель и риск нехватки. Доход и доступная сумма остаются прежними;
+              расчёт помогает увидеть их границы. Результат зависит от полноты и
+              точности введённых данных.
+            </p>
+          </div>
+          <div class="equation" aria-label="74 000 минус 50 000 на платежи и запас равно 24 000 на повседневные расходы">
+            <div><span>Баланс</span><strong>74 000</strong></div>
+            <span class="operator" aria-hidden="true">−</span>
+            <div><span>Платежи и запас</span><strong>50 000</strong></div>
+            <span class="operator" aria-hidden="true">=</span>
+            <div class="equation-result"><span>На повседневные расходы</span><strong>24 000</strong><small>→ ориентир 2 000 в день</small></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="features-section section shell" id="capabilities" aria-labelledby="features-title">
+        <div class="section-heading centered-heading">
+          <p class="eyebrow">Для ежедневных решений</p>
+          <h2 id="features-title">Три способа сверяться с планом</h2>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature feature-limit">
+            <div class="feature-visual safe-visual" aria-hidden="true">
+              <span>Сегодня можно</span>
+              <strong>2 000</strong>
+              <i></i>
+            </div>
+            <h3>Сумма на сегодня</h3>
+            <p>Пересчитывается после покупки, дневной отметки, нового платежа или коррекции баланса.</p>
+          </article>
+          <article class="feature feature-plan">
+            <div class="planning-demo" aria-hidden="true">
+              <div>
+                <span>15 авг</span>
+                <strong>Ближайший доход</strong>
+                <b>+65 000</b>
+              </div>
+              <div class="purchase-impact">
+                <span>После покупки</span>
+                <strong>Новый лимит</strong>
+                <b>1 260</b>
+              </div>
+            </div>
+            <h3>Прогноз и проверка покупки</h3>
+            <p>Проверка показывает новый лимит и возможную дату нехватки. Так риск займа виден до покупки.</p>
+          </article>
+          <article class="feature feature-checkin">
+            <div class="checkin-demo" aria-hidden="true">
+              <span>Как прошёл день?</span>
+              <div><i></i><b></b><i></i></div>
+              <strong>В пределах лимита</strong>
+            </div>
+            <h3>Короткая дневная сверка</h3>
+            <p>В простом режиме можно указать приблизительный итог дня. Детальный учёт доступен по желанию.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="privacy-section section" id="privacy" aria-labelledby="privacy-title">
+        <div class="shell privacy-layout">
+          <div class="privacy-seal" aria-hidden="true">
+            <span>local</span>
+            <strong>●</strong>
+            <span>first</span>
+          </div>
+          <div class="section-heading">
+            <p class="eyebrow">Локальное хранение</p>
+            <h2 id="privacy-title">Финансовый план остаётся на вашем устройстве</h2>
+            <p>
+              Баланс, плановые платежи, отметки и покупки хранятся локально в
+              браузере. Банк подключать не требуется. Резервную копию можно
+              экспортировать самостоятельно.
+            </p>
+          </div>
+          <ul class="privacy-list">
+            <li><span>01</span><div><strong>Самостоятельный ввод</strong><small>Вы указываете баланс, доходы и платежи своими словами и числами.</small></div></li>
+            <li><span>02</span><div><strong>Основные действия офлайн</strong><small>Они доступны после того, как приложение сохранится в браузере.</small></div></li>
+            <li><span>03</span><div><strong>Email только для доступа</strong><small>Email используется для Plus. Финансовый план с аккаунтом не синхронизируется.</small></div></li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="pricing-section section shell" id="pricing" aria-labelledby="pricing-title">
+        <div class="section-heading split-heading pricing-heading">
+          <p class="eyebrow">Free доступен · Plus в разработке</p>
+          <h2 id="pricing-title">Основной расчёт входит в Free</h2>
+          <p>
+            В Free доступны сумма на день, прогноз, простая дневная отметка и
+            проверка покупки. Plus добавит больше событий, детальный режим и
+            расширенные настройки.
+          </p>
+        </div>
+
+        <div class="pricing-grid">
+          <article class="price-card active-plan">
+            <div class="price-topline"><span>Free</span><b>Доступен</b></div>
+            <h3>Бесплатно</h3>
+            <p>Для ежедневной сверки с доступной суммой.</p>
+            <ul>
+              <li>До 5 активных финансовых событий</li>
+              <li>Безопасный лимит и прогноз</li>
+              <li>Простая дневная отметка</li>
+              <li>Проверка покупки и резервная копия</li>
+            </ul>
+            <a class="button button-primary button-full" href="https://money.nuqora.app/">Открыть Free <span aria-hidden="true">↗</span></a>
           </article>
 
-          <article class="product productSoon">
-            <div class="productNumber" aria-hidden="true">02</div>
-            <div class="productBody">
-              <p class="productLabel">Новый продукт</p>
-              <h2>Nuqora <span>Capture</span></h2>
-              <p>
-                Второй самостоятельный продукт под брендом Nuqora. Подробности
-                появятся позже.
-              </p>
-            </div>
-            <div class="productAction productActionMuted">
-              В разработке
-              <span aria-hidden="true">—</span>
-            </div>
+          <article class="price-card">
+            <div class="price-topline"><span>Plus</span><b class="soon-badge">Скоро</b></div>
+            <h3>Помесячно</h3>
+            <p>Доступ Plus с помесячной оплатой после запуска.</p>
+            <ul>
+              <li>Всё из Free</li>
+              <li>Больше 5 активных событий</li>
+              <li>Детальные покупки и категории</li>
+              <li>Расширенные настройки расчёта</li>
+            </ul>
+            <span class="button button-muted button-full" aria-disabled="true">Цена будет объявлена</span>
           </article>
-        </section>
-      </main>
 
-      <footer class="footer">
-        <span>nuqora.app</span>
-        <span>quiet tools for everyday clarity</span>
-      </footer>
-    </div>
+          <article class="price-card">
+            <div class="price-topline"><span>Plus</span><b class="soon-badge">Скоро</b></div>
+            <h3>Сразу за год</h3>
+            <p>Доступ Plus на год с оплатой одним платежом.</p>
+            <ul>
+              <li>Всё из Free</li>
+              <li>Больше 5 активных событий</li>
+              <li>Детальные покупки и категории</li>
+              <li>Расширенные настройки расчёта</li>
+            </ul>
+            <span class="button button-muted button-full" aria-disabled="true">Цена будет объявлена</span>
+          </article>
+        </div>
+
+        <div class="beta-offer">
+          <div>
+            <span class="beta-label">Beta-доступ</span>
+            <h3>Plus доступен во время beta-тестирования</h3>
+            <p>Войдите по email и отправьте запрос в разделе «Доступ». Команда Nuqora получит письмо и выдаст Plus вручную на ограниченный срок.</p>
+          </div>
+          <a class="button button-dark" href="https://money.nuqora.app/">Отправить запрос <span aria-hidden="true">↗</span></a>
+        </div>
+      </section>
+
+      <section class="install-section section shell" aria-labelledby="install-title">
+        <div class="install-card">
+          <div class="install-icon" aria-hidden="true"><span>↓</span></div>
+          <div>
+            <p class="eyebrow">Веб-приложение</p>
+            <h2 id="install-title">Откройте в браузере или добавьте на главный экран</h2>
+            <p>
+              Nuqora Money работает как обычный сайт. После первой загрузки основные
+              функции доступны офлайн, а значок можно добавить на главный экран.
+            </p>
+          </div>
+          <a class="button button-primary" href="https://money.nuqora.app/">Открыть приложение <span aria-hidden="true">↗</span></a>
+        </div>
+      </section>
+
+      <section class="faq-section section shell" id="faq" aria-labelledby="faq-title">
+        <div class="section-heading sticky-heading">
+          <p class="eyebrow">Данные и ограничения</p>
+          <h2 id="faq-title">Что важно знать перед началом</h2>
+          <p>Короткие ответы о расчёте, хранении данных и beta-доступе.</p>
+        </div>
+
+        <div class="faq-list">
+          <details>
+            <summary>Что делает Nuqora Money?<span aria-hidden="true">+</span></summary>
+            <p>Это инструмент планирования. Он рассчитывает дневную сумму по введённым данным и показывает последствия изменений. Финансовые решения остаются за вами.</p>
+          </details>
+          <details>
+            <summary>Как данные попадают в расчёт?<span aria-hidden="true">+</span></summary>
+            <p>Вы самостоятельно вводите баланс, доходы и обязательные платежи. Доступ к банковскому кабинету не нужен.</p>
+          </details>
+          <details>
+            <summary>Как учитывать траты в течение дня?<span aria-hidden="true">+</span></summary>
+            <p>В простом режиме достаточно одной приблизительной отметки по итогам дня. Детальный режим Plus позволяет записывать отдельные покупки.</p>
+          </details>
+          <details>
+            <summary>Где хранятся финансовые данные?<span aria-hidden="true">+</span></summary>
+            <p>В текущей версии — локально в браузере на вашем устройстве. Email-вход и статус доступа хранятся отдельно и не содержат ваш финансовый план.</p>
+          </details>
+          <details>
+            <summary>Что будет, если удалить данные браузера?<span aria-hidden="true">+</span></summary>
+            <p>Локальные записи могут быть потеряны. Периодически экспортируйте резервную копию; восстановление Plus не восстанавливает финансовые данные.</p>
+          </details>
+          <details>
+            <summary>Как получить бесплатный Plus на тестирование?<span aria-hidden="true">+</span></summary>
+            <p>Откройте «Настройки» → «Доступ», укажите email, отметьте запрос тестового Plus и подтвердите код. После входа запрос отправится команде Nuqora; доступ выдаётся вручную на ограниченный срок.</p>
+          </details>
+        </div>
+      </section>
+
+      <section class="surface-section shell" id="surface" aria-labelledby="surface-title">
+        <div class="surface-card">
+          <span class="surface-index">02 / Nuqora</span>
+          <div>
+            <p class="eyebrow">Следующий продукт</p>
+            <h2 id="surface-title">Nuqora <em>Surface</em></h2>
+            <p>Ещё один самостоятельный инструмент Nuqora. Расскажем о нём, когда он будет готов.</p>
+          </div>
+          <span class="surface-status">Скоро</span>
+        </div>
+      </section>
+
+      <section class="final-cta section" aria-labelledby="final-title">
+        <div class="shell final-inner">
+          <p class="eyebrow">Расчёт на ваших данных</p>
+          <h2 id="final-title">Узнайте доступную сумму на сегодня</h2>
+          <p>Укажите баланс и ближайшие события, чтобы увидеть свою дневную рамку.</p>
+          <a class="button button-light" href="https://money.nuqora.app/">Открыть Nuqora Money <span aria-hidden="true">↗</span></a>
+          <small>Free доступен сразу · Резервную копию можно экспортировать</small>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell footer-top">
+        <div>
+          <a class="brand footer-brand" href="/">
+            <img src="/assets/favicon.svg" width="34" height="34" alt="" />
+            <span>nuqora</span>
+          </a>
+          <p>Цифровые инструменты для повседневных решений.</p>
+        </div>
+        <nav aria-label="Навигация в подвале">
+          <a href="#how">Как работает</a>
+          <a href="#privacy">Приватность</a>
+          <a href="#pricing">Free и Plus</a>
+          <a href="#faq">Вопросы</a>
+          <a href="#surface">Surface · скоро</a>
+        </nav>
+        <div class="footer-product">
+          <span>Nuqora Money</span>
+          <a href="https://money.nuqora.app/">Открыть приложение ↗</a>
+          <a href="/en/" lang="en" hreflang="en">English version</a>
+        </div>
+      </div>
+      <div class="shell footer-bottom">
+        <span>© 2026 Nuqora</span>
+        <span>Инструмент планирования · Финансовые решения остаются за вами.</span>
+      </div>
+    </footer>
   </body>
 </html>

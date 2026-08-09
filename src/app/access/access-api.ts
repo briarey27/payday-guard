@@ -32,6 +32,7 @@ export type AccessSession = z.infer<typeof accessSessionSchema>
 export interface AccessApiClient {
   getSession: () => Promise<AccessSession>
   requestEmailCode: (email: string) => Promise<void>
+  requestPlusBetaAccess: () => Promise<void>
   signOut: () => Promise<void>
   verifyEmailCode: (email: string, code: string) => Promise<AccessSession>
 }
@@ -159,6 +160,19 @@ export function createAccessApiClient({
         `${normalizedBaseUrl}/v1/auth/email/code`,
         {
           ...createJsonRequest({ email: email.trim() }),
+          method: 'POST',
+        },
+      )
+
+      assertOk(response)
+    },
+
+    async requestPlusBetaAccess() {
+      const response = await fetchAccess(
+        fetchImpl,
+        `${normalizedBaseUrl}/v1/access/plus-beta-request`,
+        {
+          ...createJsonRequest(),
           method: 'POST',
         },
       )

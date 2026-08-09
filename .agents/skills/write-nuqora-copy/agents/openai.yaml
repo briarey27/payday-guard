@@ -1,0 +1,4 @@
+interface:
+  display_name: "Nuqora Copy"
+  short_description: "Спокойные и ясные тексты для Nuqora"
+  default_prompt: "Use $write-nuqora-copy to rewrite this Nuqora text in a calm, clear, human voice."

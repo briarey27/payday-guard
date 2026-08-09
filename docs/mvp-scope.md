@@ -138,6 +138,9 @@ Detailed mode:
   Full access for a verified account. The workflow has no public admin route,
   uses a separate PostgreSQL role, and records every mutation and reason in an
   append-only audit table.
+- Let a verified Free account explicitly request Plus beta from the Access
+  panel. The request uses the authenticated session, emails the configured
+  operator inbox, and never grants the entitlement automatically.
 - Provide English and Russian UI selection, light/dark theme, optional local
   display-name compatibility, and simple/detailed mode. The current Settings UI
   exposes simple/detailed selection only when the capability model allows

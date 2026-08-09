@@ -1,7 +1,7 @@
 import { AccessService } from '../access/access-service.js'
 import { SecretDigester } from '../access/security.js'
 import type {
-  EmailCodeSender,
+  AccessEmailSender,
   EntitlementTokenSigner,
 } from '../access/types.js'
 import { MemoryAccessRepository } from './memory-access-repository.js'
@@ -14,16 +14,28 @@ export interface TestEmail {
   to: string
 }
 
+export interface TestPlusBetaRequest {
+  requestedAt: Date
+  user: {
+    email: string
+    id: string
+  }
+}
+
 export function createTestAccessService(input: {
-  emailSender?: EmailCodeSender
+  emailSender?: AccessEmailSender
   repository?: MemoryAccessRepository
   tokenSigner?: EntitlementTokenSigner
 } = {}) {
   const repository = input.repository ?? new MemoryAccessRepository()
   const sentEmails: TestEmail[] = []
+  const sentPlusBetaRequests: TestPlusBetaRequest[] = []
   const emailSender = input.emailSender ?? {
     async sendCode(email: TestEmail) {
       sentEmails.push(email)
+    },
+    async sendPlusBetaRequest(request: TestPlusBetaRequest) {
+      sentPlusBetaRequests.push(request)
     },
     async verify() {
       return Promise.resolve()
@@ -57,6 +69,7 @@ export function createTestAccessService(input: {
   return {
     repository,
     sentEmails,
+    sentPlusBetaRequests,
     service,
   }
 }

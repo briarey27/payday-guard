@@ -39,7 +39,7 @@ export function TodayScreen() {
 
   if (controller.snapshot.setupIncomplete) {
     return (
-      <Screen>
+      <Screen contentClassName={styles.setupLayout}>
         <TodayFeedback dismissNotice={controller.dismissNotice} notice={controller.notice} />
         <TodaySetupForm
           i18n={controller.i18n}

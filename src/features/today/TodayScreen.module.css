@@ -1,3 +1,7 @@
+.setupLayout {
+  align-content: start;
+}
+
 .todayLayout {
   position: relative;
   display: flex;

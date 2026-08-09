@@ -66,9 +66,9 @@ export function WelcomeIntro({ body, startLabel, title, onStart }: WelcomeIntroP
           <Typography as="span" className={styles.mark} size="title" tone="inverse" weight="bold">NM</Typography>
         </div>
         <div className={styles.copy}>
-          <Typography caps size="caption" tone="inverse" weight="semibold">Nuqora money</Typography>
-          <Typography as="h1" id={titleId} size="display" tone="inverse" weight="bold">{title}</Typography>
-          <Typography className={styles.body} size="label" tone="inverse">{body}</Typography>
+          <Typography caps size="caption" tone="inverse" weight="semibold" align="center">Nuqora money</Typography>
+          <Typography as="h1" id={titleId} size="display" tone="inverse" weight="bold" align="center">{title}</Typography>
+          <Typography className={styles.body} size="label" tone="inverse" align="center">{body}</Typography>
         </div>
         <Button
           ref={startButtonRef}
